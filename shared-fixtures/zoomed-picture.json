@@ -1,0 +1,12 @@
+{
+  "badgeGap": 20,
+  "whole": [
+    {"name": "an upright phone at 1×", "area": [400, 800], "picture": [1600, 900], "zoom": 1, "shown": [0.0, 287.5, 400, 225.0]},
+    {"name": "half as far in again", "area": [400, 800], "picture": [1600, 900], "zoom": 1.6, "shown": [0.0, 220.0, 400, 360.0]},
+    {"name": "an upright phone at 3×", "area": [400, 800], "picture": [1600, 900], "zoom": 3, "shown": [0.0, 62.5, 400, 675.0]},
+    {"name": "the free area is full", "area": [400, 800], "picture": [1600, 900], "zoom": 4, "shown": [0.0, 0.0, 400, 800]},
+    {"name": "a wide window at 1×", "area": [2000, 900], "picture": [1600, 900], "zoom": 1, "shown": [200.0, 0.0, 1600.0, 900]},
+    {"name": "a wide window at 1.1×", "area": [2000, 900], "picture": [1600, 900], "zoom": 1.1, "shown": [120.0, 0.0, 1760.0, 900]},
+    {"name": "a wide window at 2×", "area": [2000, 900], "picture": [1600, 900], "zoom": 2, "shown": [0.0, 0.0, 2000, 900]}
+  ]
+}

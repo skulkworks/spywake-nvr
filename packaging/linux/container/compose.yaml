@@ -1,0 +1,27 @@
+# The Spywake server with Docker Compose or Podman Compose: change the address and the footage folder, then
+# `docker compose up -d`. What each line is for is in docs/linux.md.
+services:
+  spywake:
+    # Loaded from the image file, never looked for on the internet.
+    image: localhost/spywake:0.1.0
+    pull_policy: never
+    container_name: spywake
+    # Finding cameras needs the machine's own network, not one of the container's.
+    network_mode: host
+    environment:
+      # The name or IPv4 address this machine has on your network.
+      SPYWAKE_ADDRESS: 192.168.1.10
+      # SPYWAKE_PORT: 8765
+      TZ: Etc/UTC
+    # The graphics card. Remove this on a machine without one.
+    devices:
+      - /dev/dri:/dev/dri
+    # With Podman under your own account, so that the server may use the card:
+    # group_add: [keep-groups]
+    volumes:
+      - spywake-data:/var/lib/spywake
+      - /mnt/footage/spywake:/var/lib/spywake/footage:Z
+    stop_grace_period: 30s
+    restart: unless-stopped
+volumes:
+  spywake-data:

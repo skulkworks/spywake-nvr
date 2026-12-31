@@ -1,0 +1,38 @@
+[package]
+name = "sw-analysis"
+version = "0.1.0"
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[features]
+# The replay command's fakes (`replay::test_fixture`), for sw-server's tests only; never in a shipped build.
+test-fixtures = []
+
+[dependencies]
+sw-analysis-store = { path = "../sw-analysis-store" }
+sw-api = { path = "../sw-api" }
+sw-cadence = { path = "../sw-cadence" }
+sw-control = { path = "../sw-control" }
+sw-geom = { path = "../sw-geom" }
+sw-incident = { path = "../sw-incident" }
+sw-ingest = { path = "../sw-ingest" }
+sw-media = { path = "../sw-media" }
+sw-motion = { path = "../sw-motion" }
+sw-rules = { path = "../sw-rules" }
+sw-track = { path = "../sw-track" }
+sw-track-bus = { path = "../sw-track-bus" }
+sw-vision = { path = "../sw-vision" }
+thiserror = "2"
+tokio = { version = "1", features = ["rt", "sync"] }
+uuid = { version = "1", features = ["v4"] }
+
+[dev-dependencies]
+bytes = "1"
+# Only to build SQLite errors of each result code for the writer's tests; already in the lock through
+# sw-analysis-store, at the same version.
+rusqlite = "0.44"
+tokio = { version = "1", features = ["rt-multi-thread"] }
+# Only for the still-objects replay example, which reads a dump of the tracks resource; already in the lock through
+# sw-api, at the same version.
+serde_json = "1"

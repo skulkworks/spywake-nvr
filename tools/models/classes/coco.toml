@@ -1,0 +1,20 @@
+# COCO class map for models that number their outputs by COCO category id (RF-DETR): label index (as
+# the model numbers it) = Spywake code (analysis design, section 5.4). Every index not listed is
+# ignored. Changing this file changes every package hash built with it: bump the package versions.
+[labels]
+1 = 1      # person
+2 = 202    # bicycle
+3 = 201    # car
+4 = 203    # motorcycle
+6 = 204    # bus
+8 = 205    # truck
+16 = 301   # bird
+17 = 302   # cat
+18 = 303   # dog
+19 = 3     # horse
+20 = 3     # sheep
+21 = 3     # cow
+22 = 3     # elephant
+23 = 304   # bear
+24 = 3     # zebra
+25 = 3     # giraffe

@@ -1,0 +1,99 @@
+{
+  "about": "What an open camera says, in the web client (web/tests/open-camera.test.ts) and the apps (SpywakeKit's OpenCameraTests): both hold these words and cases. Times are for `now` in `zone`, on a 24-hour clock.",
+  "now": 1798670700000000,
+  "zone": "Europe/London",
+  "camera": "Garden",
+  "recorded": [
+    {"at": 1798670412000000, "words": "Recorded 22:40:12", "phone": "22:40:12"},
+    {"at": 1798584012000000, "words": "Recorded yesterday 22:40:12", "phone": "Yesterday 22:40:12"},
+    {"at": 1798411212000000, "words": "Recorded Sun 27 Dec 22:40:12", "phone": "Sun 27 Dec 22:40:12"}
+  ],
+  "live": [
+    {"who": "live, with pictures", "state": "live", "since": 300, "last": 0, "pictured": true, "arriving": true, "headline": null, "detail": null, "note": null},
+    {"who": "offline, refused", "state": "offline", "since": 720, "last": 720, "pictured": true, "arriving": false, "headline": "Offline · reconnecting", "detail": "No picture since 22:33 (12m). The camera refused the connection.", "note": "The last picture is shown dimmed.", "reason": "refused"},
+    {"who": "offline, while its last pictures still come", "state": "offline", "since": 20, "last": 20, "pictured": true, "arriving": true, "headline": "Offline · reconnecting", "detail": "No picture since 22:44 (20s). The camera isn’t answering.", "note": "The last picture is shown dimmed.", "reason": "timed_out"},
+    {"who": "offline, never a picture", "state": "offline", "since": 720, "last": null, "pictured": false, "arriving": false, "headline": "Offline · reconnecting", "detail": "Offline since 22:33 (12m). The camera can’t be reached.", "note": null, "reason": "unreachable"},
+    {"who": "offline, for a reason this client doesn’t know", "state": "offline", "since": 720, "last": 720, "pictured": false, "arriving": false, "headline": "Offline · reconnecting", "detail": "No picture since 22:33 (12m).", "note": null, "reason": "new_reason"},
+    {"who": "stalled", "state": "stalled", "since": 12, "last": 12, "pictured": true, "arriving": false, "headline": "Stalled", "detail": "No new picture from the camera for 12s", "note": "The last picture is shown dimmed."},
+    {"who": "connecting, over its last picture", "state": "connecting", "since": 4, "last": 4, "pictured": true, "arriving": false, "headline": "Connecting", "detail": "Connecting…", "note": "The last picture is shown dimmed."},
+    {"who": "slow to connect, over its last picture", "state": "connecting", "since": 15, "last": 15, "pictured": true, "arriving": false, "headline": "Connecting", "detail": "Still connecting…", "note": "The last picture is shown dimmed."},
+    {"who": "connecting, nothing to show", "state": "connecting", "since": 4, "last": null, "pictured": false, "arriving": false, "headline": "Garden", "detail": "Connecting…", "note": null},
+    {"who": "slow to connect, nothing to show", "state": "connecting", "since": 15, "last": null, "pictured": false, "arriving": false, "headline": "Garden", "detail": "Still connecting…", "note": null},
+    {"who": "its password rejected", "state": "auth_failed", "since": 60, "last": null, "pictured": false, "arriving": false, "headline": "Offline", "detail": "Camera password rejected", "note": null},
+    {"who": "live, before the first picture", "state": "live", "since": 300, "last": 0, "pictured": false, "arriving": false, "headline": "Garden", "detail": "Connecting…", "note": null},
+    {"who": "live, but its pictures stopped", "state": "live", "since": 300, "last": 0, "pictured": true, "arriving": false, "headline": "Waiting for pictures", "detail": "Pictures stopped arriving from the server.", "note": "The last picture is shown dimmed."}
+  ],
+  "messages": [
+    { "kind": "gap", "at": 1798670472000000, "next": 1798670590000000, "headline": "No recording at 22:41:12", "detail": "Next footage 22:43:10 · press play" },
+    { "kind": "gap", "at": 1798588740000000, "next": 1798589400000000, "headline": "No recording at 23:59:00", "detail": "Next footage Today 00:10:00 · press play" },
+    { "kind": "gap", "at": 1798670472000000, "next": null, "headline": "No recording at 22:41:12", "detail": "No later footage" },
+    { "kind": "before-oldest", "at": 1798322400000000, "oldest": 1798362720000000, "headline": "Nothing this far back.", "detail": "Oldest footage: Sun 27 Dec 09:12." },
+    { "kind": "failed", "error": "disabled", "headline": "This recording could not be played.", "detail": "This camera was disabled." },
+    { "kind": "failed", "error": "removed", "headline": "This recording could not be played.", "detail": "This camera was removed." },
+    { "kind": "failed", "error": "forbidden", "headline": "This recording could not be played.", "detail": "You no longer have access to this camera’s recordings." },
+    { "kind": "failed", "error": "unavailable", "headline": "This recording could not be played.", "detail": "The server couldn’t open it." },
+    { "kind": "failed", "error": "connection", "headline": "Can’t reach the server.", "detail": "Trying again…" }
+  ],
+  "gone": {
+    "disabled": { "is": "Garden is disabled", "was": "Garden was disabled", "detail": "It isn’t recording. Its past events are in Events, without playback." },
+    "removed": { "was": "Garden was removed", "detail": "Its footage and events are being deleted." },
+    "noAccess": { "headline": "You no longer have access to this camera", "detail": "An administrator can give it back." },
+    "left": {
+      "about": "Garden left the list of cameras while it was open. The server keeps a removed camera in the person's grants, and takes it out of them when their access is taken away. `grant` is [live, playback] for it as it is now, null for none.",
+      "cases": [
+        { "who": "an administrator", "admin": true, "grant": null, "says": "removed" },
+        { "who": "a viewer, who still has the grant", "admin": false, "grant": [true, true], "says": "removed" },
+        { "who": "a viewer with recordings only, who still has the grant", "admin": false, "grant": [false, true], "says": "removed" },
+        { "who": "a viewer whose access was taken away", "admin": false, "grant": null, "says": "noAccess" },
+        { "who": "a viewer whose grant holds nothing any more", "admin": false, "grant": [false, false], "says": "noAccess" }
+      ]
+    },
+    "events": "See its events",
+    "settings": "Make it active in Settings",
+    "eventLink": { "headline": "This event isn’t available", "detail": "It may have been deleted, or this account can’t play back its camera." },
+    "cameraLink": "This camera isn’t on this server"
+  },
+  "boxes": [
+      {"who": "paused", "paused": true, "failed": false, "unaligned": true, "live": true, "playing": true, "speed": 4, "behind": null, "text": "Detection paused", "title": "Detection is paused for this camera. Recording carries on."},
+      {"who": "failed", "paused": false, "failed": true, "unaligned": true, "live": true, "playing": true, "speed": 4, "behind": 900000, "text": null, "title": null},
+      {"who": "unaligned", "paused": false, "failed": false, "unaligned": true, "live": false, "playing": true, "speed": 32, "behind": null, "text": "Boxes unavailable", "title": "The server cannot line up boxes with this stream"},
+      {"who": "fast", "paused": false, "failed": false, "unaligned": false, "live": false, "playing": true, "speed": 32, "behind": null, "text": "No boxes at 8×", "title": "Only key pictures play at 8×. Boxes come back at 4× and slower."},
+      {"who": "fast, but not playing", "paused": false, "failed": false, "unaligned": false, "live": false, "playing": false, "speed": 32, "behind": null, "text": null, "title": null},
+      {"who": "at 4×", "paused": false, "failed": false, "unaligned": false, "live": false, "playing": true, "speed": 16, "behind": null, "text": null, "title": null},
+      {"who": "behind", "paused": false, "failed": false, "unaligned": false, "live": true, "playing": true, "speed": 4, "behind": 1140000, "text": "Boxes behind · 1.2 s", "title": "Detection is running behind this picture, so boxes may be estimated or missing"}
+    ],
+  "stream": {
+    "about": "Garden's main stream is HEVC at 3840×2160 and its sub stream has 640×360. {device} is \"browser\" on the web and \"device\" in the apps.",
+    "choices": { "main": "Auto (4K)", "sub": "Sub (SD)", "onMain": "Showing the main stream (4K).", "onSub": "Showing the sub stream (SD)." },
+    "notes": [
+      {"kind": "slow", "late": 12, "text": "Pictures are falling behind on this connection (12% late). This camera has no sub stream to step down to, so the view stays on its main stream.", "chip": "Slow", "actions": []},
+      {"kind": "kept", "text": "Kept on the sub stream for this view.", "chip": null, "actions": ["Try 4K again"]},
+      {"kind": "remembered", "text": "This device keeps Garden on its sub stream, as chosen when its main stream couldn’t play here.", "chip": null, "actions": ["Try the main stream"]},
+      {"kind": "codec", "text": "This {device} can’t play HEVC. Garden’s main stream is HEVC 3840×2160. Its sub stream plays here.", "chip": null, "actions": ["Use the sub stream"]}
+    ]
+  },
+  "escape": [
+      {"open": ["selecting", "enhanced", "area", "talk", "zoom", "timeline", "events"], "step": "cancel-selection"},
+      {"open": ["enhanced", "area", "talk", "zoom", "timeline", "events"], "step": "end-enhance"},
+      {"open": ["area", "talk", "zoom", "timeline", "events"], "step": "end-area-search"},
+      {"open": ["talk", "zoom", "timeline", "events"], "step": "close-talk"},
+      {"open": ["zoom", "timeline", "events"], "step": "reset-zoom"},
+      {"open": ["timeline", "events"], "step": "close-panel"},
+      {"open": ["events"], "step": "close-events"},
+      {"open": [], "step": "back"}
+    ],
+  "jumps": { "lengths": ["5 minutes", "30 minutes", "2 hours", "1 day"], "previous": "Previous event or break", "next": "Next event or break" },
+  "save": {
+    "heading": "Save around 22:40:12",
+    "events": [
+      {"start": 1798670405000000, "end": 1798670447000000, "text": "Event 22:40:05–22:40:47"},
+      {"start": 1798670645000000, "end": null, "text": "Event 22:44:05–now"},
+      {"start": 1798584005000000, "end": 1798584047000000, "text": "Event Yesterday 22:40:05–22:40:47"}
+    ],
+    "snapshot": "Snapshot", "withBoxes": "Snapshot with boxes", "withoutBoxes": "Snapshot without boxes", "still": "Save stored still", "whole": "Whole picture"
+  },
+  "names": {
+    "timeline": ["Show timeline", "Hide timeline"], "events": ["Show events", "Hide events"], "day": "Go to a day", "track": "Timeline",
+    "back": "Back to the grid", "copied": "Camera settings link copied", "keys": "Keyboard shortcuts"
+  }
+}

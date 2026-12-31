@@ -1,0 +1,45 @@
+{
+  "id": "00000000-0000-4000-8000-000000000001",
+  "version": 1,
+  "value": {
+    "detector": {
+      "model": "rf-detr-nano@1",
+      "compute": "ane"
+    },
+    "models": [
+      {
+        "name": "rf-detr-nano",
+        "version": "1",
+        "family": "rf-detr",
+        "input": 384,
+        "licence": "Apache-2.0",
+        "package_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "model": "rf-detr-nano"
+      }
+    ],
+    "defaults": {
+      "enabled": true,
+      "source": "sub",
+      "schedule": "steady-1",
+      "display_aspect": null,
+      "mask_overlays": true,
+      "overlay_view": "same",
+      "motion_records": false,
+      "record_classes": null,
+      "motion_notifies": false,
+      "duplicate_iou": 0.7,
+      "duplicate_contained": 0.9,
+      "min_confidence": 0.15,
+      "strong_confidence": 0.35,
+      "detail_tiles": 0,
+      "detected_by": "spywake",
+      "preview": true,
+      "preview_every_us": 10000000
+    },
+    "preview_max_bytes": 20000000000,
+    "timed_stills_max_bytes": 100000000000,
+    "search": {
+      "enabled": true
+    }
+  }
+}

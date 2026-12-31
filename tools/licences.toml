@@ -1,0 +1,180 @@
+# What may go into Spywake: the one list of allowed licences. tools/licences.py checks everything we link or ship against
+# it, and packaging/linux/notices.py reads it too. AGENTS.md says how to run the check and what to do when it fails.
+
+# SPDX names. A library may offer a choice ("MIT OR GPL-3.0"): one allowed licence is enough. With "AND" all must be here.
+allowed = [
+    "0BSD",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "BSL-1.0",
+    "CC0-1.0",
+    "ISC",
+    "MIT",
+    "MIT-0",
+    "Unicode-3.0",
+    "Unlicense",
+    "Zlib",
+]
+
+# What the server accepts for a model package. The programs that hold this list themselves are compared with it:
+# crates/sw-vision/src/package.rs, tools/models/package.py and tools/models/publish.sh.
+models = ["Apache-2.0", "MIT", "BSD-2-Clause", "BSD-3-Clause", "ISC"]
+
+# Build tools that put a few lines of their own into the web client's bundle (Vite: loading a part of the page when it is
+# needed). The other build tools leave nothing in it.
+bundlers = ["vite"]
+
+# One library under a licence that isn't allowed in general. Only the maintainer adds one: `approved` is the day and `by` who.
+# With `settle` in place of those two it is let through until the first release, and every check says what is still open.
+# `version` is exact, or a pattern such as "1.*". `sha256`, where given, are the only files that are meant.
+
+[[exception]]
+name = "libonnxruntime.so"
+version = "1.32.0"
+licence = "MPL-2.0"
+sha256 = "6c1585d1bbf45b0712ea4a21b705c5fcb4ba04ff2e30f1fbf81a49faf658638f"
+reason = "ONNX Runtime is MIT and holds Eigen under MPL-2.0. Microsoft's own file, unchanged, beside the program and never linked with it. Another version or build has to be asked for again."
+approved = 2026-12-27
+by = "the maintainer"
+
+[[exception]]
+name = "libonnxruntime_providers_webgpu.so"
+version = "0.6.0"
+licence = "MPL-2.0"
+sha256 = "5b711b9dcececc2d08ffb33d3847df4c7d24804c2d1ff93aa26d2d11891c9916"
+reason = "As libonnxruntime.so, which it belongs to."
+approved = 2026-12-27
+by = "the maintainer"
+
+[[exception]]
+name = "webpki-roots"
+version = "1.*"
+licence = "CDLA-Permissive-2.0"
+reason = "The list of certificate authorities that browsers trust, which iroh brings. A permissive licence made for data."
+approved = 2026-12-30
+by = "the maintainer"
+
+[[exception]]
+name = "Nunito"
+version = "3.602"
+licence = "OFL-1.1"
+reason = "The rounded letters of camera text, cut down from Nunito. The licence lets a font be shipped inside a program under any licence, with its text (OFL.txt), but not sold by itself."
+approved = 2026-12-30
+by = "the maintainer"
+
+[[exception]]
+name = "SQLite"
+version = "0.*"
+licence = "blessing"
+reason = "Its authors gave SQLite to the public domain. `blessing` is the SPDX name of the note it has in place of a licence."
+approved = 2026-12-30
+by = "the maintainer"
+
+# A library that compiles C code (it brings `cc` or `cmake`): its own licence doesn't always name that code's. The check fails
+# for one that isn't here.
+
+[[inside]]
+library = "blake3"
+holds = "BLAKE3 in C and assembly"
+licence = "CC0-1.0 OR Apache-2.0"
+
+[[inside]]
+library = "cidre"
+holds = "cidre's own Objective-C"
+licence = "MIT"
+
+[[inside]]
+library = "libsqlite3-sys"
+holds = "SQLite"
+licence = "blessing"
+
+[[inside]]
+library = "libwebp-sys"
+holds = "libwebp"
+licence = "BSD-3-Clause"
+
+[[inside]]
+library = "natpmp"
+holds = "nothing: it asks for cc and has no build script"
+licence = "MIT"
+
+[[inside]]
+library = "ring"
+holds = "BoringSSL's cryptography"
+licence = "Apache-2.0 AND ISC"
+
+# Files that no package manager knows: fonts, pictures, sounds, and source taken from others. The check fails for one in a
+# shipped folder that isn't here. `licence = "own"` is for what was made for Spywake.
+
+[[file]]
+name = "Nunito"
+version = "3.602"
+licence = "OFL-1.1"
+source = "https://github.com/googlefonts/nunito"
+paths = ["web/src/assets/fonts/Nunito-*.woff2", "web/src/assets/fonts/OFL.txt"]
+
+[[file]]
+name = "qrcode-generator"
+version = "2.0.4"
+licence = "MIT"
+source = "https://github.com/kazuhikoarase/qrcode-generator"
+paths = ["web/src/lib/vendor/qrcode.js"]
+
+[[file]]
+name = "word list for a test"
+version = "siglip2-b16-224"
+licence = "Apache-2.0"
+source = "https://huggingface.co/google/siglip2-base-patch16-224"
+paths = ["crates/sw-vision/src/search/tokens.table"]
+
+[[file]]
+name = "The brand"
+licence = "own"
+paths = [
+    "brand/*",
+    "web/src/assets/brand/favicon.ico",
+    "crates/sw-notify/src/ship.png",
+]
+
+[[file]]
+name = "sample pictures, drawn"
+licence = "own"
+paths = ["web/src/assets/samples/carport-person.svg", "web/src/assets/samples/porch.svg", "web/src/assets/samples/yard*.svg"]
+
+[[file]]
+name = "sample pictures, rendered"
+licence = "own"
+paths = ["web/src/assets/samples/drive-*.webp"]
+
+[[file]]
+name = "the decoder's test clips, ffmpeg's test pictures"
+licence = "own"
+paths = ["crates/sw-vision/src/linux/decode/clips/*.mp4"]
+
+# Allowed by its licence, and still to settle before the first release. Shown by every check, never a failure.
+
+[[open]]
+name = "real-esrgan-x4plus"
+settle = "The project is BSD-3-Clause and publishes the weights, but its authors haven't said that the licence covers them, and some of the training pictures are for research only."
+
+[[open]]
+name = "siglip2-b16-224"
+settle = "Published under Apache-2.0 with its word list, but the word list was made for Gemma, which has terms of its own."
+
+[[open]]
+name = "word list for a test"
+settle = "A small part of the search model's word list, in no build but in the repository: the same question."
+
+[[open]]
+name = "rf-detr-*"
+settle = "Apache-2.0. The weights were trained on COCO, whose pictures have rights of their own."
+
+[[open]]
+name = "d-fine-*"
+settle = "Apache-2.0, and not offered by the server today. Trained on COCO too."
+
+[[open]]
+name = "sample pictures, rendered"
+settle = "Two pictures of a rendered driveway. What the scene was made with isn't written down here yet."

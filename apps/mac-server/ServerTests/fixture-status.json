@@ -1,0 +1,63 @@
+{
+  "analysis": {
+    "cameras": 0,
+    "image_directory": null,
+    "images": {
+      "checked": false,
+      "directory": "/fixture/analysis",
+      "location_id": null,
+      "not_answered": 0,
+      "state": "away"
+    },
+    "images_skipped": null,
+    "model": null,
+    "notices_received": 0,
+    "running": false
+  },
+  "origin": "https://127.0.0.1:49160",
+  "status": {
+    "at_us": 1797776000000000,
+    "cameras": [],
+    "components": {
+      "index": "ready",
+      "ingest": "ready",
+      "recorder": "running",
+      "storage": "degraded"
+    },
+    "cpu_percent": 170.5619982158788,
+    "data_images": {
+      "free_bytes": null,
+      "images_bytes": 0,
+      "mounted": false,
+      "used_bytes": null,
+      "volume_id": null
+    },
+    "index_bytes": 115368,
+    "last_incident_us": null,
+    "memory_bytes": 24870912,
+    "recovery": {
+      "checked": 0,
+      "state": "idle",
+      "total": null
+    },
+    "retained": [],
+    "storage": [
+      {
+        "estimated_days": null,
+        "fault": null,
+        "footage_bytes": 0,
+        "footage_partial": false,
+        "free_bytes": 655519293440,
+        "id": "e94f8637-288c-4ffc-8e4c-c4b2b5400f06",
+        "images_bytes": null,
+        "mounted": true,
+        "used_bytes": 1339646443520,
+        "volume_id": null,
+        "write_bytes_per_second": null,
+        "written_24h_bytes": null
+      }
+    ],
+    "timed_stills": [],
+    "uptime_us": 12702
+  }
+}

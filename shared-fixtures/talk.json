@@ -1,0 +1,155 @@
+{
+  "about": "Talking through a camera (the Talk section of docs/api.md): the words, and which of them the microphone button, its bar and the camera's page in Settings show when. The web (web/tests/talk.test.ts) and the apps both hold them. {name} is whoever is talking, {offered} the formats a camera takes. A null means that nothing is there.",
+  "words": {
+    "button": "Talk",
+    "hold": "Hold to Talk",
+    "connecting": "Connecting…",
+    "talking": "Talking",
+    "else": "{name} is talking",
+    "microphoneOff": "The microphone isn’t allowed",
+    "underOpen": "People at the camera hear a short tone first",
+    "underConnecting": "Speak when it says Talking",
+    "underTalking": "The camera is muted for you while you talk",
+    "underTalkingUnheard": "People at the camera can hear you",
+    "underElse": "You can talk when {name} is done",
+    "underShort": "Hold the button for as long as you talk",
+    "soundMuted": "Muted while you talk",
+    "spokenHint": "Press to start talking, and again to stop",
+    "key": "H",
+    "gone": "Talking isn’t available on this camera any more"
+  },
+  "times": {
+    "about": "longestS counts from the server's `ready` (its longest_us). A press let go sooner than shortMs says underShort, unless it was a press by keyboard or screen reader. The camera's sound is muted on this device from the press, and comes back soundBackMs after the talk is over. An own talk may still be in the mirror for ownGoneMs after its end: until then it isn't somebody else's.",
+    "longestS": 60,
+    "countdownS": 10,
+    "shortMs": 300,
+    "soundBackMs": 1500,
+    "ownGoneMs": 3000
+  },
+  "button": {
+    "about": "The microphone button: gear, sound and its arrow, talk, then the rest. `live`: the timeline is at live and the camera isn't offline; an open bar stays through a break in the picture. `alone`: the camera opened by itself, not in the Events player, a grid tile, a pop-out or picture in picture. `known`: the person's rights are known to be current. It can be pressed while somebody else talks: the bar opens, with its big button grey.",
+    "order": ["settings", "sound", "sound levels", "talk"],
+    "cases": [
+      { "who": "an admin", "capability": true, "talk": true, "role": "admin", "grant": null, "known": true, "live": true, "alone": true, "shown": true },
+      { "who": "a viewer who may talk", "capability": true, "talk": true, "role": "viewer", "grant": { "live": true, "playback": false, "talk": true }, "known": true, "live": true, "alone": true, "shown": true },
+      { "who": "a viewer who may only see and hear", "capability": true, "talk": true, "role": "viewer", "grant": { "live": true, "playback": true, "sound": true }, "known": true, "live": true, "alone": true, "shown": false },
+      { "who": "a viewer who may talk but not see it live", "capability": true, "talk": true, "role": "viewer", "grant": { "live": false, "playback": true, "talk": true }, "known": true, "live": true, "alone": true, "shown": false },
+      { "who": "a viewer without a right here", "capability": true, "talk": true, "role": "viewer", "grant": null, "known": true, "live": true, "alone": true, "shown": false },
+      { "who": "a viewer whose rights are being read again", "capability": true, "talk": true, "role": "viewer", "grant": { "live": true, "playback": false, "talk": true }, "known": false, "live": true, "alone": true, "shown": false },
+      { "who": "an admin, a camera without a speaker or with it off", "capability": true, "talk": false, "role": "admin", "grant": null, "known": true, "live": true, "alone": true, "shown": false },
+      { "who": "an admin, an older server", "capability": false, "talk": null, "role": "admin", "grant": null, "known": true, "live": true, "alone": true, "shown": false },
+      { "who": "an admin, a recording being played or the camera offline", "capability": true, "talk": true, "role": "admin", "grant": null, "known": true, "live": false, "alone": true, "shown": false },
+      { "who": "an admin, in the Events player", "capability": true, "talk": true, "role": "admin", "grant": null, "known": true, "live": true, "alone": false, "shown": false }
+    ]
+  },
+  "bar": {
+    "about": "What shows, by the talk's phase (idle, connecting, talking), how long it has gone on, who else talks (`else`), whether the bar is open, the last thing that happened (`note`, a key of notes) and whether the camera is being heard. mic: the microphone button, plain, on (orange) or grey. hold: the words on the big button. look: plain, on (orange) or grey, which can't be held. time: beside Talking. under: the line under the button. pill: on the picture, and on the camera's grid tile whether a bar is open or not.",
+    "cases": [
+      { "when": "shut", "open": false, "phase": "idle", "heard": false, "mic": "plain", "hold": null, "look": null, "time": null, "under": null, "pill": null },
+      { "when": "shut, Sam talks", "open": false, "phase": "idle", "heard": false, "else": "Sam", "mic": "grey", "hold": null, "look": null, "time": null, "under": null, "pill": "Sam is talking" },
+      { "when": "open", "open": true, "phase": "idle", "heard": true, "mic": "on", "hold": "Hold to Talk", "look": "plain", "time": null, "under": "People at the camera hear a short tone first", "pill": null },
+      { "when": "open, Sam talks", "open": true, "phase": "idle", "heard": true, "else": "Sam", "mic": "grey", "hold": "Sam is talking", "look": "grey", "time": null, "under": "You can talk when Sam is done", "pill": null },
+      { "when": "held, the camera isn't listening yet", "open": true, "phase": "connecting", "heard": true, "mic": "on", "hold": "Connecting…", "look": "plain", "time": null, "under": "Speak when it says Talking", "pill": null },
+      { "when": "just begun", "open": true, "phase": "talking", "seconds": 0, "heard": true, "mic": "on", "hold": "Talking", "look": "on", "time": "0:00", "under": "The camera is muted for you while you talk", "pill": null },
+      { "when": "7.9 s in", "open": true, "phase": "talking", "seconds": 7.9, "heard": true, "mic": "on", "hold": "Talking", "look": "on", "time": "0:07", "under": "The camera is muted for you while you talk", "pill": null },
+      { "when": "49.9 s in", "open": true, "phase": "talking", "seconds": 49.9, "heard": true, "mic": "on", "hold": "Talking", "look": "on", "time": "0:49", "under": "The camera is muted for you while you talk", "pill": null },
+      { "when": "50 s in", "open": true, "phase": "talking", "seconds": 50, "heard": true, "mic": "on", "hold": "Talking", "look": "on", "time": "10 s left", "under": "The camera is muted for you while you talk", "pill": null },
+      { "when": "59.5 s in", "open": true, "phase": "talking", "seconds": 59.5, "heard": true, "mic": "on", "hold": "Talking", "look": "on", "time": "1 s left", "under": "The camera is muted for you while you talk", "pill": null },
+      { "when": "talking through a camera that isn't heard", "open": true, "phase": "talking", "seconds": 3, "heard": false, "mic": "on", "hold": "Talking", "look": "on", "time": "0:03", "under": "People at the camera can hear you", "pill": null },
+      { "when": "let go too soon", "open": true, "phase": "idle", "heard": true, "note": "short", "mic": "on", "hold": "Hold to Talk", "look": "plain", "time": null, "under": "Hold the button for as long as you talk", "pill": null },
+      { "when": "after a minute", "open": true, "phase": "idle", "heard": true, "note": "longest", "mic": "on", "hold": "Hold to Talk", "look": "plain", "time": null, "under": "A talk lasts 60 seconds at most. Hold again to go on", "pill": null },
+      { "when": "the microphone was refused", "open": true, "phase": "idle", "heard": true, "note": "denied", "mic": "on", "hold": "The microphone isn’t allowed", "look": "grey", "time": null, "under": "how to allow it: each client's own words", "pill": null }
+    ]
+  },
+  "refused": {
+    "about": "The server's `refused` reasons, as notes: the line under the button. The mirror says a moment later who talks, and greys the button. A reason that isn't here counts as unavailable.",
+    "busy": "{name} is talking",
+    "forbidden": "You can’t talk through this camera any more",
+    "off": "This camera’s speaker is off",
+    "no_speaker": "This camera has no speaker Spywake can use",
+    "camera": "The camera isn’t taking sound right now",
+    "unavailable": "The server is busy. Try again in a moment"
+  },
+  "ended": {
+    "about": "The server's `ended` reasons, as notes. A reason that isn't here counts as camera.",
+    "stopped": null,
+    "longest": "A talk lasts 60 seconds at most. Hold again to go on",
+    "silence": "Nothing came from your microphone",
+    "camera": "The camera stopped taking sound",
+    "forbidden": "You can’t talk through this camera any more",
+    "off": "This camera’s speaker is off"
+  },
+  "here": {
+    "about": "What ends a talk, or keeps one from beginning, on this side. `left`: another app, tab or window, a call, Siri, a locked phone. `changed`: headphones or a microphone taken away. `denied` is each client's own.",
+    "short": "Hold the button for as long as you talk",
+    "left": "Talking stopped when you left",
+    "lost": "The connection to the server was lost",
+    "changed": "Talking stopped when the microphone changed",
+    "none": "No microphone was found",
+    "microphone": "The microphone couldn’t be opened"
+  },
+  "runs": {
+    "about": "One bar from its opening on. Each step is what happens and what holds after it: the phase, whether the microphone is on, the note, and what is sent to the server. `press N` and `let go N` are at N seconds; `ready` is the server's, with the microphone running. After a talk is over nothing but another press begins one.",
+    "cases": [
+      { "name": "hold, talk, let go", "steps": [
+        ["press 0", "connecting", true, null, "start 1"], ["ready", "talking", true, null, null], ["let go 3", "idle", false, null, "stop 1"], ["ended stopped", "idle", false, null, null], ["press 5", "connecting", true, null, "start 2"] ] },
+      { "name": "let go before it is ready", "steps": [
+        ["press 0", "connecting", true, null, "start 1"], ["let go 1", "idle", false, null, "stop 1"], ["ready", "idle", false, null, null], ["ended stopped", "idle", false, null, null] ] },
+      { "name": "a tap", "steps": [
+        ["press 0", "connecting", true, null, "start 1"], ["let go 0.1", "idle", false, "short", "stop 1"] ] },
+      { "name": "a minute", "steps": [
+        ["press 0", "connecting", true, null, "start 1"], ["ready", "talking", true, null, null], ["ended longest", "idle", false, "longest", null], ["let go 61", "idle", false, "longest", null] ] },
+      { "name": "somebody else was first", "steps": [
+        ["press 0", "connecting", true, null, "start 1"], ["refused busy Sam", "idle", false, "busy", null], ["let go 1", "idle", false, "busy", null] ] },
+      { "name": "another app or tab", "steps": [
+        ["press 0", "connecting", true, null, "start 1"], ["ready", "talking", true, null, null], ["left", "idle", false, "left", "stop 1"], ["back", "idle", false, "left", null] ] },
+      { "name": "the connection goes", "steps": [
+        ["press 0", "connecting", true, null, "start 1"], ["ready", "talking", true, null, null], ["lost", "idle", false, "lost", null] ] },
+      { "name": "the bar is shut while talking", "steps": [
+        ["press 0", "connecting", true, null, "start 1"], ["ready", "talking", true, null, null], ["shut", "idle", false, null, "stop 1"] ] }
+    ]
+  },
+  "settings": {
+    "about": "The camera's page, after Microphone, its volume and Noise reduction: Speaker, Speaker volume (sound-levels.json, where the camera has one), Who can talk, Last talked. The dropdown beside the speaker button keeps its order: Speaker volume is its last. Who can talk and Last talked are there while there is a choice and Speaker is on; Last talked stays while the log has anything in it.",
+    "title": "Speaker",
+    "choices": [{ "value": "off", "label": "Off" }, { "value": "on", "label": "On" }],
+    "help": {
+      "on": "Talk through the camera while you hold a button. A short tone sounds at the camera first.",
+      "off": "Nobody can talk through this camera while this is off."
+    },
+    "check": "Check Again",
+    "checking": "Asking the camera…",
+    "notReached": "The camera didn’t answer. Check that it is on, then check again.",
+    "checkFailed": "The server didn’t answer, so the camera wasn’t asked.",
+    "who": { "title": "Who can talk", "help": "Admins, and the people you allow. Hearing a camera doesn’t include talking.", "nobody": "Admins only" },
+    "last": { "title": "Last talked", "help": "Who, when and for how long. What was said is never kept.", "nobody": "Nobody yet", "heading": "Who talked here", "note": "The last 90 days." },
+    "lasted": [
+      { "duration_us": 400000, "words": "1 s" }, { "duration_us": 12400000, "words": "12 s" }, { "duration_us": 60000000, "words": "60 s" }, { "duration_us": null, "words": "Length not known" }
+    ],
+    "now": "Talking now",
+    "cases": [
+      { "when": "it has a speaker", "speaker": { "state": "yes", "offered": ["AAC"], "reason": null, "turned_off": null }, "live": true, "asked": false, "row": "choice", "line": null },
+      { "when": "the server turned it off", "speaker": { "state": "yes", "offered": ["AAC"], "reason": null, "turned_off": "recording_broke" }, "live": true, "asked": false, "row": "choice", "line": "Spywake turned this off, because this camera’s recording broke off twice when somebody began to talk. Turn it on to try again." },
+      { "when": "it has none", "speaker": { "state": "no", "offered": [], "reason": null, "turned_off": null }, "live": true, "asked": false, "row": null, "line": null },
+      { "when": "it has none, as Check Again has just found", "speaker": { "state": "no", "offered": [], "reason": null, "turned_off": null }, "live": true, "asked": true, "row": "words", "line": "This camera has no speaker." },
+      { "when": "it takes a format this server can't make", "speaker": { "state": "unsupported", "offered": ["G.726"], "reason": "format", "turned_off": null }, "live": true, "asked": false, "row": "words", "line": "This camera has a speaker, but takes only sound that this server can’t make ({offered})." },
+      { "when": "it names a speaker and offers no way to it", "speaker": { "state": "unsupported", "offered": [], "reason": "no_track", "turned_off": null }, "live": true, "asked": false, "row": "words", "line": "This camera has a speaker, but offers no way to talk to it. Some cameras offer it only while their microphone is on in their own settings." },
+      { "when": "it refused the login", "speaker": { "state": "refused", "offered": [], "reason": "login", "turned_off": null }, "live": true, "asked": false, "row": "words", "line": "This camera refused its login when it was asked about its speaker." },
+      { "when": "it is live and hasn't answered", "speaker": { "state": "unknown", "offered": [], "reason": null, "turned_off": null }, "live": true, "asked": false, "row": "words", "line": "This camera hasn’t said yet whether it has a speaker." },
+      { "when": "a state nobody knows yet", "speaker": { "state": "later", "offered": [], "reason": null, "turned_off": null }, "live": true, "asked": false, "row": "words", "line": "This camera hasn’t said yet whether it has a speaker." },
+      { "when": "it isn't live and was never asked", "speaker": { "state": "unknown", "offered": [], "reason": null, "turned_off": null }, "live": false, "asked": false, "row": null, "line": null },
+      { "when": "an older server", "speaker": null, "live": true, "asked": false, "row": null, "line": null }
+    ]
+  },
+  "people": {
+    "about": "The right beside Live, Recordings and Sound: only where the server has camera.talk, never for a key, and only with Live (it goes when Live goes).",
+    "column": "Talk",
+    "footnote": "Seeing a camera doesn’t include hearing it or talking through it.",
+    "words": [
+      { "rights": { "live": true, "playback": true, "sound": true, "talk": true }, "words": "live, recordings, sound and talk" },
+      { "rights": { "live": true, "playback": false, "sound": false, "talk": true }, "words": "live and talk" },
+      { "rights": { "live": true, "playback": true, "sound": true, "talk": false }, "words": "live, recordings and sound" }
+    ],
+    "summary": "Talk: Front porch"
+  }
+}

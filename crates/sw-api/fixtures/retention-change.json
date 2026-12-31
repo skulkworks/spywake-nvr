@@ -1,0 +1,19 @@
+{
+  "kind": "camera",
+  "id": "00000000-0000-4000-8000-000000000002",
+  "version": 4,
+  "value": {
+    "name": "Driveway",
+    "enabled": true,
+    "endpoints": {
+      "main": "rtsp://192.0.2.10/main",
+      "sub": "rtsp://192.0.2.10/sub"
+    },
+    "settings": {
+      "main": [
+        {"key": "max_age_us", "value": 604800000000}
+      ],
+      "sub": []
+    }
+  }
+}

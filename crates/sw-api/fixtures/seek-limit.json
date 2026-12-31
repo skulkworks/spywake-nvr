@@ -1,0 +1,9 @@
+{
+  "type": "positioned",
+  "request": 10,
+  "lane": 2,
+  "precision": "decode_limit",
+  "target_us": 1799999990000000,
+  "sequence": 1,
+  "preroll_pictures": 0
+}

@@ -1,0 +1,30 @@
+{
+  "about": "The arrow beside the speaker over an open camera, and what it opens. The web (web/tests/sound-levels.test.ts) and the apps (SpywakeKit's SoundLevelsTests) both hold these words and cases. No row, no arrow. With the sound on it is there when a case has any row; `arrowWhenOff` says whether it is there with the sound off too.",
+  "arrow": "Sound levels",
+  "heading": "On the camera, for everyone",
+  "asking": "Asking the camera…",
+  "rows": [
+    { "key": "volume", "title": "Volume" },
+    { "key": "microphone", "title": "Microphone volume", "help": "How loud this camera’s microphone is, for everyone who listens." },
+    { "key": "noise_reduction", "title": "Noise reduction", "help": "Takes hiss out of the microphone’s sound. Lower lets faint sounds through, with more hiss. 0 is off." },
+    { "key": "speaker", "title": "Speaker volume", "help": "How loud this camera’s own speaker is." }
+  ],
+  "cases": [
+    { "who": "an admin on a computer", "ownVolume": true, "admin": true, "capability": true, "levels": { "microphone": 100, "noise_reduction": 0, "speaker": 100 }, "rows": ["volume", "microphone", "noise_reduction", "speaker"], "arrowWhenOff": true },
+    { "who": "an admin on a computer, a camera without a speaker", "ownVolume": true, "admin": true, "capability": true, "levels": { "microphone": 100, "noise_reduction": 50 }, "rows": ["volume", "microphone", "noise_reduction"], "arrowWhenOff": true },
+    { "who": "an admin on a computer, a camera that answers nothing", "ownVolume": true, "admin": true, "capability": true, "levels": null, "rows": ["volume"], "arrowWhenOff": true },
+    { "who": "a viewer on a computer", "ownVolume": true, "admin": false, "capability": true, "levels": { "microphone": 100 }, "rows": ["volume"], "arrowWhenOff": true },
+    { "who": "an admin on a phone", "ownVolume": false, "admin": true, "capability": true, "levels": { "microphone": 100, "noise_reduction": 50, "speaker": 100 }, "rows": ["microphone", "noise_reduction", "speaker"], "arrowWhenOff": false },
+    { "who": "a viewer on a phone", "ownVolume": false, "admin": false, "capability": true, "levels": { "microphone": 100 }, "rows": [], "arrowWhenOff": false },
+    { "who": "an admin on a phone, an older server", "ownVolume": false, "admin": true, "capability": false, "levels": { "microphone": 100 }, "rows": [], "arrowWhenOff": false },
+    { "who": "an admin on a phone, a camera that answers nothing", "ownVolume": false, "admin": true, "capability": true, "levels": {}, "rows": [], "arrowWhenOff": false }
+  ],
+  "lines": {
+    "about": "Noise reduction at 50 is let go at 15.",
+    "refused": "The camera didn’t accept this, so it is still 50.",
+    "took20": "The camera set this to 20 instead of 15.",
+    "silent": "The camera isn’t answering. This may not have changed.",
+    "still50": "This couldn’t be changed, so it is still 50.",
+    "noServer": "The server didn’t answer, so this may not have changed."
+  }
+}

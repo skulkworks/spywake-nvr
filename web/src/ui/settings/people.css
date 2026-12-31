@@ -1,0 +1,183 @@
+/* Controls shared by Settings → People's page, a person's page and their sheets. Plain
+   classes, prefixed `pp-`, so the sheets and tables can use them without each repeating the same rules. */
+
+.pp-btn {
+  min-height: var(--sw-hit-pointer);
+  padding: 0 var(--sw-5);
+  border: 1px solid var(--sw-hairline-strong);
+  border-radius: var(--sw-r-control);
+  background: var(--sw-control);
+  color: var(--sw-text);
+  font: inherit;
+  font-size: var(--sw-size-small);
+  font-weight: var(--sw-weight-medium);
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.pp-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.pp-btn.main {
+  border-color: transparent;
+  background: var(--sw-accent);
+  color: var(--sw-accent-ink);
+}
+
+.pp-btn.danger {
+  color: var(--sw-bad-text);
+}
+
+.pp-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--sw-accent);
+  font: inherit;
+  font-weight: var(--sw-weight-medium);
+  cursor: pointer;
+}
+
+.pp-link:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.pp-tag {
+  display: inline-block;
+  margin-left: var(--sw-3);
+  padding: 1px 6px;
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 1px var(--sw-hairline-strong);
+  color: var(--sw-text-2);
+  font-size: 10.5px;
+  font-weight: var(--sw-weight-bold);
+  letter-spacing: 0.06em;
+  line-height: 1.5;
+  text-transform: uppercase;
+  vertical-align: 1px;
+}
+
+.pp-tag.accent {
+  box-shadow: inset 0 0 0 1px rgba(255, 116, 0, 0.5);
+  color: var(--sw-accent);
+}
+
+.pp-input,
+.pp-select {
+  min-height: var(--sw-hit-pointer);
+  padding: 0 10px;
+  border: 1px solid var(--sw-hairline-strong);
+  border-radius: var(--sw-r-control);
+  background: var(--sw-raised);
+  color: var(--sw-text);
+  font: inherit;
+  font-size: var(--sw-size-small);
+}
+
+.pp-input {
+  width: min(260px, 100%);
+}
+
+.pp-check {
+  appearance: none;
+  display: inline-grid;
+  place-content: center;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  border: 1px solid var(--sw-hairline-strong);
+  border-radius: 4px;
+  background: transparent;
+  cursor: pointer;
+  vertical-align: middle;
+}
+
+.pp-check:checked {
+  border-color: transparent;
+  background: var(--sw-accent);
+}
+
+.pp-check:checked::after {
+  content: "";
+  width: 8px;
+  height: 4px;
+  border-left: 2px solid var(--sw-accent-ink);
+  border-bottom: 2px solid var(--sw-accent-ink);
+  transform: translateY(-1px) rotate(-45deg);
+}
+
+.pp-check:checked:not(:disabled):is(:hover, :focus-visible) {
+  background: var(--sw-accent-hover);
+}
+
+.pp-check:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.pp-check:not(:checked, :disabled):is(:hover, :focus-visible) {
+  border-color: var(--sw-text-2);
+  background: var(--sw-lift);
+  filter: none;
+}
+
+.pp-field {
+  display: grid;
+  gap: var(--sw-2);
+  margin: 0 0 var(--sw-5);
+  font-size: var(--sw-size-small);
+  color: var(--sw-text-2);
+}
+
+.pp-field > span {
+  font-weight: var(--sw-weight-medium);
+  color: var(--sw-text);
+}
+
+.pp-buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--sw-4);
+  margin-top: var(--sw-6);
+}
+
+.pp-text {
+  margin: 0 0 var(--sw-4);
+  font-size: var(--sw-size-small);
+  line-height: 1.5;
+  color: var(--sw-text-2);
+}
+
+.pp-quiet {
+  margin: 0 0 var(--sw-4);
+  font-size: var(--sw-size-caption);
+  line-height: 1.5;
+  color: var(--sw-text-3);
+}
+
+@media (pointer: coarse) {
+  .pp-btn,
+  .pp-link,
+  .pp-input,
+  .pp-select {
+    min-height: var(--sw-hit-touch);
+  }
+
+  .pp-check {
+    width: 22px;
+    height: 22px;
+  }
+
+  /* A group's action ("Add Person…", "New Key…"): the text stays where it was, the target grows around it. */
+  .pp-link {
+    display: inline-flex;
+    align-items: center;
+    min-width: var(--sw-hit-touch);
+    padding: 0 var(--sw-3);
+    margin: calc((var(--sw-hit-touch) - 1.5em) / -2) calc(-1 * var(--sw-3));
+  }
+}

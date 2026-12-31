@@ -1,0 +1,181 @@
+# Every model the server may use. `fetch.sh <name>` builds one into
+# models/<name>/<version>/ at the repository root. The fields above [model.build] are copied into the
+# package's manifest.json as they are; [model.build] says how fetch.sh converts the checkpoint and is
+# not copied.
+#
+# A package holds one graph, and `compute` lists only the policies that graph was built and measured
+# for. RF-DETR has two graphs of one checkpoint: the plain graph, for
+# the GPU, and the Neural Engine rewrite; they
+# do not give the same detections. fetch.sh builds the rewrite when `compute` includes "ane" and the
+# plain graph otherwise. Each RF-DETR size is two entries here from the one checkpoint: the server tells
+# they are one model by `checkpoint_sha256` and picks the graph for the machine it runs on. A Neural
+# Engine entry must score within 0.3 AP of its plain one: `accuracy.sh` checks it and keeps the result in
+# accuracy/, and publish.sh refuses a rewrite without one.
+#
+# Bump `version` whenever the conversion or the class map changes.
+
+# The plain graph, as the prototype's rf-small-plain.
+[[model]]
+name = "rf-detr-small"
+version = "2026.12.2"
+family = "rf-detr"
+input = 512
+letterbox = "black"
+compute = ["gpu"]
+licence = "Apache-2.0"
+source = "https://rfdetr.roboflow.com/latest/learn/pretrained/"
+checkpoint_url = "https://repo.roboflow.com/rfdetr/small_coco/checkpoint_best_regular.pth"
+checkpoint_sha256 = "d81979a9213a2109345158ce9232668df4c1ae52e9b8db3f2ec0a8cbad959b33"
+classes = "coco"
+[model.build]
+converter = "rf-detr"
+size = "small"
+
+# The same checkpoint as rf-detr-small, with the Neural Engine rewrite, as the prototype's rf-small.
+[[model]]
+name = "rf-detr-small-ane"
+version = "2026.12.3"
+family = "rf-detr"
+input = 512
+letterbox = "black"
+compute = ["ane", "all"]
+licence = "Apache-2.0"
+source = "https://rfdetr.roboflow.com/latest/learn/pretrained/"
+checkpoint_url = "https://repo.roboflow.com/rfdetr/small_coco/checkpoint_best_regular.pth"
+checkpoint_sha256 = "d81979a9213a2109345158ce9232668df4c1ae52e9b8db3f2ec0a8cbad959b33"
+classes = "coco"
+[model.build]
+converter = "rf-detr"
+size = "small"
+
+[[model]]
+name = "rf-detr-medium"
+version = "2026.12.2"
+family = "rf-detr"
+input = 576
+letterbox = "black"
+compute = ["gpu"]
+licence = "Apache-2.0"
+source = "https://rfdetr.roboflow.com/latest/learn/pretrained/"
+checkpoint_url = "https://repo.roboflow.com/rfdetr/medium_coco/checkpoint_best_regular.pth"
+checkpoint_sha256 = "749ff6071828aaffac63e204c4f4135ed3d6cdae4d702e086c360edc3b5768c8"
+classes = "coco"
+[model.build]
+converter = "rf-detr"
+size = "medium"
+
+# The same checkpoint as rf-detr-medium, with the Neural Engine rewrite.
+[[model]]
+name = "rf-detr-medium-ane"
+version = "2026.12.3"
+family = "rf-detr"
+input = 576
+letterbox = "black"
+compute = ["ane", "all"]
+licence = "Apache-2.0"
+source = "https://rfdetr.roboflow.com/latest/learn/pretrained/"
+checkpoint_url = "https://repo.roboflow.com/rfdetr/medium_coco/checkpoint_best_regular.pth"
+checkpoint_sha256 = "749ff6071828aaffac63e204c4f4135ed3d6cdae4d702e086c360edc3b5768c8"
+classes = "coco"
+[model.build]
+converter = "rf-detr"
+size = "medium"
+
+# The 704-pixel 2026 detection release, as the prototype measured it.
+[[model]]
+name = "rf-detr-large"
+version = "2026.12.2"
+family = "rf-detr"
+input = 704
+letterbox = "black"
+compute = ["gpu"]
+licence = "Apache-2.0"
+source = "https://rfdetr.roboflow.com/latest/learn/pretrained/"
+checkpoint_url = "https://repo.roboflow.com/rfdetr/rf-detr-large-2026.pth"
+checkpoint_sha256 = "0f4e20e19a99c0f8a62b5685f57f6c8b5c371c59081feda6752a0561a79ccf38"
+classes = "coco"
+[model.build]
+converter = "rf-detr"
+size = "large"
+
+# The same checkpoint as rf-detr-large, with the Neural Engine rewrite.
+[[model]]
+name = "rf-detr-large-ane"
+version = "2026.12.3"
+family = "rf-detr"
+input = 704
+letterbox = "black"
+compute = ["ane", "all"]
+licence = "Apache-2.0"
+source = "https://rfdetr.roboflow.com/latest/learn/pretrained/"
+checkpoint_url = "https://repo.roboflow.com/rfdetr/rf-detr-large-2026.pth"
+checkpoint_sha256 = "0f4e20e19a99c0f8a62b5685f57f6c8b5c371c59081feda6752a0561a79ccf38"
+classes = "coco"
+[model.build]
+converter = "rf-detr"
+size = "large"
+
+# D-FINE numbers its 80 outputs 0 to 79 in COCO order, not by COCO category id as RF-DETR does,
+# so it has its own class map.
+[[model]]
+name = "d-fine-s"
+version = "2026.12.2"
+family = "d-fine"
+input = 640
+letterbox = "black"
+compute = ["gpu"]
+licence = "Apache-2.0"
+source = "https://huggingface.co/ustc-community/dfine-small-coco/tree/f79e65b5fbb33ceb9d3ebba042955d7410c608f8"
+checkpoint_url = "https://huggingface.co/ustc-community/dfine-small-coco/resolve/f79e65b5fbb33ceb9d3ebba042955d7410c608f8/model.safetensors"
+checkpoint_sha256 = "a144baff3a27bfd538fe37b11fa8d4fca5744b8c054b5301e7c699a1379cd18f"
+classes = "coco80"
+[model.build]
+converter = "d-fine"
+[[model.build.files]]
+name = "config.json"
+url = "https://huggingface.co/ustc-community/dfine-small-coco/resolve/f79e65b5fbb33ceb9d3ebba042955d7410c608f8/config.json"
+sha256 = "9f206c4c935c67c957af2f15c3333b4ff224e72b1881bc7bbde9f873edf4448e"
+
+# Search in words and Find similar: not a detector, so it has a `kind`, no class map and three
+# parts in place of model.mlmodelc: picture.mlmodelc, words.mlmodelc and words.table (search/build.py). `cut_off` and
+# `similar_cut_off` are the lowest score a result may have, for words and for another event's pictures; `wording` is put
+# round what was typed, in place of {}. The three belong to the model. Vectors are kept by the package's hash, which does
+# not cover them: a new version with only these changed keeps every vector.
+[[model]]
+name = "siglip2-b16-224"
+kind = "search"
+version = "2026.12.1"
+family = "siglip2"
+input = 224
+vector = 768
+cut_off = 0.10
+similar_cut_off = 0.80
+wording = "this is a photo of {}."
+compute = ["ane", "gpu"]
+licence = "Apache-2.0"
+source = "https://huggingface.co/google/siglip2-base-patch16-224/tree/75de2d55ec2d0b4efc50b3e9ad70dba96a7b2fa2"
+checkpoint_url = "https://huggingface.co/google/siglip2-base-patch16-224/resolve/75de2d55ec2d0b4efc50b3e9ad70dba96a7b2fa2/model.safetensors"
+checkpoint_sha256 = "612923381c76ec5a9bed335d1c48827e3f2e506ac31b044b63b2031fadee6a0b"
+[model.build]
+converter = "siglip2"
+[[model.build.files]]
+name = "tokenizer.json"
+url = "https://huggingface.co/google/siglip2-base-patch16-224/resolve/75de2d55ec2d0b4efc50b3e9ad70dba96a7b2fa2/tokenizer.json"
+sha256 = "cb9140fae3ac5122c972d37adf83e1248471a38147ad76f8215c8872c6fd8322"
+
+# Enhance: enlarges a picture four times. Not a detector: `kind = "enhance"`, no
+# class map, and model.mlmodelc takes a square picture of `input` pixels and gives one of 4 times that (enhance/build.py).
+# A smaller piece holds the Neural Engine for a shorter time, and 208 was also the quickest for a whole part.
+[[model]]
+name = "real-esrgan-x4plus"
+kind = "enhance"
+version = "2026.12.1"
+family = "real-esrgan"
+input = 208
+compute = ["ane", "gpu"]
+licence = "BSD-3-Clause"
+source = "https://github.com/xinntao/Real-ESRGAN"
+checkpoint_url = "https://github.com/xinntao/Real-ESRGAN/releases/download/v0.1.0/RealESRGAN_x4plus.pth"
+checkpoint_sha256 = "4fa0d38905f75ac06eb49a7951b426670021be3018265fd191d2125df9d682f1"
+[model.build]
+converter = "real-esrgan"

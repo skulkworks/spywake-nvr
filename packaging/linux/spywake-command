@@ -1,0 +1,13 @@
+#!/bin/sh
+# `spywake`: runs the server's own commands (`spywake setup`, `spywake status`) with its data folder, as the account
+# the server runs under. That takes root, so it asks for it with sudo.
+set -eu
+conf=/etc/spywake/spywake.conf
+if [ "$(id -u)" != 0 ]; then
+    exec sudo -- "$0" "$@"
+fi
+data=$(sed -n 's/^SPYWAKE_DATA=//p' "$conf")
+groups=$(for name in render video; do getent group "$name" || true; done | cut -d: -f3 | paste -sd, -)
+if [ -n "$groups" ]; then set -- --groups "$groups" -- /opt/spywake/spywake --data-dir "$data" "$@"
+else set -- --clear-groups -- /opt/spywake/spywake --data-dir "$data" "$@"; fi
+HOME=$data exec setpriv --reuid spywake --regid spywake --inh-caps=-all --no-new-privs "$@"

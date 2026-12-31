@@ -1,0 +1,113 @@
+{
+  "configuration_version": 42,
+  "schema_version": 2,
+  "blockers": [],
+  "warnings": [
+    {
+      "code": "ignored_field",
+      "field": "analysis.defaults.preview_every_us",
+      "message": "This server doesn't use stills settings yet, so the import leaves this out."
+    },
+    {
+      "code": "checked_when_imported",
+      "field": "storage.6f1d2c4e-8a3b-4c5d-9e0f-1a2b3c4d5e6f.directory",
+      "message": "/Volumes/Disk Two 2TB/footage will be checked when imported: the directory must exist, and be empty or already this location's."
+    }
+  ],
+  "changes": {
+    "cameras": [
+      {
+        "id": "0b8a6e52-5d1f-4a49-9c7e-6f0f3a1d2b11",
+        "name": "Carport",
+        "change": "changed",
+        "parts": ["recording", "retention"]
+      },
+      {
+        "id": "3c2d9f17-0e4b-4b8a-8f6d-2a5e7c9b1d22",
+        "name": "Barn",
+        "change": "added",
+        "parts": []
+      },
+      {
+        "id": "7e5f1a28-9c3d-4e6f-a1b2-c3d4e5f60733",
+        "name": "Side gate",
+        "change": "changed",
+        "parts": ["zones"]
+      }
+    ],
+    "presets": [
+      {
+        "id": "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c44",
+        "name": "Night only",
+        "change": "added",
+        "parts": []
+      }
+    ],
+    "defaults": [],
+    "detection": [],
+    "viewing": false,
+    "camera_order": false,
+    "locations": [
+      {
+        "id": "6f1d2c4e-8a3b-4c5d-9e0f-1a2b3c4d5e6f",
+        "name": "Disk Two 2TB",
+        "change": "added",
+        "parts": []
+      }
+    ],
+    "logins": [
+      {
+        "id": "4d3c2b1a-0f9e-4d8c-b7a6-5f4e3d2c1b55",
+        "name": "Barn login",
+        "change": "added",
+        "parts": []
+      }
+    ],
+    "zones": [
+      {
+        "id": "1f2e3d4c-5b6a-4978-8695-a4b3c2d1e066",
+        "name": "Path",
+        "change": "added",
+        "parts": [],
+        "camera_id": "7e5f1a28-9c3d-4e6f-a1b2-c3d4e5f60733"
+      },
+      {
+        "id": "2a3b4c5d-6e7f-4a8b-9c0d-1e2f3a4b5c77",
+        "name": "Gate",
+        "change": "changed",
+        "parts": ["polygon"],
+        "camera_id": "7e5f1a28-9c3d-4e6f-a1b2-c3d4e5f60733"
+      }
+    ],
+    "masks": [],
+    "kept": ["viewing", "camera_order", "notifications", "people"]
+  },
+  "passwords": [
+    {
+      "credential_id": "4d3c2b1a-0f9e-4d8c-b7a6-5f4e3d2c1b55",
+      "name": "Barn login",
+      "username": "admin",
+      "new": true,
+      "camera_ids": ["3c2d9f17-0e4b-4b8a-8f6d-2a5e7c9b1d22"]
+    }
+  ],
+  "retention": {
+    "at_us": 1765980000000000,
+    "incomplete": [
+      {
+        "location_id": "6f1d2c4e-8a3b-4c5d-9e0f-1a2b3c4d5e6f",
+        "name": "Disk Two 2TB",
+        "reason": "away"
+      }
+    ],
+    "cameras": [
+      {
+        "camera_id": "0b8a6e52-5d1f-4a49-9c7e-6f0f3a1d2b11",
+        "streams": [
+          {"stream": "main", "recorded_us": 345600000000, "bytes": 71940702208, "first_us": 1764770400000000, "last_us": 1765116000000000}
+        ],
+        "events": null
+      }
+    ]
+  }
+}

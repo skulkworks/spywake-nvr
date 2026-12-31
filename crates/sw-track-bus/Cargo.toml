@@ -1,0 +1,15 @@
+[package]
+name = "sw-track-bus"
+version = "0.1.0"
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[dependencies]
+sw-geom = { path = "../sw-geom" }
+sw-track = { path = "../sw-track" }
+tokio = { version = "1", features = ["sync"] }
+uuid = { version = "1", features = ["v4"] }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["rt"] }

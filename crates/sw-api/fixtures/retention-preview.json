@@ -1,0 +1,23 @@
+{
+  "id": "5b0c1f9e-2d4a-4c6b-8e1f-3a2b1c0d9e8f",
+  "expires_us": 1765980600000000,
+  "estimate": {
+    "at_us": 1765980000000000,
+    "incomplete": [],
+    "cameras": [
+      {
+        "camera_id": "00000000-0000-4000-8000-000000000002",
+        "streams": [
+          {
+            "stream": "main",
+            "recorded_us": 1987200000000,
+            "bytes": 412316860416,
+            "first_us": 1763388000000000,
+            "last_us": 1765375200000000
+          }
+        ],
+        "events": 214
+      }
+    ]
+  }
+}

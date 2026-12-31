@@ -1,0 +1,9 @@
+[package]
+name = "wire-vectors"
+version = "0.1.0"
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[dependencies]
+sw-wire = { path = "../../crates/sw-wire" }

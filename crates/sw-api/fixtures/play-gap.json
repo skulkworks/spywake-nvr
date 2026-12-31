@@ -1,0 +1,44 @@
+[
+  {
+    "picture": {
+      "lane": 2,
+      "epoch": 1,
+      "pts_us": 9950000,
+      "sequence": 199,
+      "configured_reset": false
+    }
+  },
+  {
+    "server": {
+      "type": "gap",
+      "request": 3,
+      "lane": 2,
+      "start_us": 10000000,
+      "end_us": 20000000
+    }
+  },
+  {
+    "timing": {
+      "lane": 2,
+      "epoch": 2
+    }
+  },
+  {
+    "picture": {
+      "lane": 2,
+      "epoch": 2,
+      "pts_us": 20000000,
+      "sequence": 200,
+      "configured_reset": true
+    }
+  },
+  {
+    "picture": {
+      "lane": 2,
+      "epoch": 2,
+      "pts_us": 20050000,
+      "sequence": 201,
+      "configured_reset": false
+    }
+  }
+]

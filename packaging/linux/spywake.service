@@ -1,0 +1,48 @@
+# Written by Spywake's install.sh, which replaces it at every update: put changes in
+# /etc/systemd/system/spywake.service.d/, for instance with `systemctl edit spywake`.
+[Unit]
+Description=Spywake Server
+Wants=network-online.target
+After=network-online.target
+RequiresMountsFor=@DATA@
+StartLimitIntervalSec=0
+
+[Service]
+EnvironmentFile=/etc/spywake/spywake.conf
+ExecStart=/opt/spywake/spywake --data-dir ${SPYWAKE_DATA} run --listen 0.0.0.0:${SPYWAKE_PORT} --origin https://${SPYWAKE_ADDRESS}:${SPYWAKE_PORT}
+User=spywake
+Group=spywake
+# The graphics card: the groups this system has of render and video.
+SupplementaryGroups=@GROUPS@
+UMask=0077
+LimitNOFILE=65536
+Restart=always
+RestartSec=15
+TimeoutStopSec=30
+
+# What the server can't do. Footage can be on any disk the spywake account may write to, also one added later in the
+# settings, so no list of folders is kept here: ProtectSystem=strict and ProtectHome would refuse those.
+# MemoryDenyWriteExecute is left out because graphics drivers compile programs for the card as they run.
+CapabilityBoundingSet=
+NoNewPrivileges=yes
+ProtectSystem=full
+PrivateTmp=yes
+DevicePolicy=closed
+DeviceAllow=char-drm rw
+DeviceAllow=char-nvidia* rw
+ProtectClock=yes
+ProtectControlGroups=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+# Netlink is how it learns of its network addresses, which finding cameras needs.
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,12 @@
+libonnxruntime.so is ONNX Runtime 1.32.0 and libonnxruntime_providers_webgpu.so its WebGPU provider 0.6.0, both by
+Microsoft under the MIT licence (onnxruntime-LICENSE.txt), taken unchanged from the wheels Microsoft publishes on pypi.org
+(onnxruntime 1.32.0 and onnxruntime-ep-webgpu 0.6.0, manylinux_2_28_x86_64). What else is in them, with its licences, is in
+onnxruntime-ThirdPartyNotices.txt.
+
+Source: https://github.com/microsoft/onnxruntime (tag v1.32.0)
+
+They contain Eigen, a mathematics library under the Mozilla Public License 2.0, as Microsoft compiled it in. We changed
+nothing. Its source, in the version ONNX Runtime 1.32.0 is built from (Eigen 5.0.1), and the two patches Microsoft applies:
+https://github.com/eigen-mirror/eigen/archive/bc3b39870ecb690a623a3f49149a358b95c5781d.zip
+https://github.com/microsoft/onnxruntime/tree/v1.32.0/cmake/patches/eigen
+The licence's text is in onnxruntime-ThirdPartyNotices.txt and at https://mozilla.org/MPL/2.0/.

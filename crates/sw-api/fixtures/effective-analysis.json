@@ -1,0 +1,43 @@
+{
+  "camera_id": "00000000-0000-4000-8000-000000000002",
+  "values": {
+    "enabled": true,
+    "source": "sub",
+    "schedule": "gate",
+    "display_aspect": null,
+    "mask_overlays": true,
+    "overlay_view": "same",
+    "motion_records": false,
+    "record_classes": null,
+    "motion_notifies": false,
+    "duplicate_iou": 0.7,
+    "duplicate_contained": 0.9,
+    "min_confidence": 0.15,
+    "strong_confidence": 0.35,
+    "detail_tiles": 0,
+    "detected_by": "spywake",
+    "preview": true,
+    "preview_every_us": 30000000
+  },
+  "sources": {
+    "display_aspect": "server",
+    "duplicate_contained": "server",
+    "duplicate_iou": "server",
+    "enabled": "server",
+    "mask_overlays": "server",
+    "min_confidence": "server",
+    "motion_notifies": "server",
+    "motion_records": "server",
+    "overlay_view": "server",
+    "preview": "server",
+    "preview_every_us": "camera",
+    "record_classes": "server",
+    "schedule": "camera",
+    "source": "server",
+    "strong_confidence": "server",
+    "detail_tiles": "server",
+    "detected_by": "server"
+  },
+  "analysis_version": 4,
+  "camera_analysis_version": 2
+}

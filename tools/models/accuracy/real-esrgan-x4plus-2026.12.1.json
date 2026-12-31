@@ -1,0 +1,33 @@
+{
+  "package": {
+    "name": "real-esrgan-x4plus",
+    "version": "2026.12.1",
+    "package_sha256": "6994257c57dd5e9f5d01dc7f39883cfdd086309049d991d0697d1a87c6877061"
+  },
+  "original": "4fa0d38905f75ac06eb49a7951b426670021be3018265fd191d2125df9d682f1",
+  "pictures": 40,
+  "set": "the middle 208 x 208 of COCO val2017 pictures, the first of fetch.sh fixtures",
+  "machine": {
+    "chip": "Apple M5 Max",
+    "macos": "27.3.1"
+  },
+  "agreement": {
+    "ane": {
+      "mean_db": 57.2,
+      "worst_db": 55.5,
+      "piece_ms": 93,
+      "passed": true
+    },
+    "gpu": {
+      "mean_db": 58.7,
+      "worst_db": 58.1,
+      "piece_ms": 96,
+      "passed": true
+    }
+  },
+  "least": {
+    "mean_db": 50.0,
+    "worst_db": 45.0
+  },
+  "passed": true
+}

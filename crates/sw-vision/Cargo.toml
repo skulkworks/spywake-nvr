@@ -1,0 +1,45 @@
+[package]
+name = "sw-vision"
+version = "0.1.0"
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[dependencies]
+sw-geom = { path = "../sw-geom" }
+sw-media = { path = "../sw-media" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+thiserror = "2"
+toml = "1"
+# libwebp 1.6.0 (BSD-3-Clause) through its MIT bindings: built from the vendored C source with `cc` and linked
+# statically. The bindings are pre-generated (no bindgen) and pkg-config is only called with `system-dylib`, which is off.
+# `parallel` (on by default) only compiles the C files in parallel, and would add `jobserver` to the lock file.
+libwebp-sys = { version = "0.14.5", default-features = false, features = ["std"] }
+
+[dev-dependencies]
+tempfile = "3"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+# VideoToolbox, CoreMedia and CoreVideo bindings (MIT). `vt` brings in cf, cv, cg and cm; the detector adds `ml`
+# (Core ML), `mtl` (Metal, for the letterbox) and `io_surface` (a pixel buffer's IOSurface, which Metal textures wrap).
+# `iio` is ImageIO, which reads and writes the JPEG files of Enhance.
+cidre = { version = "0.29", default-features = false, features = ["vt", "ml", "mtl", "io_surface", "iio", "macos_15_0"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+# Decoding. The decoders are young, so their versions are exact.
+# VA-API decoding and scaling (BSD-3-Clause, from Google's cros-codecs); opens libva at run time.
+kodecs-vaapi = "=0.8.1"
+# H.264 on the processor, and reading its parameter sets (MIT or Apache-2.0).
+kodecs-h264 = { version = "=0.6.2", default-features = false, features = ["decode"] }
+kodecs-h265 = "=0.4.4"
+# HEVC on the processor (Apache-2.0). Never `rust_h265`, which is ported from FFmpeg.
+rusty_h265 = "=1.0.0"
+# Scaling on the processor (MIT or Apache-2.0).
+fast_image_resize = "6.2"
+# ONNX Runtime's bindings (MIT or Apache-2.0), a release candidate whose interface still changes: pinned exactly.
+# `load-dynamic` opens the library at run time and links nothing; `api-22` has the calls that register the WebGPU provider.
+ort = { version = "=2.0.0-rc.15", default-features = false, features = ["std", "load-dynamic", "api-22"] }
+# Opens the system's Vulkan loader, to name the graphics card (ISC); `ort` brings the same version.
+libloading = "0.9"

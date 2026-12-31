@@ -1,0 +1,9 @@
+{
+  "payload": {
+    "origin": "https://recorder.example:8443",
+    "installation_id": "00000000-0000-4000-8000-000000000001",
+    "spki_sha256": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+    "code": "fixture-invitation"
+  },
+  "expires_us": 1800000300000000
+}

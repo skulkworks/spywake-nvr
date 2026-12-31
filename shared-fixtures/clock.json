@@ -1,0 +1,12 @@
+{
+  "about": "A time of day with the server's one clock setting, as every client writes it: clockText in web/src/ui/time-format.ts and ClockFormat.swift. The space before AM and PM is a plain one here.",
+  "times": [
+    { "at": [0, 0], "24h": "00:00", "12h": "12:00 AM" },
+    { "at": [0, 5], "24h": "00:05", "12h": "12:05 AM" },
+    { "at": [9, 12], "24h": "09:12", "12h": "9:12 AM" },
+    { "at": [9, 12, 5], "24h": "09:12:05", "12h": "9:12:05 AM" },
+    { "at": [12, 0], "24h": "12:00", "12h": "12:00 PM" },
+    { "at": [13, 7], "24h": "13:07", "12h": "1:07 PM" },
+    { "at": [23, 59, 9], "24h": "23:59:09", "12h": "11:59:09 PM" }
+  ]
+}

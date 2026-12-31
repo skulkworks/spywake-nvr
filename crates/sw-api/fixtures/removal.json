@@ -1,0 +1,41 @@
+{
+  "id": "00000000-0000-4000-8000-000000000002",
+  "version": 3,
+  "resource": {
+    "kind": "removal",
+    "data": {
+      "name": "Front porch",
+      "started_us": 1797900000000000,
+      "footage": {
+        "segments_left": 41800,
+        "bytes_left": 98247376896,
+        "at_least": true,
+        "quarantined": 3,
+        "locations": [
+          {
+            "location_id": "00000000-0000-4000-8000-000000000020",
+            "name": "Internal",
+            "segments_left": 41800,
+            "bytes_left": 98247376896,
+            "state": "deleting"
+          },
+          {
+            "location_id": "00000000-0000-4000-8000-000000000021",
+            "name": "Disk Two 2TB",
+            "segments_left": 0,
+            "bytes_left": 0,
+            "state": "away"
+          },
+          {
+            "location_id": "00000000-0000-4000-8000-000000000022",
+            "name": "Archive SSD",
+            "segments_left": 0,
+            "bytes_left": 0,
+            "state": "done"
+          }
+        ]
+      },
+      "pictures": "deleting"
+    }
+  }
+}

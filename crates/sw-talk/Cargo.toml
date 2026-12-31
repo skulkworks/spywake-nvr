@@ -1,0 +1,9 @@
+[package]
+name = "sw-talk"
+version = "0.1.0"
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+# No packages: AAC is made by AudioToolbox, a part of macOS, which is called directly.
+[dependencies]

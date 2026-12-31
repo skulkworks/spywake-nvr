@@ -1,0 +1,12 @@
+{
+  "name": "open-a-backup",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "packageManager": "pnpm@12.25.1",
+  "scripts": { "build": "node build.mjs" },
+  "devDependencies": {
+    "age-encryption": "0.4.0",
+    "esbuild": "0.28.2"
+  }
+}

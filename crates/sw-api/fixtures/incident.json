@@ -1,0 +1,56 @@
+{
+  "type": "transaction",
+  "generation": "00000000-0000-4000-8000-000000000007",
+  "previous": 44,
+  "revision": 47,
+  "changes": [
+    {
+      "op": "upsert",
+      "entry": {
+        "id": "00000000-0000-4000-8000-00000000000d",
+        "version": 1,
+        "resource": {
+          "kind": "incident",
+          "data": {
+            "camera_id": "00000000-0000-4000-8000-000000000002",
+            "kind": "object",
+            "start_us": 1799999995000000,
+            "end_us": null,
+            "activity_start_us": 1800000000000000,
+            "activity_end_us": 1800000002000000,
+            "track_ids": [
+              "00000000-0000-4000-8000-00000000000e"
+            ],
+            "classes": [
+              1
+            ],
+            "zone_ids": [
+              "00000000-0000-4000-8000-000000000010"
+            ],
+            "snapshot": {
+              "id": "00000000-0000-4000-8000-000000000013",
+              "at_us": 1800000001000000,
+              "widths": [
+                320,
+                640
+              ],
+              "subject": {
+                "region": {
+                  "x": 0.3,
+                  "y": 0.3,
+                  "width": 0.4,
+                  "height": 0.4
+                },
+                "widths": [
+                  256
+                ]
+              }
+            },
+            "motion_peak": null,
+            "detector_ran": true
+          }
+        }
+      }
+    }
+  ]
+}

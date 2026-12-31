@@ -1,0 +1,132 @@
+# The model packages this server may download ("Pulling a package"). Compiled into the
+# binary: the pins are reviewed with the code that trusts them, and nothing outside this file is ever downloaded.
+#
+# One entry per model, version and platform. Each archive lives at `path` under MODELS_BASE
+# (crates/sw-server/src/model_pull/catalogue.rs), always `<platform>/<name>/<version>.tar`. `tools/models/publish.sh <name>`
+# builds the archive from fetch.sh's package and prints the entry to paste here; mark one entry per platform
+# `default = true` to have a fresh server pull it without a command.
+#
+# [[model]]
+# name = "rf-detr-small"
+# version = "2026.12.1"
+# platform = "macos-arm64-coreml"
+# path = "macos-arm64-coreml/rf-detr-small/2026.12.1.tar"
+# size = 0                 # the archive's length in bytes
+# sha256 = "..."           # the archive's SHA-256, 64 lowercase hex digits
+# package_sha256 = "..."   # the package's own hash, as its manifest.json gives it
+# licence = "Apache-2.0"
+# min_os = "12.0"          # the oldest macOS the compiled model was built for (a Mac's package only)
+# checkpoint_sha256 = "..." # what it was made from; needed for a Neural Engine package
+# kind = "search"          # what it is for ("search", "enhance"); a detector when left out
+# default = true           # the detector a fresh server uses; no other kind can be one
+#
+# rf-detr-small 2026.12.1 is the package the first servers had installed.
+# The -ane packages are for the Neural Engine. A server on a Mac with one, whose settings say to use it, downloads the one
+# made from the same checkpoint as the plain package it has, and runs that. The default stays the plain package: it is
+# what the GPU needs, and a server that can't get the other still detects.
+
+[[model]]
+name = "rf-detr-small"
+version = "2026.12.1"
+platform = "macos-arm64-coreml"
+path = "macos-arm64-coreml/rf-detr-small/2026.12.1.tar"
+size = 57447424
+sha256 = "ff69b70749eddd233d3307f6034b30cd0bfd31a91fef88a423005f66075e51b7"
+package_sha256 = "26e6c54cc4d8316658c19e65e4e117b7eace72cb2062fa7ebf94a52ca810de01"
+licence = "Apache-2.0"
+min_os = "12.0"
+default = true
+
+[[model]]
+name = "rf-detr-small-ane"
+version = "2026.12.3"
+platform = "macos-arm64-coreml"
+path = "macos-arm64-coreml/rf-detr-small-ane/2026.12.3.tar"
+size = 60071936
+sha256 = "05702fc5ca70dec0b72eed59f20074937918147e4ee27abcd9958e1793aafcc0"
+package_sha256 = "ac99f6a1891df02dc9b8ee414e39b9da32f6108c1b4299d184f4c6a5f48dc628"
+licence = "Apache-2.0"
+min_os = "13.0"
+checkpoint_sha256 = "d81979a9213a2109345158ce9232668df4c1ae52e9b8db3f2ec0a8cbad959b33"
+
+[[model]]
+name = "rf-detr-medium-ane"
+version = "2026.12.3"
+platform = "macos-arm64-coreml"
+path = "macos-arm64-coreml/rf-detr-medium-ane/2026.12.3.tar"
+size = 64551424
+sha256 = "1f79c8f8961d6baa72c5f65ccdb8ddfbcd4662f00f21847271beeebff5a1d887"
+package_sha256 = "57f77d59cdfbbe02eba42d15a9cb2386ba7cd3375ead85c692ef0133815a4bec"
+licence = "Apache-2.0"
+min_os = "13.0"
+checkpoint_sha256 = "749ff6071828aaffac63e204c4f4135ed3d6cdae4d702e086c360edc3b5768c8"
+
+[[model]]
+name = "rf-detr-large-ane"
+version = "2026.12.3"
+platform = "macos-arm64-coreml"
+path = "macos-arm64-coreml/rf-detr-large-ane/2026.12.3.tar"
+size = 69249024
+sha256 = "a3bf9702bc03e4ab648f1a81e5c0d6758dd23dade12aba3d37983f4ca2368d40"
+package_sha256 = "b484a983881586aaa15f52f8889211ca8778312734c3167d23fa90950d51b8f9"
+licence = "Apache-2.0"
+min_os = "13.0"
+checkpoint_sha256 = "0f4e20e19a99c0f8a62b5685f57f6c8b5c371c59081feda6752a0561a79ccf38"
+
+# Search in words and Find similar. A server whose settings have search on pulls the newest
+# entry of this kind by itself.
+
+[[model]]
+kind = "search"
+name = "siglip2-b16-224"
+version = "2026.12.1"
+platform = "macos-arm64-coreml"
+path = "macos-arm64-coreml/siglip2-b16-224/2026.12.1.tar"
+size = 472584704
+sha256 = "bfd068131a3dc7311f6b266233713c90217e1f252ae36ef6a944b884aafc6664"
+package_sha256 = "cc76822f9e865d6ddfbf5395d186facd4f81a0ec97e6f27a16dda354e6a67318"
+licence = "Apache-2.0"
+min_os = "13.0"
+checkpoint_sha256 = "612923381c76ec5a9bed335d1c48827e3f2e506ac31b044b63b2031fadee6a0b"
+
+# Enhance. A server pulls the newest entry of this kind the first time somebody
+# presses the button. There is none for Linux yet.
+
+[[model]]
+kind = "enhance"
+name = "real-esrgan-x4plus"
+version = "2026.12.1"
+platform = "macos-arm64-coreml"
+path = "macos-arm64-coreml/real-esrgan-x4plus/2026.12.1.tar"
+size = 34250752
+sha256 = "4f01b898a91b6d496501dd9fd25a5fb9d4e0cf9e2a18629641bbc08360f347a0"
+package_sha256 = "6994257c57dd5e9f5d01dc7f39883cfdd086309049d991d0697d1a87c6877061"
+licence = "BSD-3-Clause"
+min_os = "13.0"
+checkpoint_sha256 = "4fa0d38905f75ac06eb49a7951b426670021be3018265fd191d2125df9d682f1"
+
+# Linux: the same models, versions and checkpoints as the Mac's plain packages, as ONNX (tools/models/onnx). They have no
+# min_os. Small is the default there too.
+
+[[model]]
+name = "rf-detr-small"
+version = "2026.12.2"
+platform = "linux-onnx"
+path = "linux-onnx/rf-detr-small/2026.12.2.tar"
+size = 171869184
+sha256 = "93362b5b04efc2e9bc0fef97bf2ede17e4f8d72a69d756a48fdb33d2a8ff08e9"
+package_sha256 = "19d6057287371ad092268e1e9e7ca0174ede978b625654e455e8fe6870a68ae6"
+licence = "Apache-2.0"
+checkpoint_sha256 = "d81979a9213a2109345158ce9232668df4c1ae52e9b8db3f2ec0a8cbad959b33"
+default = true
+
+[[model]]
+name = "rf-detr-medium"
+version = "2026.12.2"
+platform = "linux-onnx"
+path = "linux-onnx/rf-detr-medium/2026.12.2.tar"
+size = 181382144
+sha256 = "2972cdd251b74e5393dd3343d54685c0fffd74639cc23942d471b7952af715ef"
+package_sha256 = "0571c3aa50aa26cb088db2ff7e53a6b3d5babf049ec6e3dbdc0253d580cf0a6a"
+licence = "Apache-2.0"
+checkpoint_sha256 = "749ff6071828aaffac63e204c4f4135ed3d6cdae4d702e086c360edc3b5768c8"

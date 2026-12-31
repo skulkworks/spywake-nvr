@@ -1,0 +1,6 @@
+{
+  "code": "stale_version",
+  "message": "The camera was edited after this read.",
+  "field": null,
+  "current_version": 4
+}

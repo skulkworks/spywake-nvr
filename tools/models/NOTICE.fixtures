@@ -1,0 +1,17 @@
+Public test material fetched by tools/models/fetch.sh fixtures, for local development and testing only. Do not redistribute this directory. No camera footage is included.
+
+day.mp4 derives from Street traffic by Editor, CC BY 3.0. Resized, resampled and audio removed.
+https://commons.wikimedia.org/wiki/File:Street_traffic.webm
+https://creativecommons.org/licenses/by/3.0/
+
+night.mp4 derives from Cars Passing by at Night by Maximilian Schönherr, CC BY-SA 4.0. Resized, resampled and audio removed. This derivative is distributed under CC BY-SA 4.0.
+https://commons.wikimedia.org/wiki/File:Cars_Passing_by_at_Night.webm
+https://creativecommons.org/licenses/by-sa/4.0/
+
+walk.mp4 derives from Calle preciados by OsvaldoGago, CC BY-SA 3.0. Resized, resampled and audio removed. This derivative is distributed under CC BY-SA 3.0.
+https://commons.wikimedia.org/wiki/File:Calle_preciados.ogv
+https://creativecommons.org/licenses/by-sa/3.0/
+
+val2017/ holds the first 500 images, by image id, of the COCO 2017 validation set, as the early prototype used them. The COCO annotations are CC BY 4.0; the images come from Flickr and their rights vary by image. They serve local evaluation only.
+https://cocodataset.org/#termsofuse
+https://s3.amazonaws.com/images.cocodataset.org/val2017/

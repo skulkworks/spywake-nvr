@@ -1,0 +1,23 @@
+{
+  "name": "Gate",
+  "enabled": true,
+  "credential_id": "00000000-0000-4000-8000-000000000005",
+  "template_id": "00000000-0000-4000-8000-000000000003",
+  "endpoints": {
+    "main": "rtsp://camera.example/main",
+    "sub": "rtsp://camera.example/sub"
+  },
+  "settings": {
+    "main": [
+      {
+        "key": "max_age_us",
+        "value": 2592000000000
+      }
+    ],
+    "sub": []
+  },
+  "management": {
+    "url": "https://camera.example:8443/onvif/device_service",
+    "driver": "onvif"
+  }
+}

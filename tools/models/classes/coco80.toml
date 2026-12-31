@@ -1,0 +1,21 @@
+# COCO class map for models that number their 80 outputs 0 to 79 in COCO order (D-FINE): label index
+# (as the model numbers it) = Spywake code (analysis design, section 5.4). The same classes as
+# coco.toml; only the numbering differs. Every index not listed is ignored. Changing this file changes
+# every package hash built with it: bump the package versions.
+[labels]
+0 = 1      # person
+1 = 202    # bicycle
+2 = 201    # car
+3 = 203    # motorcycle
+5 = 204    # bus
+7 = 205    # truck
+14 = 301   # bird
+15 = 302   # cat
+16 = 303   # dog
+17 = 3     # horse
+18 = 3     # sheep
+19 = 3     # cow
+20 = 3     # elephant
+21 = 304   # bear
+22 = 3     # zebra
+23 = 3     # giraffe

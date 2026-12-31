@@ -1,0 +1,16 @@
+{
+  "items": [
+    {
+      "start_us": 1800000340000000,
+      "end_us": 1800000347000000,
+      "in_event": false
+    },
+    {
+      "start_us": 1800000001000000,
+      "end_us": 1800000004000000,
+      "in_event": true
+    }
+  ],
+  "recorded_from_us": 1799989980000000,
+  "next_cursor": null
+}

@@ -1,0 +1,5 @@
+caps[0].BitRateRange[0]=3
+caps[0].BitRateRange[1]=8192
+caps[0].ExtraFormat[1].Video.CompressionTypes=H.264,H.265
+caps[0].ExtraFormat[1].Video.FPSMax=20
+caps[0].ExtraFormat[1].Video.ResolutionTypes=1080P,720P,D1,VGA

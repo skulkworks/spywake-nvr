@@ -1,0 +1,122 @@
+{
+  "id": "00000000-0000-4000-8000-000000000002",
+  "version": 8,
+  "value": {
+    "capabilities": [
+      "onvif.media",
+      "video.configure"
+    ],
+    "streams": {
+      "main": {
+        "state": "live",
+        "recording": true,
+        "since_us": 1799999998000000,
+        "last_picture_us": 1799999999950000,
+        "reconnects": 1,
+        "offline_reason": null,
+        "key_age_us": 1000000,
+        "probe": {
+          "codec": "avc",
+          "width": 1920,
+          "height": 1080,
+          "fps": 20.0,
+          "bitrate_bps": 4000000,
+          "median_key_interval_us": 5000000,
+          "longest_key_interval_us": 30000000,
+          "largest_key_bytes": 1500000
+        },
+        "current_video": [
+          {
+            "key": "codec",
+            "value": "avc"
+          }
+        ],
+        "warnings": [
+          "irregular_keys",
+          "clock_skew"
+        ],
+        "offered_sizes": [
+          {
+            "width": 1920,
+            "height": 1080
+          },
+          {
+            "width": 1280,
+            "height": 720
+          }
+        ],
+        "osd_rects": [
+          {
+            "x": 0.1,
+            "y": 0.1,
+            "width": 0.2,
+            "height": 0.05,
+            "kind": "clock"
+          }
+        ],
+        "accepts_key_request": true
+      },
+      "sub": {
+        "state": "live",
+        "recording": false,
+        "since_us": 1799999998000000,
+        "last_picture_us": 1799999999950000,
+        "reconnects": 1,
+        "offline_reason": null,
+        "key_age_us": 1000000,
+        "probe": {
+          "codec": "avc",
+          "width": 640,
+          "height": 360,
+          "fps": 20.0,
+          "bitrate_bps": 250000,
+          "median_key_interval_us": 4000000,
+          "longest_key_interval_us": 4000000,
+          "largest_key_bytes": 100000
+        },
+        "current_video": [
+          {
+            "key": "codec",
+            "value": "avc"
+          }
+        ],
+        "warnings": [
+          "sub_under_480",
+          "sub_under_720",
+          "clock_skew"
+        ],
+        "offered_sizes": [
+          {
+            "width": 640,
+            "height": 360
+          },
+          {
+            "width": 352,
+            "height": 240
+          }
+        ],
+        "osd_rects": [
+          {
+            "x": 0.1,
+            "y": 0.1,
+            "width": 0.2,
+            "height": 0.05,
+            "kind": "clock"
+          }
+        ],
+        "accepts_key_request": true
+      }
+    },
+    "clock_offset_us": -7500000,
+    "analysis": {
+      "state": "running",
+      "since_us": 1799999998000000,
+      "delay_p95_us": 120000,
+      "runs_per_s": 1.0,
+      "model": "rf-detr-nano@1",
+      "dropped_writes": 0,
+      "slowed": null,
+      "failed_update": null
+    }
+  }
+}

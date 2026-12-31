@@ -1,0 +1,299 @@
+{
+  "camera_version": 3,
+  "template_version": 2,
+  "defaults_version": 1,
+  "values": {
+    "main": [
+      {
+        "setting": {
+          "key": "mode",
+          "value": "incidents"
+        },
+        "source": "template",
+        "source_id": "00000000-0000-4000-8000-000000000003"
+      },
+      {
+        "setting": {
+          "key": "pre_roll_us",
+          "value": 5000000
+        },
+        "source": "server",
+        "source_id": "00000000-0000-4000-8000-000000000001"
+      },
+      {
+        "setting": {
+          "key": "post_roll_us",
+          "value": 10000000
+        },
+        "source": "server",
+        "source_id": "00000000-0000-4000-8000-000000000001"
+      },
+      {
+        "setting": {
+          "key": "max_age_us",
+          "value": 2592000000000
+        },
+        "source": "camera",
+        "source_id": "00000000-0000-4000-8000-000000000002"
+      },
+      {
+        "setting": {
+          "key": "max_bytes",
+          "value": 0
+        },
+        "source": "server",
+        "source_id": "00000000-0000-4000-8000-000000000001"
+      },
+      {
+        "setting": {
+          "key": "location_id",
+          "value": "00000000-0000-4000-8000-000000000004"
+        },
+        "source": "server",
+        "source_id": "00000000-0000-4000-8000-000000000001"
+      },
+      {
+        "setting": {
+          "key": "codec",
+          "value": null
+        },
+        "source": "server",
+        "source_id": "00000000-0000-4000-8000-000000000001"
+      },
+      {
+        "setting": {
+          "key": "width",
+          "value": null
+        },
+        "source": "server",
+        "source_id": "00000000-0000-4000-8000-000000000001"
+      },
+      {
+        "setting": {
+          "key": "height",
+          "value": null
+        },
+        "source": "server",
+        "source_id": "00000000-0000-4000-8000-000000000001"
+      },
+      {
+        "setting": {
+          "key": "fps",
+          "value": null
+        },
+        "source": "server",
+        "source_id": "00000000-0000-4000-8000-000000000001"
+      },
+      {
+        "setting": {
+          "key": "bitrate_bps",
+          "value": null
+        },
+        "source": "server",
+        "source_id": "00000000-0000-4000-8000-000000000001"
+      },
+      {
+        "setting": {
+          "key": "bitrate_mode",
+          "value": null
+        },
+        "source": "server",
+        "source_id": "00000000-0000-4000-8000-000000000001"
+      },
+      {
+        "setting": {
+          "key": "quality",
+          "value": null
+        },
+        "source": "server",
+        "source_id": "00000000-0000-4000-8000-000000000001"
+      },
+      {
+        "setting": {
+          "key": "key_interval_frames",
+          "value": null
+        },
+        "source": "server",
+        "source_id": "00000000-0000-4000-8000-000000000001"
+      },
+      {
+        "setting": {
+          "key": "smart_codec",
+          "value": null
+        },
+        "source": "server",
+        "source_id": "00000000-0000-4000-8000-000000000001"
+      },
+      {
+        "setting": {
+          "key": "time_server",
+          "value": null
+        },
+        "source": "server",
+        "source_id": "00000000-0000-4000-8000-000000000001"
+      },
+      {
+        "setting": {
+          "key": "osd_clock",
+          "value": null
+        },
+        "source": "server",
+        "source_id": "00000000-0000-4000-8000-000000000001"
+      },
+      {
+        "setting": {
+          "key": "osd_title",
+          "value": null
+        },
+        "source": "server",
+        "source_id": "00000000-0000-4000-8000-000000000001"
+      }
+    ],
+    "sub": [
+      {
+        "setting": {
+          "key": "mode",
+          "value": "continuous"
+        },
+        "source": "server",
+        "source_id": "00000000-0000-4000-8000-000000000001"
+      },
+      {
+        "setting": {
+          "key": "pre_roll_us",
+          "value": 5000000
+        },
+        "source": "server",
+        "source_id": "00000000-0000-4000-8000-000000000001"
+      },
+      {
+        "setting": {
+          "key": "post_roll_us",
+          "value": 10000000
+        },
+        "source": "server",
+        "source_id": "00000000-0000-4000-8000-000000000001"
+      },
+      {
+        "setting": {
+          "key": "max_age_us",
+          "value": 0
+        },
+        "source": "server",
+        "source_id": "00000000-0000-4000-8000-000000000001"
+      },
+      {
+        "setting": {
+          "key": "max_bytes",
+          "value": 0
+        },
+        "source": "server",
+        "source_id": "00000000-0000-4000-8000-000000000001"
+      },
+      {
+        "setting": {
+          "key": "location_id",
+          "value": "00000000-0000-4000-8000-000000000004"
+        },
+        "source": "server",
+        "source_id": "00000000-0000-4000-8000-000000000001"
+      },
+      {
+        "setting": {
+          "key": "codec",
+          "value": null
+        },
+        "source": "server",
+        "source_id": "00000000-0000-4000-8000-000000000001"
+      },
+      {
+        "setting": {
+          "key": "width",
+          "value": null
+        },
+        "source": "server",
+        "source_id": "00000000-0000-4000-8000-000000000001"
+      },
+      {
+        "setting": {
+          "key": "height",
+          "value": null
+        },
+        "source": "server",
+        "source_id": "00000000-0000-4000-8000-000000000001"
+      },
+      {
+        "setting": {
+          "key": "fps",
+          "value": null
+        },
+        "source": "server",
+        "source_id": "00000000-0000-4000-8000-000000000001"
+      },
+      {
+        "setting": {
+          "key": "bitrate_bps",
+          "value": null
+        },
+        "source": "server",
+        "source_id": "00000000-0000-4000-8000-000000000001"
+      },
+      {
+        "setting": {
+          "key": "bitrate_mode",
+          "value": null
+        },
+        "source": "server",
+        "source_id": "00000000-0000-4000-8000-000000000001"
+      },
+      {
+        "setting": {
+          "key": "quality",
+          "value": null
+        },
+        "source": "server",
+        "source_id": "00000000-0000-4000-8000-000000000001"
+      },
+      {
+        "setting": {
+          "key": "key_interval_frames",
+          "value": null
+        },
+        "source": "server",
+        "source_id": "00000000-0000-4000-8000-000000000001"
+      },
+      {
+        "setting": {
+          "key": "smart_codec",
+          "value": null
+        },
+        "source": "server",
+        "source_id": "00000000-0000-4000-8000-000000000001"
+      },
+      {
+        "setting": {
+          "key": "time_server",
+          "value": null
+        },
+        "source": "server",
+        "source_id": "00000000-0000-4000-8000-000000000001"
+      },
+      {
+        "setting": {
+          "key": "osd_clock",
+          "value": null
+        },
+        "source": "server",
+        "source_id": "00000000-0000-4000-8000-000000000001"
+      },
+      {
+        "setting": {
+          "key": "osd_title",
+          "value": null
+        },
+        "source": "server",
+        "source_id": "00000000-0000-4000-8000-000000000001"
+      }
+    ]
+  }
+}

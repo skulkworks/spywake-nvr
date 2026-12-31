@@ -1,0 +1,36 @@
+[package]
+name = "sw-notify"
+version = "0.1.0"
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[dependencies]
+async-trait = "0.1"
+base64 = "0.22"
+bytes = "1"
+hmac = "0.12"
+# Used only to downcast reqwest's error source chain to hyper::Error; if reqwest moves to a different hyper major version, the garbage-answer test fails instead of falling through.
+hyper = "1"
+# The server's time zone, for the time of day in a message's text (MIT or Unlicense).
+jiff = { version = "1", default-features = false, features = ["std"] }
+# Only `builder` is enabled for RFC 5322/MIME formatting; never enable `smtp-transport` or `tracing` (which logs credentials).
+lettre = { version = "0.11", default-features = false, features = ["builder"] }
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls-native-roots"] }
+rustls-native-certs = "0.8"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+thiserror = "2"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "io-util", "signal", "sync", "time"] }
+tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12"] }
+url = { version = "2", features = ["serde"] }
+
+[dev-dependencies]
+jiff = { version = "1", features = ["tzdb-bundle-always"] }
+axum = { version = "0.8", default-features = false, features = ["json", "tokio", "http1"] }
+rcgen = { version = "0.14", default-features = false, features = ["crypto", "ring", "pem"] }
+tokio = { version = "1", features = ["test-util"] }
+
+[features]
+test-fixtures = []

@@ -1,0 +1,114 @@
+{
+  "about": "\"Go to a day\", for camera-transport.ts (calendar) and DayGrid.swift. A day is its number, then - before the oldest footage, + after today, * the picture's day, = today; empty before the 30 days. No picture time: live. todayButton: whether the Today button does anything.",
+  "cases": [
+    {
+      "name": "Live, the only footage from today (26 December 2026)",
+      "zone": "Europe/London",
+      "now": "2026-12-26T12:55:00Z",
+      "picture": null,
+      "oldest": "2026-12-26T09:17:00Z",
+      "range": "27 Nov – 26 Dec",
+      "oldestDay": "Today",
+      "first": "Fri 27 Nov",
+      "todayButton": false,
+      "weeks": [
+        ["", "", "", "", "27-", "28-", "29-"],
+        ["30-", "1-", "2-", "3-", "4-", "5-", "6-"],
+        ["7-", "8-", "9-", "10-", "11-", "12-", "13-"],
+        ["14-", "15-", "16-", "17-", "18-", "19-", "20-"],
+        ["21-", "22-", "23-", "24-", "25-", "26*=", "27+"]
+      ]
+    },
+    {
+      "name": "A past day across two month ends, the oldest footage some days in",
+      "zone": "Europe/London",
+      "now": "2026-12-01T14:00:00Z",
+      "picture": "2026-11-28T11:43:15Z",
+      "oldest": "2026-11-12T09:30:00Z",
+      "range": "2 Nov – 1 Dec",
+      "oldestDay": "Thu 12 Nov",
+      "first": "Mon 2 Nov",
+      "todayButton": true,
+      "weeks": [
+        ["2-", "3-", "4-", "5-", "6-", "7-", "8-"],
+        ["9-", "10-", "11-", "12", "13", "14", "15"],
+        ["16", "17", "18", "19", "20", "21", "22"],
+        ["23", "24", "25", "26", "27", "28*", "29"],
+        ["30", "1=", "2+", "3+", "4+", "5+", "6+"]
+      ]
+    },
+    {
+      "name": "The clocks go forward (London, 29 March): just after midnight in summer time, footage from that midnight on",
+      "zone": "Europe/London",
+      "now": "2026-04-04T23:30:00Z",
+      "picture": "2026-03-29T23:30:00Z",
+      "oldest": "2026-03-29T00:00:00Z",
+      "range": "7 Mar – 5 Apr",
+      "oldestDay": "Sun 29 Mar",
+      "first": "Sat 7 Mar",
+      "todayButton": true,
+      "weeks": [
+        ["", "", "", "", "", "7-", "8-"],
+        ["9-", "10-", "11-", "12-", "13-", "14-", "15-"],
+        ["16-", "17-", "18-", "19-", "20-", "21-", "22-"],
+        ["23-", "24-", "25-", "26-", "27-", "28-", "29"],
+        ["30*", "31", "1", "2", "3", "4", "5="]
+      ]
+    },
+    {
+      "name": "The clocks go back (New York, 1 November), nothing known of the oldest footage",
+      "zone": "America/New_York",
+      "now": "2026-11-02T04:30:00Z",
+      "picture": "2026-11-01T06:30:00Z",
+      "oldest": null,
+      "range": "3 Oct – 1 Nov",
+      "oldestDay": null,
+      "first": "Sat 3 Oct",
+      "todayButton": false,
+      "weeks": [
+        ["", "", "", "", "", "3", "4"],
+        ["5", "6", "7", "8", "9", "10", "11"],
+        ["12", "13", "14", "15", "16", "17", "18"],
+        ["19", "20", "21", "22", "23", "24", "25"],
+        ["26", "27", "28", "29", "30", "31", "1*="]
+      ]
+    },
+    {
+      "name": "A day without a midnight (Cairo, 24 April), the oldest footage from yesterday",
+      "zone": "Africa/Cairo",
+      "now": "2026-04-25T10:00:00Z",
+      "picture": "2026-04-24T10:00:00Z",
+      "oldest": "2026-04-23T22:15:00Z",
+      "range": "27 Mar – 25 Apr",
+      "oldestDay": "Yesterday",
+      "first": "Fri 27 Mar",
+      "todayButton": true,
+      "weeks": [
+        ["", "", "", "", "27-", "28-", "29-"],
+        ["30-", "31-", "1-", "2-", "3-", "4-", "5-"],
+        ["6-", "7-", "8-", "9-", "10-", "11-", "12-"],
+        ["13-", "14-", "15-", "16-", "17-", "18-", "19-"],
+        ["20-", "21-", "22-", "23-", "24*", "25=", "26+"]
+      ]
+    },
+    {
+      "name": "Six weeks, across a new year, on a day before the 30",
+      "zone": "Europe/London",
+      "now": "2027-01-04T09:00:00Z",
+      "picture": "2026-12-01T09:00:00Z",
+      "oldest": "2026-11-20T08:00:00Z",
+      "range": "6 Dec – 4 Jan",
+      "oldestDay": "Fri 20 Nov",
+      "first": "Sun 6 Dec",
+      "todayButton": true,
+      "weeks": [
+        ["", "", "", "", "", "", "6"],
+        ["7", "8", "9", "10", "11", "12", "13"],
+        ["14", "15", "16", "17", "18", "19", "20"],
+        ["21", "22", "23", "24", "25", "26", "27"],
+        ["28", "29", "30", "31", "1", "2", "3"],
+        ["4=", "5+", "6+", "7+", "8+", "9+", "10+"]
+      ]
+    }
+  ]
+}

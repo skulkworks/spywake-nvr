@@ -1,0 +1,10 @@
+[package]
+name = "sw-incident"
+version = "0.1.0"
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[dependencies]
+sw-geom = { path = "../sw-geom" }
+uuid = "1"

@@ -1,0 +1,251 @@
+/* The sign-in card: one look for the sign-in screen, each of its steps and the signed-out
+   sheet, after the native card. How a control looks hovered or focused is in base.css. */
+.si-card {
+  width: 100%;
+  max-width: 440px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: var(--sw-8);
+  border: 1px solid var(--sw-hairline);
+  border-radius: var(--sw-r-sheet);
+  background: var(--sw-chrome);
+  color: var(--sw-text);
+  font-size: var(--sw-size-small);
+  line-height: 1.45;
+  text-align: left;
+}
+
+.si-head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.si-title {
+  margin: 0;
+  font-size: var(--sw-size-large);
+  font-weight: var(--sw-weight-bold);
+  line-height: 1.25;
+  text-align: center;
+  text-wrap: balance;
+}
+
+.si-form {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.si-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.si-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.si-label {
+  align-self: flex-start;
+  color: var(--sw-text-2);
+  font-weight: var(--sw-weight-medium);
+}
+
+/* The box is drawn around the input, not on it, so what a browser or a password manager puts at the input's right end
+   sits beside the eye and not under it. */
+.si-box {
+  display: flex;
+  height: 44px;
+  overflow: hidden;
+  border-radius: 10px;
+  background: var(--sw-raised);
+  box-shadow: inset 0 0 0 1px var(--sw-hairline-strong);
+}
+
+.si-box:has(.si-input:is(:hover, :focus-visible)) {
+  background: color-mix(in srgb, var(--sw-raised), white 10%);
+  box-shadow: inset 0 0 0 1px var(--sw-field-line-hover);
+}
+
+.si-box:has(.si-input[aria-invalid="true"]) {
+  box-shadow: inset 0 0 0 1px var(--sw-bad);
+}
+
+/* 16 px: below that, Safari on iPhone zooms the page when the field takes focus. */
+.si-input {
+  flex: 1;
+  min-width: 0;
+  padding: 0 var(--sw-5);
+  border: 0;
+  background: none;
+  color: var(--sw-text);
+  font-size: 16px;
+}
+
+.si-input::placeholder {
+  color: var(--sw-text);
+  opacity: 0.5;
+}
+
+.si-input.si-code {
+  letter-spacing: 0.04em;
+}
+
+.si-input.si-code::placeholder {
+  letter-spacing: normal;
+}
+
+/* A field the browser filled keeps the card's colours: its own background can't be set, only waited out. */
+.si-input:autofill {
+  -webkit-text-fill-color: var(--sw-text);
+  caret-color: var(--sw-text);
+  transition: background-color 0s 100000s;
+}
+
+/* Edge draws an eye of its own. */
+.si-input::-ms-reveal {
+  display: none;
+}
+
+.si-eye {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--sw-text-2);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.si-eye:is(:hover, :focus-visible) {
+  color: var(--sw-text);
+}
+
+.si-eye svg,
+.si-message svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.si-eye svg {
+  width: 22px;
+  height: 22px;
+}
+
+.si-text {
+  margin: 0;
+  color: var(--sw-text-2);
+}
+
+.si-message {
+  display: flex;
+  gap: var(--sw-4);
+  margin: 0;
+}
+
+.si-message svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--sw-bad);
+}
+
+.si-message.wait svg {
+  color: var(--sw-slow);
+}
+
+.si-message.info svg {
+  color: var(--sw-text-2);
+}
+
+.si-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.si-main {
+  width: 100%;
+  min-height: 48px;
+  padding: 0 var(--sw-5);
+  border: 0;
+  border-radius: 10px;
+  background: var(--sw-accent);
+  color: var(--sw-accent-ink);
+  font-size: var(--sw-size-body);
+  font-weight: var(--sw-weight-semibold);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background var(--sw-t-micro) var(--sw-ease-out);
+}
+
+.si-main:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.si-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--sw-2) 20px;
+}
+
+.si-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--sw-hit-pointer);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--sw-accent);
+  font-size: var(--sw-size-small);
+  font-weight: var(--sw-weight-medium);
+  text-decoration: none;
+  text-underline-offset: 3px;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.si-link:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.si-foot {
+  margin: 0;
+  padding-top: var(--sw-5);
+  border-top: 1px solid var(--sw-hairline);
+  color: var(--sw-text-2);
+  font-size: var(--sw-size-caption);
+  text-wrap: balance;
+}
+
+@media (max-width: 600px) {
+  .si-card {
+    padding: 20px;
+  }
+}
+
+@media (pointer: coarse) {
+  /* The links' room for a finger reaches a little into the gaps around them. */
+  .si-links {
+    margin-block: -6px;
+  }
+
+  .si-link {
+    min-height: var(--sw-hit-touch);
+  }
+}

@@ -1,0 +1,652 @@
+{
+ "about": "Search an area, in the web client (web/tests/area-search.test.ts) and the apps (KitTests/AreaSearchTests): both hold these words, numbers and rules. Points are in fractions of the picture from its top left corner.",
+ "capability": "incidents.area",
+ "words": {
+  "button": "Search an area",
+  "hint": "Drag over the part of the picture to search.",
+  "chip": "In area",
+  "stop": "Stop searching this area",
+  "saveAsZone": "Save as Zone",
+  "otherMovement": "Other movement",
+  "noOtherMovement": "No other movement.",
+  "movementFailed": "Movement could not be loaded.",
+  "tryAgain": "Try again"
+ },
+ "empty": [
+  {
+   "chosen": [],
+   "words": "No events in this area in the last 30 days."
+  },
+  {
+   "chosen": ["people"],
+   "words": "No people in this area in the last 30 days."
+  },
+  {
+   "chosen": ["people", "vehicles"],
+   "words": "No people or vehicles in this area in the last 30 days."
+  },
+  {
+   "chosen": ["people", "vehicles", "animals"],
+   "words": "No people, vehicles or animals in this area in the last 30 days."
+  }
+ ],
+ "days": {
+  "about": "What stands in the list of a search, in Etc/UTC: `today`, `playhead` (the day it is in) and `events` are days. `list`: each with its number of events. Other movement ends every one of them.",
+  "cases": [
+   {
+    "who": "30 December 2026: a search started today finds the rabbit of 26 December, with no day between them for the motion of shadows",
+    "today": "2026-12-30", "playhead": "2026-12-30", "events": ["2026-12-26"],
+    "list": [["2026-12-30", 0], ["2026-12-26", 1]]
+   },
+   {
+    "who": "the playhead's day has its events",
+    "today": "2026-12-30", "playhead": "2026-12-30", "events": ["2026-12-30", "2026-12-30", "2026-12-29", "2026-12-27"],
+    "list": [["2026-12-30", 2], ["2026-12-29", 1], ["2026-12-27", 1]]
+   },
+   {
+    "who": "the playhead's day stands between the others without events",
+    "today": "2026-12-30", "playhead": "2026-12-27", "events": ["2026-12-30", "2026-12-26"],
+    "list": [["2026-12-30", 1], ["2026-12-27", 0], ["2026-12-26", 1]]
+   },
+   {
+    "who": "nothing found: the playhead's day alone",
+    "today": "2026-12-30", "playhead": "2026-12-30", "events": [],
+    "list": [["2026-12-30", 0]]
+   },
+   {
+    "who": "a playhead from before the 30 days has its day at the end",
+    "today": "2026-12-30", "playhead": "2026-11-20", "events": ["2026-12-26", "2026-11-20"],
+    "list": [["2026-12-26", 1], ["2026-11-20", 1]]
+   }
+  ]
+ },
+ "movement": {
+  "about": "What Other movement lists, in seconds, newest first. `stretches` are the server's: from, to, and whether they are in an event. `motion` are the plain motion events where the list doesn't show them: `event` (null while it goes on), `active` and `area` (area_us) as the server has them.",
+  "cases": [
+   {
+    "who": "with plain motion in the list, only what is in no event",
+    "stretches": [[300, 310, false], [100, 120, true], [50, 60, false]], "motion": [],
+    "entries": [[300, 310], [50, 60]]
+   },
+   {
+    "who": "a motion event is there once, for as long as the area moved",
+    "stretches": [[300, 310, false], [104, 112, true]], "motion": [{ "event": [95, 140], "active": [100, 130], "area": 104 }],
+    "entries": [[300, 310], [104, 112]]
+   },
+   {
+    "who": "a movement that began before a motion event and went on after it is one",
+    "stretches": [[140, 150, false], [95, 140, true], [80, 95, false]], "motion": [{ "event": [95, 140], "active": [100, 130], "area": 100 }],
+    "entries": [[80, 150]]
+   },
+   {
+    "who": "from before the record, a motion event is as long as it was",
+    "stretches": [], "motion": [{ "event": [195, 240], "active": [200, 230], "area": 195 }, { "event": [95, 140], "active": [100, 130], "area": 95 }],
+    "entries": [[200, 230], [100, 130]]
+   },
+   {
+    "who": "the movement of a person between them keeps them apart, and isn't there itself",
+    "stretches": [[160, 170, false], [100, 160, true]], "motion": [{ "event": [95, 138], "active": [100, 128], "area": 100 }],
+    "entries": [[160, 170], [100, 138]]
+   },
+   {
+    "who": "one that is still going on",
+    "stretches": [[104, 112, true]], "motion": [{ "event": [95, null], "active": [100, 112], "area": 104 }],
+    "entries": [[104, 112]]
+   }
+  ]
+ },
+ "recordedSince": {
+  "about": "What stands under Other movement for the day that starts at `day`, in `zone` on a 24-hour clock. `from` is recorded_from_us. `motion`: Other movement has the plain motion events too.",
+  "zone": "Etc/UTC",
+  "now": 1798642800000000,
+  "cases": [
+   {
+    "who": "from during the day",
+    "day": 1798588800000000,
+    "from": 1798619940000000,
+    "words": "Recorded since 08:39"
+   },
+   {
+    "who": "from the day's first second",
+    "day": 1798588800000000,
+    "from": 1798588800000000,
+    "words": null
+   },
+   {
+    "who": "from before the day",
+    "day": 1798588800000000,
+    "from": 1798570800000000,
+    "words": null
+   },
+   {
+    "who": "from the day after the one shown",
+    "day": 1798502400000000,
+    "from": 1798619940000000,
+    "words": "Recorded since today 08:39"
+   },
+   {
+    "who": "nothing recorded yet",
+    "day": 1798588800000000,
+    "from": null,
+    "words": null
+   },
+   {
+    "who": "from during the day, with plain motion from before",
+    "motion": true,
+    "day": 1798588800000000,
+    "from": 1798619940000000,
+    "words": "Only motion events before 08:39"
+   },
+   {
+    "who": "from before the day, with plain motion",
+    "motion": true,
+    "day": 1798588800000000,
+    "from": 1798570800000000,
+    "words": null
+   },
+   {
+    "who": "from the day after the one shown, with plain motion",
+    "motion": true,
+    "day": 1798502400000000,
+    "from": 1798619940000000,
+    "words": "Only motion events"
+   },
+   {
+    "who": "nothing recorded yet, with plain motion",
+    "motion": true,
+    "day": 1798588800000000,
+    "from": null,
+    "words": "Only motion events"
+   }
+  ]
+ },
+ "chips": {
+  "about": "What a search asks of the server with these class chips on, with plain motion listed or not, as the setting has it (`motion`). A camera's own events are nowhere in the picture, so beside a class they are left out and the class is sent: else a car in the area would list the event of a person elsewhere.",
+  "cases": [
+   { "chosen": [], "motion": true, "classes": null, "camera": true },
+   { "chosen": [], "motion": false, "classes": null, "camera": true },
+   { "chosen": ["people"], "classes": "1", "camera": false },
+   { "chosen": ["people", "camera"], "classes": "1", "camera": false },
+   { "chosen": ["people", "vehicles", "camera"], "classes": "1,2", "camera": false },
+   { "chosen": ["camera"], "classes": null, "camera": true }
+  ]
+ },
+ "query": [
+  {
+   "points": [[0.4, 0.5], [0.6, 0.5], [0.6, 0.9], [0.4, 0.9]],
+   "query": "0.4,0.5,0.6,0.5,0.6,0.9,0.4,0.9"
+  },
+  {
+   "points": [[0, 0], [1, 0.123456], [0.33333, 1]],
+   "query": "0,0,1,0.1235,0.3333,1"
+  }
+ ],
+ "address": {
+  "about": "The outline Settings opens the zone editor on, as the address carries it.",
+  "key": "outline",
+  "good": [
+   {
+    "value": "0.4,0.5,0.6,0.5,0.6,0.9,0.4,0.9",
+    "points": [[0.4, 0.5], [0.6, 0.5], [0.6, 0.9], [0.4, 0.9]]
+   }
+  ],
+  "bad": [
+   "",
+   "0.4,0.5",
+   "0.4,0.5,0.6,0.5,0.6",
+   "0.4,0.5,0.6,0.5,0.6,x",
+   "0.4,0.5,1.6,0.5,0.6,0.9",
+   "0.2,0.2,0.8,0.8,0.8,0.2,0.2,0.8",
+   "0.4,0.5,0.4001,0.5,0.4001,0.5001",
+   "1e-1,0.5,0.6,0.5,0.6,0.9",
+   "<b>,0,1,0,1,1"
+  ]
+ },
+ "geometry": {
+  "about": "Where points of the picture are on the screen. `middle` is the point of the picture in the middle of its area.",
+  "cases": [
+   {
+    "who": "a wide window, Whole",
+    "image": [3840, 2160],
+    "area": [1600, 720],
+    "fill": false,
+    "level": 1,
+    "middle": [0.5, 0.5],
+    "points": [
+     {
+      "picture": [0.5, 0.5],
+      "screen": [800.0, 360.0]
+     },
+     {
+      "picture": [0.4, 0.6],
+      "screen": [672.0, 432.0]
+     },
+     {
+      "picture": [0, 0],
+      "screen": [160.0, 0.0]
+     },
+     {
+      "picture": [1, 1],
+      "screen": [1440.0, 720.0]
+     }
+    ]
+   },
+   {
+    "who": "a wide window, Fill",
+    "image": [3840, 2160],
+    "area": [1600, 720],
+    "fill": true,
+    "level": 1,
+    "middle": [0.5, 0.5],
+    "points": [
+     {
+      "picture": [0.5, 0.5],
+      "screen": [800.0, 360.0]
+     },
+     {
+      "picture": [0.4, 0.6],
+      "screen": [640.0, 450.0]
+     },
+     {
+      "picture": [0, 0],
+      "screen": [0.0, -90.0]
+     },
+     {
+      "picture": [1, 1],
+      "screen": [1600.0, 810.0]
+     }
+    ]
+   },
+   {
+    "who": "a wide window, Whole, zoomed",
+    "image": [3840, 2160],
+    "area": [1600, 720],
+    "fill": false,
+    "level": 4,
+    "middle": [0.3, 0.6],
+    "points": [
+     {
+      "picture": [0.5, 0.5],
+      "screen": [1824.0, 72.0]
+     },
+     {
+      "picture": [0.4, 0.6],
+      "screen": [1312.0, 360.0]
+     },
+     {
+      "picture": [0, 0],
+      "screen": [-736.0, -1368.0]
+     },
+     {
+      "picture": [1, 1],
+      "screen": [4384.0, 1512.0]
+     }
+    ]
+   },
+   {
+    "who": "a wide window, Fill, zoomed",
+    "image": [3840, 2160],
+    "area": [1600, 720],
+    "fill": true,
+    "level": 2.5,
+    "middle": [0.4, 0.55],
+    "points": [
+     {
+      "picture": [0.5, 0.5],
+      "screen": [1200.0, 247.5]
+     },
+     {
+      "picture": [0.4, 0.6],
+      "screen": [800.0, 472.5]
+     },
+     {
+      "picture": [0, 0],
+      "screen": [-800.0, -877.5]
+     },
+     {
+      "picture": [1, 1],
+      "screen": [3200.0, 1372.5]
+     }
+    ]
+   },
+   {
+    "who": "a phone held upright",
+    "image": [2560, 1920],
+    "area": [400, 300],
+    "fill": false,
+    "level": 1,
+    "middle": [0.5, 0.5],
+    "points": [
+     {
+      "picture": [0.5, 0.5],
+      "screen": [200.0, 150.0]
+     },
+     {
+      "picture": [0.4, 0.6],
+      "screen": [160.0, 180.0]
+     },
+     {
+      "picture": [0, 0],
+      "screen": [0.0, 0.0]
+     },
+     {
+      "picture": [1, 1],
+      "screen": [400.0, 300.0]
+     }
+    ]
+   },
+   {
+    "who": "a phone held upright, zoomed",
+    "image": [2560, 1920],
+    "area": [400, 300],
+    "fill": false,
+    "level": 3,
+    "middle": [0.25, 0.7],
+    "points": [
+     {
+      "picture": [0.5, 0.5],
+      "screen": [500.0, -30.0]
+     },
+     {
+      "picture": [0.4, 0.6],
+      "screen": [380.0, 60.0]
+     },
+     {
+      "picture": [0, 0],
+      "screen": [-100.0, -480.0]
+     },
+     {
+      "picture": [1, 1],
+      "screen": [1100.0, 420.0]
+     }
+    ]
+   },
+   {
+    "who": "a phone held upright, zoomed into the room above and below the picture",
+    "image": [3840, 2160],
+    "area": [390, 560],
+    "fill": false,
+    "level": 2,
+    "middle": [0.4, 0.5],
+    "points": [
+     {
+      "picture": [0.5, 0.5],
+      "screen": [273.0, 280.0]
+     },
+     {
+      "picture": [0.4, 0.6],
+      "screen": [195.0, 323.875]
+     },
+     {
+      "picture": [0, 0],
+      "screen": [-117.0, 60.625]
+     },
+     {
+      "picture": [1, 1],
+      "screen": [663.0, 499.375]
+     }
+    ]
+   },
+   {
+    "who": "a phone on its side, Fill",
+    "image": [2560, 1920],
+    "area": [840, 390],
+    "fill": true,
+    "level": 1,
+    "middle": [0.5, 0.5],
+    "points": [
+     {
+      "picture": [0.5, 0.5],
+      "screen": [420.0, 195.0]
+     },
+     {
+      "picture": [0.4, 0.6],
+      "screen": [336.0, 258.0]
+     },
+     {
+      "picture": [0, 0],
+      "screen": [0.0, -120.0]
+     },
+     {
+      "picture": [1, 1],
+      "screen": [840.0, 510.0]
+     }
+    ]
+   },
+   {
+    "who": "a phone on its side, Fill, zoomed",
+    "image": [2560, 1920],
+    "area": [840, 390],
+    "fill": true,
+    "level": 2,
+    "middle": [0.6, 0.4],
+    "points": [
+     {
+      "picture": [0.5, 0.5],
+      "screen": [252.0, 321.0]
+     },
+     {
+      "picture": [0.4, 0.6],
+      "screen": [84.0, 447.0]
+     },
+     {
+      "picture": [0, 0],
+      "screen": [-588.0, -309.0]
+     },
+     {
+      "picture": [1, 1],
+      "screen": [1092.0, 951.0]
+     }
+    ]
+   },
+   {
+    "who": "a tall camera in a wide window, Fill",
+    "image": [1080, 1920],
+    "area": [1200, 600],
+    "fill": true,
+    "level": 1,
+    "middle": [0.5, 0.5],
+    "points": [
+     {
+      "picture": [0.5, 0.5],
+      "screen": [600.0, 300.0]
+     },
+     {
+      "picture": [0.4, 0.6],
+      "screen": [480.0, 513.333]
+     },
+     {
+      "picture": [0, 0],
+      "screen": [0.0, -766.667]
+     },
+     {
+      "picture": [1, 1],
+      "screen": [1200.0, 1366.667]
+     }
+    ]
+   }
+  ]
+ },
+ "boxes": [
+  {
+   "who": "down and to the right",
+   "from": [0.2, 0.3],
+   "to": [0.6, 0.7],
+   "points": [[0.2, 0.3], [0.6, 0.3], [0.6, 0.7], [0.2, 0.7]]
+  },
+  {
+   "who": "up and to the left",
+   "from": [0.6, 0.7],
+   "to": [0.2, 0.3],
+   "points": [[0.2, 0.3], [0.6, 0.3], [0.6, 0.7], [0.2, 0.7]]
+  },
+  {
+   "who": "past the picture's edge",
+   "from": [0.8, 0.8],
+   "to": [1.4, 1.2],
+   "points": [[0.8, 0.8], [1, 0.8], [1, 1], [0.8, 1]]
+  },
+  {
+   "who": "with no height",
+   "from": [0.2, 0.3],
+   "to": [0.6, 0.3],
+   "points": null
+  },
+  {
+   "who": "smaller than the server takes",
+   "from": [0.2, 0.3],
+   "to": [0.209, 0.309],
+   "points": null
+  }
+ ],
+ "corners": [
+  {
+   "who": "a corner moved",
+   "points": [[0.2, 0.3], [0.6, 0.3], [0.6, 0.7], [0.2, 0.7]],
+   "index": 2,
+   "to": [0.8, 0.9],
+   "result": [[0.2, 0.3], [0.6, 0.3], [0.8, 0.9], [0.2, 0.7]]
+  },
+  {
+   "who": "past the picture's edge",
+   "points": [[0.2, 0.3], [0.6, 0.3], [0.6, 0.7], [0.2, 0.7]],
+   "index": 0,
+   "to": [-0.4, 0.1],
+   "result": [[0, 0.1], [0.6, 0.3], [0.6, 0.7], [0.2, 0.7]]
+  },
+  {
+   "who": "over the opposite edge: it stays",
+   "points": [[0.2, 0.3], [0.6, 0.3], [0.6, 0.7], [0.2, 0.7]],
+   "index": 0,
+   "to": [0.9, 0.5],
+   "result": [[0.2, 0.3], [0.6, 0.3], [0.6, 0.7], [0.2, 0.7]]
+  },
+  {
+   "who": "onto its neighbour: it stays",
+   "points": [[0.2, 0.3], [0.6, 0.3], [0.6, 0.7], [0.2, 0.7]],
+   "index": 0,
+   "to": [0.6, 0.3],
+   "result": [[0.2, 0.3], [0.6, 0.3], [0.6, 0.7], [0.2, 0.7]]
+  }
+ ],
+ "moves": [
+  {
+   "who": "all of it",
+   "points": [[0.2, 0.3], [0.6, 0.3], [0.6, 0.7], [0.2, 0.7]],
+   "by": [0.1, -0.1],
+   "result": [[0.3, 0.2], [0.7, 0.2], [0.7, 0.6], [0.3, 0.6]]
+  },
+  {
+   "who": "to the picture's edge, where it stops as it is",
+   "points": [[0.2, 0.3], [0.6, 0.3], [0.6, 0.7], [0.2, 0.7]],
+   "by": [0.9, 0],
+   "result": [[0.6, 0.3], [1, 0.3], [1, 0.7], [0.6, 0.7]]
+  }
+ ],
+ "presses": {
+  "about": "What a press takes hold of: the picture fills an area of 1000 by 500 points, and `reach` is how near a corner it has to be.",
+  "area": [1000, 500],
+  "outline": [[0.2, 0.2], [0.6, 0.2], [0.6, 0.8], [0.2, 0.8]],
+  "cases": [
+   {
+    "at": [205, 104],
+    "reach": 10,
+    "takes": "corner",
+    "index": 0
+   },
+   {
+    "at": [616, 412],
+    "reach": 10,
+    "takes": "outside"
+   },
+   {
+    "at": [616, 412],
+    "reach": 22,
+    "takes": "corner",
+    "index": 2
+   },
+   {
+    "at": [400, 250],
+    "reach": 22,
+    "takes": "inside"
+   },
+   {
+    "at": [800, 250],
+    "reach": 22,
+    "takes": "outside"
+   }
+  ],
+  "reach": {
+   "mouse": 10,
+   "pen": 14,
+   "touch": 22
+  },
+  "slop": {
+   "about": "How far a press goes before it draws a box, and before it moves a corner or all of the outline, which a finger has to go further for. Shorter it is a tap.",
+   "box": 12,
+   "change": {
+    "mouse": 4,
+    "pen": 4,
+    "touch": 8
+   }
+  }
+ },
+ "opens": [
+  {
+   "who": "someone came in later",
+   "start": 100000000,
+   "area": 140000000,
+   "at": 139000000
+  },
+  {
+   "who": "there from the start",
+   "start": 100000000,
+   "area": 100500000,
+   "at": 100000000
+  },
+  {
+   "who": "no moment known",
+   "start": 100000000,
+   "area": null,
+   "at": 100000000
+  }
+ ],
+ "goesOn": {
+  "about": "Whether a search goes on. `began`: the camera it was drawn on. `open`: the camera on the screen, null for none. `allowed`: signed in, the server has the capability, the camera is on and the person may play it back.",
+  "cases": [
+   {
+    "who": "an event, a time or live on the same camera",
+    "began": "A",
+    "open": "A",
+    "allowed": true,
+    "goesOn": true
+   },
+   {
+    "who": "another camera",
+    "began": "A",
+    "open": "B",
+    "allowed": true,
+    "goesOn": false
+   },
+   {
+    "who": "the grid, Events or Settings",
+    "began": "A",
+    "open": null,
+    "allowed": true,
+    "goesOn": false
+   },
+   {
+    "who": "signed out, the right taken away or the camera switched off",
+    "began": "A",
+    "open": "A",
+    "allowed": false,
+    "goesOn": false
+   }
+  ]
+ },
+ "escape": {
+  "about": "What Esc does first on an open camera while a search is on, whatever else is open.",
+  "dragging": "put-back",
+  "still": "end-area-search"
+ }
+}

@@ -1,0 +1,301 @@
+/* Spywake web client: design tokens. Copy these into the app as they are.
+   Picture first, dark, quiet. */
+:root {
+  color-scheme: dark;
+
+  /* Colour: chrome */
+  --sw-video: #000000;          /* behind every picture */
+  --sw-base: #0B0C0E;           /* page */
+  --sw-chrome: #16181C;         /* bars, panels, sheets */
+  --sw-raised: #1F2227;         /* cards, list rows on hover, inputs */
+  --sw-control: #2A2E34;        /* buttons at rest */
+  --sw-control-hover: #3C424B;  /* the same, hovered or with the keyboard's focus, and a chosen one at rest where nothing is orange */
+  --sw-text: #F2F1EE;
+  --sw-text-2: rgba(242, 241, 238, 0.62);
+  --sw-text-3: rgba(242, 241, 238, 0.38);
+  --sw-hairline: rgba(255, 255, 255, 0.08);
+  --sw-hairline-strong: rgba(255, 255, 255, 0.16);
+  --sw-glass: rgba(11, 12, 14, 0.64);      /* chips and docks over video, with backdrop blur */
+  --sw-glass-strong: rgba(22, 24, 28, 0.86);
+  --sw-scrim: linear-gradient(to bottom, transparent, rgba(11, 12, 14, 0.94));
+
+  /* Colour: meaning */
+  --sw-accent: #FF7400;          /* the ship's orange (brand/): the one accent, selection, primary actions */
+  --sw-accent-ink: #100F18;      /* text on the accent: the icon's navy */
+  --sw-accent-tint: rgba(255, 116, 0, 0.18);
+  --sw-accent-tint-hover: rgba(255, 116, 0, 0.32);
+
+  /* Hovered, or with the keyboard's focus: one look for both, and no ring (base.css has the rules that use them) */
+  --sw-lift: rgba(255, 255, 255, 0.10);         /* laid over whatever a control has behind it */
+  --sw-lift-glass: rgba(255, 255, 255, 0.14);   /* the same on a bar or a list over a picture */
+  --sw-chosen-hover: color-mix(in srgb, var(--sw-control-hover), white 14%);   /* a chosen control that isn't orange */
+  --sw-accent-hover: color-mix(in srgb, var(--sw-accent) 76%, white);
+  /* Words on a control lighten with it (base.css), so they keep a contrast of 4.5:1 on every one of these. */
+  --sw-text-2-hover: rgba(242, 241, 238, 0.80);
+  --sw-text-3-hover: rgba(242, 241, 238, 0.70);
+  --sw-accent-text: var(--sw-accent);           /* words in these colours on a control: these are the ones that lighten */
+  --sw-live-text: var(--sw-live);
+  --sw-bad-text: #EF7B7B;
+  --sw-field-line-hover: rgba(255, 255, 255, 0.38);   /* a text field's border, with --sw-lift over its background */
+
+  --sw-live: #3FB37F;
+  --sw-live-ring: rgba(63, 179, 127, 0.45);   /* the Go live button's outline */
+  --sw-live-wash: rgba(63, 179, 127, 0.26);   /* the same, hovered or with the keyboard's focus */
+  --sw-slow: #D9A441;
+  --sw-bad: #D64545;
+  --sw-danger: #B83232;          /* the button that destroys something, under white words */
+  --sw-danger-hover: #CC3C3C;
+  --sw-recorded: #4F86C6;        /* recorded clock */
+
+  /* Colour: classes (track marks, chips, density) */
+  --sw-person: #FF7400;          /* the accent's orange, as the person class has always had the accent's colour */
+  --sw-vehicle: #4F86C6;
+  --sw-animal: #3FA9A4;
+  --sw-camera: #9B7EDE;                    /* camera-reported events (incidents.camera_events) */
+  --sw-left-object: #B07CC6;               /* left or removed object */
+  --sw-motion: rgba(255, 255, 255, 0.30);  /* plain motion: faint, never a list entry by default */
+  --sw-unknown: rgba(255, 255, 255, 0.55);
+  --sw-box-unknown: rgba(242, 241, 238, 0.80); /* a class not in the table: off-white, boxes and tile outlines */
+  --sw-box-halo: rgba(0, 0, 0, 0.55);          /* dark edge beside a class-coloured line, for snow and bright sky */
+
+  /* Detection boxes: sizes in CSS px at the drawn picture's size; the tier from its width, and
+     labels also need 480 px of visible width. The media worker draws them, so box-paint.ts has these too (a unit test
+     checks they agree). */
+  --sw-box-tier-s: 320px;        /* smallest drawn picture that gets boxes */
+  --sw-box-tier-m: 480px;        /* from here boxes get labels */
+  --sw-box-tier-l: 1280px;       /* large: full screen and big windows */
+  --sw-box-stroke-s: 1.5px;
+  --sw-box-stroke-m: 2px;
+  --sw-box-stroke-l: 2.5px;
+  --sw-box-radius: 3px;
+  --sw-box-min-s: 8px;           /* a box is never drawn smaller than this, centred on the object */
+  --sw-box-min-m: 12px;
+  --sw-box-min-l: 14px;
+  --sw-box-label-h-m: 16px;      /* label tab height */
+  --sw-box-label-h-l: 18px;
+  --sw-box-label-size-m: 10.5px; /* label text, bold, uppercase, 0.06em tracking */
+  --sw-box-label-size-l: 11px;
+  --sw-box-label-pad: 6px;
+  --sw-box-label-ink: #1A0F06;   /* text on a class colour */
+  --sw-box-dash: 5px;            /* estimated boxes: dash and gap, times the line width / 2 */
+  --sw-box-gap: 4px;
+  --sw-box-still-alpha: 0.45;    /* objects standing still, "faint" */
+  --sw-box-hover-fill: 0.10;     /* class colour fill under the pointer or when selected */
+  --sw-box-in: 120ms;            /* fade in at the first box (opacity only, kept under reduced motion) */
+  --sw-box-out: 200ms;           /* fade out at the end of a track */
+  --sw-box-hit-pad: 6px;         /* hit area around a box, 10px on touch */
+  --sw-box-notch: 3px;           /* framed tile: edge mark for an object outside the frame */
+
+  /* A grid tile while something is seen on its camera: a line in the class colour just inside the
+     tile's edge, with the halo on both sides of it. */
+  --sw-tile-activity-line: 2px;
+  --sw-tile-activity-halo: 1px;
+  /* Plain motion on a tile, only where Viewing lets it light tiles: quieter than an object's line, half as thick,
+     in a neutral off-white well below the unknown class's, with the same halo, so it reads as "something moved"
+     beside a class colour that says what. */
+  --sw-tile-motion-line: 1px;
+  --sw-tile-motion: rgba(242, 241, 238, 0.50);
+
+  /* Colour: the track */
+  --sw-well: #101215;
+  --sw-well-rim: rgba(255, 255, 255, 0.10);
+  --sw-coverage: rgba(255, 255, 255, 0.10);      /* recorded, main stream */
+  --sw-coverage-edge: rgba(255, 255, 255, 0.34); /* 3 px band along the bottom */
+  --sw-coverage-sub: rgba(217, 164, 65, 0.30);   /* only the sub stream is left */
+  --sw-future: rgba(0, 0, 0, 0.55);
+  --sw-loading-hatch: rgba(255, 255, 255, 0.07);
+  --sw-coverage-sub-edge: rgba(217, 164, 65, 0.70); /* 3 px band along the bottom of sub-only footage */
+  --sw-before-oldest: rgba(0, 0, 0, 0.35);        /* the well before the oldest footage */
+  --sw-gap-line: rgba(255, 255, 255, 0.14);       /* dashed baseline along a gap */
+  --sw-midnight-line: rgba(255, 255, 255, 0.28);  /* local midnight, across the well */
+  --sw-tick: rgba(255, 255, 255, 0.14);
+  --sw-tick-midnight: rgba(255, 255, 255, 0.40);
+  --sw-tick-label: rgba(255, 255, 255, 0.55);
+  --sw-tick-label-midnight: rgba(255, 255, 255, 0.88);
+  --sw-playhead: #FFFFFF;                         /* playhead off live; green (--sw-live) while live */
+  --sw-playhead-ring: rgba(0, 0, 0, 0.50);        /* thin ring around the knob */
+  --sw-hover-line: rgba(255, 255, 255, 0.45);     /* hairline across the well under a hovering mouse */
+  --sw-mark-border: rgba(0, 0, 0, 0.55);          /* resting outline on event marks and cluster pills */
+  --sw-mark-border-hover: rgba(255, 255, 255, 0.75); /* outline on a hovered event mark */
+  --sw-mark-border-selected: #FFFFFF;             /* outline on a selected event mark or hovered cluster pill */
+  --sw-mark-pulse: #FFFFFF;                       /* pulsing right edge on an active event mark */
+
+  /* Type: the system stack, tabular figures for every time and count */
+  --sw-font: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+  --sw-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --sw-size-micro: 10.5px;   /* track labels */
+  --sw-size-chip: 11px;      /* chips: bold, uppercase, tracking 0.06em */
+  --sw-size-caption: 12px;
+  --sw-size-small: 13px;
+  --sw-size-body: 15px;
+  --sw-size-title: 17px;
+  --sw-size-large: 22px;
+  --sw-weight-regular: 400;
+  --sw-weight-medium: 500;
+  --sw-weight-semibold: 600;
+  --sw-weight-bold: 700;
+
+  /* Space: 2-based steps */
+  --sw-1: 2px;  --sw-2: 4px;  --sw-3: 6px;  --sw-4: 8px;  --sw-5: 12px;
+  --sw-6: 16px; --sw-7: 24px; --sw-8: 32px; --sw-9: 48px;
+  --sw-grid-gap: 2px;        /* between grid tiles */
+
+  /* Radius */
+  --sw-r-tile: 6px; --sw-r-card: 8px; --sw-r-control: 8px; --sw-r-panel: 14px; --sw-r-sheet: 20px; --sw-r-pill: 999px;
+
+  /* Hit sizes: the timeline is sized for a finger first */
+  --sw-hit-pointer: 32px;    /* smallest clickable thing with a mouse */
+  --sw-hit-touch: 44px;      /* smallest tappable thing with a finger */
+  --sw-track-head: 16px;     /* above the well: playhead knob, selected-event bracket */
+  --sw-track-well: 36px;     /* drawn well, pointer */
+  --sw-track-labels: 20px;   /* below the well: ticks and time labels, still part of the hit band */
+  --sw-track-hit: 72px;      /* whole track row reacts (head + well + labels), pointer */
+  --sw-mark-h: 24px;         /* event mark and cluster height inside the well, pointer */
+  --sw-mark-min-w: 8px;      /* narrowest an event mark is drawn, pointer */
+  --sw-mark-r: 3px;          /* corner radius of an event mark */
+  --sw-mark-grow: 3px;       /* vertical growth each side when a mark is hovered or selected */
+  --sw-mark-stripe: 3px;     /* second-class stripe along the bottom of an event mark */
+  --sw-mark-pulse-w: 2px;    /* pulsing right edge width on an active event mark */
+  --sw-motion-h: 3px;        /* plain motion tick height along the bottom of the well */
+  --sw-bracket-w: 2px;       /* selected event bracket stroke in the track head */
+  --sw-bracket-h: 5px;       /* selected event bracket height in the track head */
+  --sw-event-hit: 28px;      /* minimum width an event answers to, pointer */
+  --sw-cluster-min-w: 24px;  /* narrowest a cluster pill is drawn, pointer */
+  --sw-playhead-knob: 12px;  /* playhead knob diameter, pointer */
+  --sw-playhead-knob-pressed: 14px; /* the knob while the track is pressed, dragged, gliding or wheel-panned */
+  --sw-playhead-knob-snapped: 16px; /* the knob while a drag is snapped to a footage start */
+  --sw-playhead-w: 2px;      /* playhead line */
+  --sw-hover-line-w: 1px;    /* hover hairline */
+  --sw-track-edge: 3px;      /* brighter band along the bottom of footage */
+  --sw-track-tick: 4px;      /* tick length under the well */
+  --sw-track-tick-midnight: 6px;
+  --sw-track-dash: 3px;      /* gap baseline: dash, then gap */
+  --sw-track-dash-gap: 4px;
+  --sw-track-hatch: 12px;    /* loading hatch: line spacing, then line width */
+  --sw-track-hatch-w: 5px;
+  /* The preview card over the track ("The preview card keeps one size"): one box, whatever it shows */
+  --sw-card-w: 184px;        /* outer, padding included */
+  --sw-card-h: 150px;
+  --sw-card-pad: 6px;
+  --sw-card-pic-w: 172px;    /* the picture slot */
+  --sw-card-pic-h: 97px;
+  --sw-card-pic-r: 5px;
+  --sw-card-row1-gap: 5px;   /* picture to row 1 */
+  --sw-card-row1-h: 18px;    /* row 1: state dot, label, time */
+  --sw-card-row2-gap: 2px;   /* row 1 to row 2 */
+  --sw-card-row2-h: 16px;    /* row 2: class icons, detail */
+  --sw-card-text-h: 16px;    /* one line of text in either row; an empty line keeps it */
+  --sw-card-inline-gap: 6px; /* between the parts of a row */
+  --sw-card-dot: 8px;
+  --sw-card-time-w: 58px;    /* the time to the second: 24-hour, then 12-hour with AM or PM */
+  --sw-card-time-w-12h: 80px;
+  --sw-card-time-w-short: 36px; /* to the minute, in the compact card */
+  --sw-card-time-w-short-12h: 58px;
+  --sw-card-icon: 14px;
+  --sw-card-icon-gap: 3px;
+  --sw-card-spinner: 18px;   /* a day loading, in the picture slot */
+  --sw-card-lift: 6px;       /* the card's bottom above the track's top */
+  --sw-bar: 44px;            /* top bar */
+  --sw-tabbar: 52px;         /* phone tab bar, plus the safe area */
+  /* the performance readout (I): a panel in each tile's top right; the grid's totals are in the top bar */
+  --sw-readout-inset: 6px;   /* the tile panel from the tile's top and right edges */
+  --sw-readout-line: 14px;   /* one line of figures */
+  --sw-readout-backing: rgba(11, 12, 14, 0.78);  /* behind the figures over any picture, without a backdrop blur */
+
+  /* Motion (SFMotion) */
+  --sw-ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --sw-spring: cubic-bezier(0.34, 1.36, 0.64, 1);
+  --sw-t-micro: 140ms;       /* chip text, hover lift */
+  --sw-t-reveal: 180ms;      /* cards, overlays appear */
+  --sw-t-panel-in: 260ms;    /* timeline panel up */
+  --sw-t-panel-out: 180ms;
+  --sw-t-snap: 400ms;        /* snap to live, jump to event */
+  --sw-t-pulse: 1400ms;      /* active event edge pulse cycle */
+  --sw-t-now-pulse: 1600ms;  /* active event "Now" dot pulse cycle */
+  --sw-t-new-wash: 2400ms;   /* brief orange wash on a newly arrived event row */
+  --sw-t-idle-hide: 4s;      /* overlays over the picture fade after this */
+
+  --sw-shadow-panel: 0 12px 40px rgba(0, 0, 0, 0.45);
+
+  /* The camera's events list */
+  --sw-events-column: 360px;          /* right-hand column width on desktop and tablet landscape */
+  --sw-ev-thumb-w: 88px;              /* row thumbnail slot on the Events screen */
+  --sw-ev-thumb-h: 50px;
+  --sw-ev-thumb-w-own: 80px;          /* and in a camera's own list */
+  --sw-ev-thumb-h-own: 45px;
+  --sw-ev-dur-bg: rgba(0, 0, 0, 0.70);/* duration badge backing on a row thumbnail */
+  --sw-ev-new-wash: rgba(255, 116, 0, 0.30); /* brief orange wash when a new event lands at the top */
+
+  /* The camera screen: its overlay over the top of the picture, the last picture shown once pictures stop, and the
+     picture kept on screen while a seek is pending */
+  --sw-overlay-scrim: linear-gradient(rgba(0, 0, 0, 0.55), transparent);
+  --sw-overlay-text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
+  --sw-picture-dimmed: grayscale(1) brightness(0.4);
+  --sw-picture-pending: brightness(0.7); /* a seek pending: the picture on screen stays, a little dimmed */
+
+  /* Zooming into the camera picture */
+  --sw-zoom-select-line: var(--sw-accent); /* the selection being dragged: dashed line */
+  --sw-zoom-select-fill: color-mix(in srgb, var(--sw-accent) 20%, transparent); /* and its light fill */
+  --sw-zoom-select-w: 1px;
+  --sw-zoom-select-dash: 4px;
+  --sw-zoom-select-gap: 3px;
+  --sw-zoom-select-start: 12px;  /* a press moves this far before it draws a selection (SELECT_START_PX) */
+}
+
+@media (pointer: coarse) {
+  :root {
+    --sw-track-well: 52px;
+    --sw-track-labels: 24px;
+    --sw-track-hit: 92px;
+    --sw-mark-h: 36px;
+    --sw-mark-min-w: 10px;
+    --sw-event-hit: 44px;
+    --sw-cluster-min-w: 28px;
+    --sw-playhead-knob: 16px;
+    --sw-playhead-knob-pressed: 18px;
+    --sw-playhead-knob-snapped: 20px;
+  }
+}
+
+/* A timeline track told its pointer kind outright (the lab page picks it; later the last pointer event can):
+   these win over the media query above for the track and everything inside it. */
+[data-pointer="mouse"] {
+  --sw-track-well: 36px;
+  --sw-track-labels: 20px;
+  --sw-track-hit: 72px;
+  --sw-mark-h: 24px;
+  --sw-mark-min-w: 8px;
+  --sw-event-hit: 28px;
+  --sw-cluster-min-w: 24px;
+  --sw-playhead-knob: 12px;
+  --sw-playhead-knob-pressed: 14px;
+  --sw-playhead-knob-snapped: 16px;
+}
+
+[data-pointer="touch"] {
+  --sw-track-well: 52px;
+  --sw-track-labels: 24px;
+  --sw-track-hit: 92px;
+  --sw-mark-h: 36px;
+  --sw-mark-min-w: 10px;
+  --sw-event-hit: 44px;
+  --sw-cluster-min-w: 28px;
+  --sw-playhead-knob: 16px;
+  --sw-playhead-knob-pressed: 18px;
+  --sw-playhead-knob-snapped: 20px;
+}
+
+/* The compact card, for the phone landscape overlay: chosen by the parent with data-card-size. */
+[data-card-size="compact"] {
+  --sw-card-w: 156px;
+  --sw-card-h: 134px;
+  --sw-card-pic-w: 144px;
+  --sw-card-pic-h: 81px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --sw-t-micro: 0ms; --sw-t-reveal: 0ms; --sw-t-panel-in: 0ms; --sw-t-panel-out: 0ms; --sw-t-snap: 0ms;
+    --sw-t-pulse: 0ms; --sw-t-now-pulse: 0ms; --sw-t-new-wash: 0ms;
+  }
+}

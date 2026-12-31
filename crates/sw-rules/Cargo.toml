@@ -1,0 +1,16 @@
+[package]
+name = "sw-rules"
+version = "0.1.0"
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[dependencies]
+bytes = "1"
+sw-geom = { path = "../sw-geom" }
+sw-notify = { path = "../sw-notify" }
+sw-schedule = { path = "../sw-schedule" }
+serde_json = "1"
+thiserror = "2"
+url = "2"
+uuid = "1"

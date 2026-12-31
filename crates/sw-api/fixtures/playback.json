@@ -1,0 +1,108 @@
+[
+  {
+    "type": "playback",
+    "request": 3,
+    "lane": 2,
+    "action": {
+      "op": "play",
+      "at_us": 1799999991000000,
+      "rate_quarters": 4
+    }
+  },
+  {
+    "type": "playback",
+    "request": 4,
+    "lane": 2,
+    "action": {
+      "op": "credit",
+      "for_request": 3,
+      "pictures": 4
+    }
+  },
+  {
+    "type": "playback",
+    "request": 5,
+    "lane": 2,
+    "action": {
+      "op": "pause"
+    }
+  },
+  {
+    "type": "playback",
+    "request": 6,
+    "lane": 2,
+    "action": {
+      "op": "play",
+      "at_us": 1799999991100000,
+      "rate_quarters": 1
+    }
+  },
+  {
+    "type": "playback",
+    "request": 7,
+    "lane": 2,
+    "action": {
+      "op": "play",
+      "at_us": 1799999991500000,
+      "rate_quarters": 64
+    }
+  },
+  {
+    "type": "playback",
+    "request": 8,
+    "lane": 2,
+    "action": {
+      "op": "step",
+      "from_us": 1799999991500000,
+      "sequence": 120,
+      "direction": "backward"
+    }
+  },
+  {
+    "type": "playback",
+    "request": 9,
+    "lane": 2,
+    "action": {
+      "op": "step",
+      "from_us": 1799999991450000,
+      "sequence": 119,
+      "direction": "forward"
+    }
+  },
+  {
+    "type": "playback",
+    "request": 10,
+    "lane": 2,
+    "action": {
+      "op": "seek",
+      "at_us": 1799999993000000
+    }
+  },
+  {
+    "type": "playback",
+    "request": 11,
+    "lane": 2,
+    "action": {
+      "op": "scrub",
+      "at_us": 1799999994000000
+    }
+  },
+  {
+    "type": "playback",
+    "request": 12,
+    "lane": 2,
+    "action": {
+      "op": "scrub",
+      "at_us": 1799999994100000
+    }
+  },
+  {
+    "type": "playback",
+    "request": 13,
+    "lane": 2,
+    "action": {
+      "op": "seek",
+      "at_us": 1799999997000000
+    }
+  }
+]

@@ -1,0 +1,14 @@
+{
+  "about": "What an event's details say when it wasn't found live but by a look again at the kept video, for the web (web/src/ui/events/found-later.ts, read by web/tests/found-later.test.ts) and the apps (FoundLater.swift, read by KitTests/FoundLaterTests.swift). The line stands under the event's camera, time and length. `found` has one entry for each event in the row, null for one that was found live.",
+  "zone": "Europe/London",
+  "lines": [
+    { "name": "an event found live says nothing", "found": [null], "says": null },
+    { "name": "a server from before it says nothing", "found": [], "says": null },
+    { "name": "one that was found later", "found": [{ "at": "2026-12-27T14:30:00Z", "model": "rf-detr-medium@2026.12.3" }], "says": "Found later, on 27 December, by RF-DETR Medium" },
+    { "name": "the day is the server's", "found": [{ "at": "2026-07-03T23:30:00Z", "model": "rf-detr-large@2027.1.1" }], "says": "Found later, on 4 July, by RF-DETR Large" },
+    { "name": "the package for the Neural Engine is the same model", "found": [{ "at": "2026-12-28T08:00:00Z", "model": "rf-detr-medium-ane@2026.12.3" }], "says": "Found later, on 28 December, by RF-DETR Medium" },
+    { "name": "a size of one letter", "found": [{ "at": "2026-12-28T08:00:00Z", "model": "d-fine-s@1" }], "says": "Found later, on 28 December, by D-FINE S" },
+    { "name": "several in one row, all found later", "found": [{ "at": "2026-12-27T14:30:00Z", "model": "rf-detr-medium@1" }, { "at": "2026-12-28T09:00:00Z", "model": "rf-detr-large@1" }], "says": "Found later, on 28 December, by RF-DETR Large" },
+    { "name": "several in one row, one of them found later", "found": [null, { "at": "2026-12-27T14:30:00Z", "model": "rf-detr-medium@1" }], "says": "Partly found later, on 27 December, by RF-DETR Medium" }
+  ]
+}

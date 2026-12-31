@@ -1,0 +1,111 @@
+{
+  "about": "Every key of the web client and of the apps and what it does, in the order of the key sheet, whose first parts are the ones of the screen it was opened on. web/tests/keys.test.ts and the apps' tests read this file, so a word changed in one client fails in the other. appKeys: where the apps have other keys for it. only: the one that has it. The apps write Enter as Return.",
+  "screens": { "grid": ["grid"], "overview": ["grid", "overview"], "arranging": ["arrange", "grid"], "camera": ["camera", "timeline"], "events": ["events", "player"], "settings": ["settings"] },
+  "sections": [
+    { "screen": "anywhere", "title": "Anywhere", "entries": [
+      { "id": "anywhere.sheet", "keys": ["?"], "words": "This sheet: open or close it" },
+      { "id": "anywhere.close", "keys": ["Esc"], "words": "Close this sheet, and put the focus back where it was" },
+      { "id": "anywhere.settings", "keys": ["⌘,"], "words": "Settings, also while typing in a field" },
+      { "id": "anywhere.pop-out", "keys": ["⌥⌘P"], "words": "Pop out the camera", "only": "apps" },
+      { "id": "anywhere.cameras", "keys": ["⌘1–9"], "words": "Open camera 1 to 9 from any window", "only": "apps" },
+      { "id": "anywhere.servers", "keys": ["⌃⌘1–9"], "words": "Choose server 1 to 9", "only": "apps" }
+    ] },
+    { "screen": "grid", "title": "Grid", "entries": [
+      { "id": "grid.open", "keys": ["1–0"], "words": "Open camera 1 to 10, in the grid’s order" },
+      { "id": "grid.tile", "keys": ["Enter", "Space"], "words": "Open the camera whose tile has the focus" },
+      { "id": "grid.part", "keys": ["Drag over it", "⌘ scroll"], "words": "Open a camera on part of its picture" },
+      { "id": "grid.overview", "keys": ["T"], "words": "All-cameras timeline on or off" },
+      { "id": "grid.overview-close", "keys": ["Esc"], "words": "Close the all-cameras timeline" },
+      { "id": "grid.play", "keys": ["Space"], "words": "Play or pause the grid" },
+      { "id": "grid.step", "keys": ["[", "]"], "words": "Previous or next event on any of the cameras (without events: the previous or next recording)" },
+      { "id": "grid.arrange", "keys": ["A"], "words": "Arrange this grid" },
+      { "id": "grid.events", "keys": ["V"], "words": "Events" },
+      { "id": "grid.full-screen", "keys": ["F"], "words": "Full screen on or off" },
+      { "id": "grid.readout", "keys": ["I"], "words": "Performance figures on each tile, on or off" },
+      { "id": "grid.boxes", "keys": ["B"], "words": "Detection boxes on or off (kept on this device)" },
+      { "id": "grid.fit", "keys": ["W"], "words": "Fill the tiles with their pictures, or show them whole (kept on this device)" }
+    ] },
+    { "screen": "arrange", "title": "Arranging the grid", "entries": [
+      { "id": "arrange.focus", "keys": ["←", "→", "↑", "↓"], "words": "Move the focus between tiles (from none, to the first)" },
+      { "id": "arrange.move", "keys": ["⌥←", "⌥→", "⌥↑", "⌥↓", "[", "]"], "words": "Move the focused camera earlier or later (Fit all turns into columns)" },
+      { "id": "arrange.size", "keys": ["S"], "words": "The focused camera’s size picker" },
+      { "id": "arrange.done", "keys": ["Enter"], "words": "Done: keep the layout on this device" },
+      { "id": "arrange.close", "keys": ["Esc"], "words": "A step back: put a dragged tile back, else close the size picker, else stop arranging without keeping the changes" }
+    ] },
+    { "screen": "overview", "title": "All-cameras timeline", "entries": [
+      { "id": "overview.span", "keys": ["←", "→", "Home", "End"], "appKeys": ["←", "→"], "words": "The span from 1 h to 24 h, with the focus on its slider" },
+      { "id": "overview.seek", "keys": ["←", "→", "Home", "End"], "appKeys": ["←", "→", "↑", "↓", "Home", "End"], "words": "Seek the grid or return to live, with the focus on the time track" },
+      { "id": "overview.step", "keys": ["[", "]"], "words": "Previous or next event on any of its cameras; [ also from live, and ] past the newest goes live (without events: the previous or next recording, away from live)" },
+      { "id": "overview.open", "keys": ["Enter"], "words": "Open that camera at the grid time, with its timeline", "only": "web" }
+    ] },
+    { "screen": "camera", "title": "Camera", "entries": [
+      { "id": "camera.panel", "keys": ["T"], "words": "Timeline on or off" },
+      { "id": "camera.events-panel", "keys": ["V"], "words": "The camera’s events on or off" },
+      { "id": "camera.escape", "keys": ["Esc"], "words": "One step back: cancel a zoom selection being dragged, else end Enhance, else end the area search, else shut the talk bar, else leave a cluster on the timeline, else reset the picture’s zoom, else take the timeline down, else the events, else go back (to Events when the camera was opened from there, else to the grid)" },
+      { "id": "camera.switch", "keys": ["1–0"], "words": "Switch to camera 1 to 10 in the grid’s order, keeping the timeline and the events up or down, and the time" },
+      { "id": "camera.cameras", "keys": ["C"], "words": "Choose camera" },
+      { "id": "camera.events", "keys": ["↑", "↓"], "words": "Newer or older event in the camera’s list" },
+      { "id": "camera.zoom", "keys": ["⌘↑", "⌘↓"], "words": "Zoom the picture in or out around its centre, repeating while held" },
+      { "id": "camera.part", "keys": ["Drag over it"], "words": "Zoom to that part of the picture" },
+      { "id": "camera.pointer-zoom", "keys": ["⌘ scroll"], "words": "Zoom the picture around the pointer" },
+      { "id": "camera.pan", "keys": ["Scroll", "⌘ drag"], "words": "Move the zoomed picture" },
+      { "id": "camera.snapshot", "keys": ["S"], "words": "Snapshot of the picture on screen" },
+      { "id": "camera.compare", "keys": ["O"], "words": "Switch between the enhanced picture and the original" },
+      { "id": "camera.save", "keys": ["E"], "words": "The Save clip menu, on its first entry (Save event when an event is selected); with the timeline down it comes up first" },
+      { "id": "camera.full-screen", "keys": ["F"], "words": "Full screen on or off (the timeline and the events go down for it)" },
+      { "id": "camera.fit", "keys": ["W"], "words": "Fill the space with the picture, or show it whole (kept on this device)" },
+      { "id": "camera.performance", "keys": ["I"], "words": "Performance figures on or off (kept on this device, the grid’s too)" },
+      { "id": "camera.sound", "keys": ["M"], "words": "The camera’s sound on or off (every camera opens silent)" },
+      { "id": "camera.talk", "keys": ["H"], "words": "Held: talk through the camera" },
+      { "id": "camera.boxes", "keys": ["B"], "words": "Detection boxes on or off (kept on this device)" }
+    ] },
+    { "screen": "timeline", "title": "Timeline and playback", "entries": [
+      { "id": "timeline.play", "keys": ["Space"], "words": "Play or pause" },
+      { "id": "timeline.ten", "keys": ["←", "→"], "words": "10 s back or forward" },
+      { "id": "timeline.minute", "keys": ["⇧←", "⇧→"], "words": "1 min back or forward" },
+      { "id": "timeline.hour", "keys": ["PgUp", "PgDn"], "words": "1 h back or forward" },
+      { "id": "timeline.day", "keys": ["⇧PgUp", "⇧PgDn"], "words": "Previous or next day, at the same time" },
+      { "id": "timeline.back", "keys": ["R"], "words": "Back 30 s, also from live" },
+      { "id": "timeline.event", "keys": ["[", "]"], "words": "Previous or next event on the timeline (without events: the previous or next break in recording)" },
+      { "id": "timeline.step", "keys": [",", "."], "words": "One picture back or forward" },
+      { "id": "timeline.speed", "keys": ["J", "K", "L"], "words": "Slower, normal speed, faster" },
+      { "id": "timeline.zoom", "keys": ["−", "="], "words": "Zoom the timeline out or in" },
+      { "id": "timeline.zoom-reset", "keys": ["0"], "words": "Timeline back to 1 h" },
+      { "id": "timeline.live", "keys": ["G"], "words": "Go live" },
+      { "id": "timeline.track", "keys": ["↑", "↓"], "words": "10 s forward or back, with the focus on the timeline (a slider: the keys above move it too)" },
+      { "id": "timeline.no-snap", "keys": ["⌥ while dragging"], "words": "No snapping to events and footage" }
+    ] },
+    { "screen": "events", "title": "Events", "entries": [
+      { "id": "events.search", "keys": ["/", "⌘F"], "words": "Search events" },
+      { "id": "events.search-keys", "keys": ["Enter", "Esc", "↑", "↓"], "words": "In the search: search now; clear it; move through what it found" },
+      { "id": "events.step", "keys": ["↑", "↓"], "words": "Newer or older event, by row, also with the focus in the player (of a search: a better or a lesser match)" },
+      { "id": "events.open", "keys": ["Enter"], "words": "Open the focused or selected event in the camera view" },
+      { "id": "events.classes", "keys": ["P", "V", "A"], "words": "People, vehicles, animals: filter on or off" },
+      { "id": "events.motion", "keys": ["M"], "words": "Plain motion: filter on or off (it takes turns with the classes)" },
+      { "id": "events.day", "keys": ["←", "→"], "words": "Previous or next day" },
+      { "id": "events.cameras", "keys": ["C"], "words": "Open Filters" },
+      { "id": "events.clear", "keys": ["X"], "words": "Clear every filter, and the search" },
+      { "id": "events.escape", "keys": ["Esc"], "words": "Close Filters or the day menu, else leave a cluster on the player’s timeline, else close the player, else end the search" }
+    ] },
+    { "screen": "player", "title": "Events player", "entries": [
+      { "id": "player.play", "keys": ["Space"], "words": "Play or pause" },
+      { "id": "player.step", "keys": [",", "."], "words": "One picture back or forward" },
+      { "id": "player.fit", "keys": ["W"], "words": "Fill the space with the picture, or show it whole" },
+      { "id": "player.boxes", "keys": ["B"], "words": "Detection boxes on or off" }
+    ] },
+    { "screen": "settings", "title": "Settings", "entries": [
+      { "id": "settings.search", "keys": ["/", "⌘F"], "appKeys": ["⌘F"], "words": "Search settings" },
+      { "id": "settings.search-keys", "keys": ["Enter", "Esc"], "words": "In the search: open the first match; clear it" },
+      { "id": "settings.sidebar", "keys": ["↑", "↓"], "words": "The section above or below, opened", "only": "web" },
+      { "id": "settings.back", "keys": ["Esc"], "words": "Back: on a phone, from a section to the list", "only": "web" }
+    ] },
+    { "screen": "layers", "title": "Menus, lists and sheets", "entries": [
+      { "id": "layers.escape", "keys": ["Esc"], "words": "Close the topmost one, and put the focus back on what opened it" },
+      { "id": "layers.tab", "keys": ["Tab", "⇧Tab"], "words": "Move between its controls, staying inside it", "only": "web" },
+      { "id": "layers.items", "keys": ["↑", "↓"], "words": "Move through a menu or the camera list" },
+      { "id": "layers.ends", "keys": ["Home", "End"], "words": "First or last camera in the camera list", "only": "web" },
+      { "id": "layers.choose", "keys": ["Enter"], "words": "Choose the item, or open the highlighted camera" },
+      { "id": "layers.filter", "keys": ["Letters"], "words": "Filter the camera list by name" }
+    ] }
+  ]
+}

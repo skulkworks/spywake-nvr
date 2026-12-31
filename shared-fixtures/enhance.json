@@ -1,0 +1,55 @@
+{
+  "words": {
+    "button": "Enhance",
+    "label": "Enhanced",
+    "preparing": "Getting ready…",
+    "serverOffline": "The server has to fetch a model once, and that needs the internet. Try again when it’s online.",
+    "gone": "This moment’s video is no longer kept.",
+    "failed": "This picture couldn’t be enhanced.",
+    "save": "Enhanced picture",
+    "original": "Original picture",
+    "originalLabel": "Original",
+    "showOriginal": "Show the original",
+    "showEnhanced": "Show the enhanced picture",
+    "saveShown": "Save this picture",
+    "fileName": "Front Door 2027-01-15 08-00-00 Enhanced.png"
+  },
+  "chips": [{ "chip": "compare", "key": "O" }, { "chip": "save", "key": "S" }],
+  "largestPart": 1920,
+  "signAfterMs": 300,
+  "offered": [
+    { "why": "a 4K recording at 2x on a large window", "picture": [3840, 2160], "part": [0.25, 0.25, 0.5, 0.5], "drawn": 3200, "is": true },
+    { "why": "a 4K recording at 1.5x holds too many pixels", "picture": [3840, 2160], "part": [0.1, 0.1, 0.6667, 0.6667], "drawn": 3200, "is": false },
+    { "why": "at 2x in a small window every pixel is there already", "picture": [3840, 2160], "part": [0.25, 0.25, 0.5, 0.5], "drawn": 1600, "is": false },
+    { "why": "at 4x in the same small window", "picture": [3840, 2160], "part": [0.25, 0.25, 0.25, 0.25], "drawn": 1600, "is": true },
+    { "why": "a camera on its side, too tall", "picture": [2160, 3840], "part": [0, 0.1, 0.8, 0.8], "drawn": 1900, "is": false },
+    { "why": "a small recording, a little zoomed", "picture": [640, 360], "part": [0.05, 0.05, 0.9, 0.9], "drawn": 1200, "is": true },
+    { "why": "not zoomed", "picture": [640, 360], "part": [0, 0, 1, 1], "drawn": 1200, "zoomed": false, "is": false },
+    { "why": "playing", "picture": [3840, 2160], "part": [0.25, 0.25, 0.25, 0.25], "drawn": 3200, "still": false, "is": false },
+    { "why": "live", "picture": [3840, 2160], "part": [0.25, 0.25, 0.25, 0.25], "drawn": 3200, "recorded": false, "is": false },
+    { "why": "before the picture's size is known", "picture": [0, 0], "part": [0.25, 0.25, 0.25, 0.25], "drawn": 3200, "is": false }
+  ],
+  "mainRecorded": [
+    { "why": "the coverage read has it", "at": 500, "read": true, "footage": { "earliest_us": 100, "last_end_us": 900 }, "is": true },
+    { "why": "recorded only for events, and this is between two", "at": 500, "read": false, "footage": { "earliest_us": 100, "last_end_us": 900 }, "is": false },
+    { "why": "no coverage read yet, between its first and its last: the server knows", "at": 500, "read": null, "footage": { "earliest_us": 100, "last_end_us": 900 }, "is": true },
+    { "why": "no coverage read yet, after its last", "at": 950, "read": null, "footage": { "earliest_us": 100, "last_end_us": 900 }, "is": false },
+    { "why": "no coverage read yet, before its first", "at": 50, "read": null, "footage": { "earliest_us": 100, "last_end_us": 900 }, "is": false },
+    { "why": "being recorded, which the coverage doesn't show yet", "at": 950, "read": false, "footage": { "earliest_us": 100, "recording_since_us": 940 }, "is": true },
+    { "why": "recording again, and this was before", "at": 930, "read": false, "footage": { "earliest_us": 100, "recording_since_us": 940 }, "is": false },
+    { "why": "the camera has footage, and none of the main stream", "at": 500, "read": null, "footage": null, "is": false },
+    { "why": "nothing is known of the camera's footage", "at": 500, "read": null, "is": true }
+  ],
+  "sizes": [
+    { "why": "made from the main stream's", "mainRecorded": true, "main": [3840, 2160], "shown": [640, 360], "is": [3840, 2160] },
+    { "why": "its size isn't known: the camera is off", "mainRecorded": true, "main": null, "shown": [640, 360], "is": [640, 360] },
+    { "why": "not recorded at this moment", "mainRecorded": false, "main": [3840, 2160], "shown": [640, 360], "is": [640, 360] }
+  ],
+  "cuts": [
+    { "picture": [3840, 2160], "part": [0.25, 0.25, 0.5, 0.5], "cut": [960, 540, 1920, 1080], "result": [3840, 2160] },
+    { "picture": [3840, 2160], "part": [0.5, 0.5, 0.25, 0.25], "cut": [1920, 1080, 960, 540], "result": [3840, 2160] },
+    { "picture": [3840, 2160], "part": [0.1001, 0.2001, 0.0625, 0.0625], "cut": [384, 432, 241, 136], "result": [964, 544] },
+    { "picture": [3840, 2160], "part": [0.9375, 0.9375, 0.0625, 0.0625], "cut": [3600, 2025, 240, 135], "result": [960, 540] },
+    { "picture": [640, 360], "part": [0.05, 0.05, 0.9, 0.9], "cut": [32, 18, 576, 324], "result": [2304, 1296] }
+  ]
+}

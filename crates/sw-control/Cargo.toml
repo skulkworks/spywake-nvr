@@ -1,0 +1,41 @@
+[package]
+name = "sw-control"
+version = "0.1.0"
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[dependencies]
+hpke = {version="0.15",default-features=false,features=["alloc","getrandom","x25519","chacha"]}
+ring = "0.17"
+uuid = { version = "1", features = ["v4", "serde"] }
+argon2 = { version = "0.5.3", default-features = false, features = ["alloc", "password-hash"] }
+base64 = "0.22"
+getrandom = "0.4"
+hmac = "0.12"
+sw-api = {path="../sw-api"}
+sw-geom = {path="../sw-geom"}
+sw-media = {path="../sw-media"}
+sw-store = {path="../sw-store"}
+# Checks a notification rule's schedule when it is written.
+sw-schedule = {path="../sw-schedule"}
+# Checks a notification channel's settings with the sender's own validation when they are written.
+sw-notify = {path="../sw-notify"}
+toml = "1"
+url = "2"
+rustix = {version="1",features=["fs","process"]}
+rusqlite = {version="0.44",features=["bundled"]}
+serde = {version="1",features=["derive"]}
+serde_json = "1"
+sha2 = "0.10"
+subtle = "2"
+tempfile = "3"
+thiserror = "2"
+
+[dev-dependencies]
+# `trace` lets a test count the statements a lookup runs; it brings no other package.
+rusqlite = {version="0.44",features=["bundled","trace"]}
+
+[features]
+# Lets tests move the control clock forward to exercise expiry.
+test-fixtures = []

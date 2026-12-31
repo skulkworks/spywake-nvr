@@ -1,0 +1,19 @@
+[package]
+name = "sw-replay"
+version = "0.1.0"
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[dependencies]
+sw-analysis-store = { path = "../sw-analysis-store" }
+sw-geom = { path = "../sw-geom" }
+sw-incident = { path = "../sw-incident" }
+sw-rules = { path = "../sw-rules" }
+sw-track = { path = "../sw-track" }
+uuid = { version = "1", features = ["v4"] }
+
+[dev-dependencies]
+sw-analysis = { path = "../sw-analysis" }
+sw-cadence = { path = "../sw-cadence" }
+sw-motion = { path = "../sw-motion" }

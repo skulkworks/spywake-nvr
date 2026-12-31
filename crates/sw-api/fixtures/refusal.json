@@ -1,0 +1,7 @@
+{
+  "code": "invalid_value",
+  "message": "The outline's edges cross or touch: the edge from point 1 to point 2 meets the edge from point 3 to point 4.",
+  "field": "polygon",
+  "current_version": null,
+  "reason": "crossing_edges"
+}

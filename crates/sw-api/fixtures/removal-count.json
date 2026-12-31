@@ -1,0 +1,68 @@
+{
+  "footage": {
+    "recorded_us": 511200000000,
+    "bytes": 196494753792,
+    "first_us": 1795305600000000,
+    "last_us": 1797897600000000,
+    "quarantined": 3,
+    "at_least": true,
+    "locations": [
+      {
+        "location_id": "00000000-0000-4000-8000-000000000020",
+        "name": "Internal",
+        "recorded_us": 432000000000,
+        "bytes": 166020251648,
+        "first_us": 1795305600000000,
+        "last_us": 1797897600000000,
+        "quarantined": 3,
+        "at_least": false,
+        "reason": null
+      },
+      {
+        "location_id": "00000000-0000-4000-8000-000000000021",
+        "name": "Disk Two 2TB",
+        "recorded_us": 0,
+        "bytes": 0,
+        "first_us": null,
+        "last_us": null,
+        "quarantined": 0,
+        "at_least": true,
+        "reason": "away"
+      },
+      {
+        "location_id": "00000000-0000-4000-8000-000000000022",
+        "name": "Archive SSD",
+        "recorded_us": 79200000000,
+        "bytes": 30474502144,
+        "first_us": 1796500800000000,
+        "last_us": 1797019200000000,
+        "quarantined": 0,
+        "at_least": true,
+        "reason": "checking"
+      }
+    ]
+  },
+  "events": {
+    "count": 1204,
+    "first_us": 1795392000000000,
+    "last_us": 1797890000000000,
+    "at_least": false
+  },
+  "pictures": {
+    "bytes": 412316860
+  },
+  "rules": {
+    "changed": [
+      {
+        "id": "00000000-0000-4000-8000-000000000032",
+        "name": "Any person"
+      }
+    ],
+    "turned_off": [
+      {
+        "id": "00000000-0000-4000-8000-000000000030",
+        "name": "Night person alert"
+      }
+    ]
+  }
+}

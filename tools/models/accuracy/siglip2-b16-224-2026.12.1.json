@@ -1,0 +1,37 @@
+{
+  "package": {
+    "name": "siglip2-b16-224",
+    "version": "2026.12.1",
+    "package_sha256": "cc76822f9e865d6ddfbf5395d186facd4f81a0ec97e6f27a16dda354e6a67318"
+  },
+  "original": "612923381c76ec5a9bed335d1c48827e3f2e506ac31b044b63b2031fadee6a0b",
+  "pictures": 500,
+  "set": "COCO val2017, the 500 of fetch.sh fixtures",
+  "lines": 40,
+  "machine": {
+    "chip": "Apple M5 Max",
+    "macos": "27.3.1"
+  },
+  "agreement": {
+    "ane": {
+      "mean": 0.9999,
+      "worst": 0.99919,
+      "passed": true
+    },
+    "gpu": {
+      "mean": 1.0,
+      "worst": 0.99998,
+      "passed": true
+    },
+    "words": {
+      "mean": 0.9943,
+      "worst": 0.9807,
+      "passed": true
+    }
+  },
+  "least": {
+    "mean": 0.99,
+    "worst": 0.98
+  },
+  "passed": true
+}

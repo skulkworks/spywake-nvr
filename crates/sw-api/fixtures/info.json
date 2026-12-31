@@ -1,0 +1,127 @@
+{
+  "id": "00000000-0000-4000-8000-000000000001",
+  "name": "Office Mac",
+  "versions": [
+    "v0"
+  ],
+  "capabilities": [
+    "video.configure",
+    "footage.mirror",
+    "coverage.summary",
+    "playback.follow",
+    "export.skip_gaps"
+  ],
+  "timezone": "Etc/UTC",
+  "now_us": 1800000000000000,
+  "build": "example-1",
+  "classes": [
+    {
+      "code": 0,
+      "name": "unknown",
+      "parent": null
+    },
+    {
+      "code": 1,
+      "name": "person",
+      "parent": null
+    },
+    {
+      "code": 2,
+      "name": "vehicle",
+      "parent": null
+    },
+    {
+      "code": 3,
+      "name": "animal",
+      "parent": null
+    },
+    {
+      "code": 101,
+      "name": "cyclist",
+      "parent": 1
+    },
+    {
+      "code": 102,
+      "name": "motorcyclist",
+      "parent": 1
+    },
+    {
+      "code": 201,
+      "name": "car",
+      "parent": 2
+    },
+    {
+      "code": 202,
+      "name": "bicycle",
+      "parent": 2
+    },
+    {
+      "code": 203,
+      "name": "motorcycle",
+      "parent": 2
+    },
+    {
+      "code": 204,
+      "name": "bus",
+      "parent": 2
+    },
+    {
+      "code": 205,
+      "name": "truck",
+      "parent": 2
+    },
+    {
+      "code": 301,
+      "name": "bird",
+      "parent": 3
+    },
+    {
+      "code": 302,
+      "name": "cat",
+      "parent": 3
+    },
+    {
+      "code": 303,
+      "name": "dog",
+      "parent": 3
+    },
+    {
+      "code": 304,
+      "name": "bear",
+      "parent": 3
+    },
+    {
+      "code": 305,
+      "name": "deer",
+      "parent": 3
+    },
+    {
+      "code": 306,
+      "name": "mountain lion",
+      "parent": 3
+    },
+    {
+      "code": 307,
+      "name": "bobcat",
+      "parent": 3
+    },
+    {
+      "code": 308,
+      "name": "coyote",
+      "parent": 3
+    }
+  ],
+  "limits": {
+    "export_max_duration_us": 3600000000,
+    "export_max_bytes": 4294967296,
+    "playback_credit_max": 64,
+    "playback_max_duration_us": 604800000000,
+    "media_instances_per_credential": 4,
+    "coverage_max_cameras": 16,
+    "coverage_max_buckets": 2048,
+    "export_max_gaps": 128
+  },
+  "next_spki_sha256": [
+    "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="
+  ]
+}

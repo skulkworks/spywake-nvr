@@ -1,0 +1,35 @@
+[package]
+name = "sw-camera"
+version = "0.1.0"
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[dependencies]
+bytes = "1"
+tokio-util = { version="0.7", features=["codec"] }
+async-trait = "0.1"
+base64 = "0.22"
+futures-util = "0.3"
+http-auth = "0.1"
+if-addrs = "0.13"
+ipnet = "2"
+mdns-sd = { version = "0.12", default-features = false, features = ["async"] }
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls-native-roots"] }
+retina = { version = "0.4.22", features = ["h265"] }
+roxmltree = "0.21"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+sw-geom = { path = "../sw-geom" }
+sha1 = "0.10"
+tempfile = "3"
+thiserror = "2"
+time = { version = "0.3", features = ["formatting"] }
+tokio = { version = "1", features = ["rt-multi-thread","macros","net","io-util","signal","sync","time"] }
+url = { version = "2", features = ["serde"] }
+uuid = { version = "1", features = ["v4","serde"] }
+
+[dev-dependencies]
+sw-api = { path="../sw-api" }
+tokio = { version = "1", features = ["test-util"] }

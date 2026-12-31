@@ -1,0 +1,50 @@
+{
+  "about": "The icon each button has in the web client (a name in web/src/ui/grid-icons.ts) and in the apps (an SF Symbol, or an image of the app's own). Read by web/tests/icons.test.ts and KitTests/IconTests.swift. The Mac's icons lead, except the gauge, which is the web's.",
+  "buttons": [
+    { "button": "Boxes", "web": "boxes", "webFile": "CameraTools.svelte", "symbol": "viewfinder", "appFile": "BoxesMenu.swift" },
+    { "button": "Boxes off", "web": "boxesOff", "webFile": "CameraTools.svelte", "symbol": "viewfinder.circle", "appFile": "BoxesMenu.swift" },
+    { "button": "Performance figures", "web": "performance", "webFile": "CameraTools.svelte", "image": "Performance", "appFile": "LiveView.swift" },
+    { "button": "Performance figures (grid)", "web": "performance", "webFile": "Frame.svelte", "image": "Performance", "appFile": "CameraGrid.swift" },
+    { "button": "Talk", "web": "talk", "webFile": "CameraTools.svelte", "symbol": "mic", "appFile": "TalkBar.swift" },
+    { "button": "Search an area", "web": "searchArea", "webFile": "CameraTools.svelte", "image": "SearchArea", "appFile": "AreaSearchViews.swift" },
+    { "button": "Timeline", "web": "timeline", "webFile": "CameraTools.svelte", "image": "Timeline", "appFile": "LiveView.swift" },
+    { "button": "Events", "web": "sidePanel", "webFile": "CameraTools.svelte", "symbol": "sidebar.right", "appFile": "LiveView.swift" },
+    { "button": "Arrange", "web": "arrange", "webFile": "Frame.svelte", "symbol": "arrow.up.and.down.and.arrow.left.and.right", "appFile": "CameraGrid.swift" },
+    { "button": "Camera visibility", "web": "visible", "webFile": "Frame.svelte", "symbol": "eye", "appFile": "CameraGrid.swift" },
+    { "button": "Back 30 seconds", "web": "back", "webFile": "CameraDock.svelte", "symbol": "arrow.counterclockwise", "appFile": "CameraTimeline.swift" },
+    { "button": "Forward 30 seconds", "web": "forward", "webFile": "CameraDock.svelte", "symbol": "arrow.clockwise", "appFile": "CameraTimeline.swift" },
+    { "button": "Previous event", "web": "previousEvent", "webFile": "CameraDock.svelte", "symbol": "backward.end.fill", "appFile": "CameraTimeline.swift" },
+    { "button": "Next event", "web": "nextEvent", "webFile": "CameraDock.svelte", "symbol": "forward.end.fill", "appFile": "CameraTimeline.swift" },
+    { "button": "Previous event (under the grid)", "web": "previousEvent", "webFile": "AllCamerasTimeline.svelte", "symbol": "backward.end.fill", "appFile": "GridTransportControls.swift" },
+    { "button": "Next event (under the grid)", "web": "nextEvent", "webFile": "AllCamerasTimeline.svelte", "symbol": "forward.end.fill", "appFile": "GridTransportControls.swift" },
+    { "button": "Snapshot", "web": "snapshot", "webFile": "CameraDock.svelte", "symbol": "camera", "appFile": "LiveView.swift" },
+    { "button": "Enhance", "web": "enhance", "webFile": "CameraScreen.svelte", "symbol": "wand.and.stars", "appFile": "EnhancePicture.swift" },
+    { "button": "Enhanced or original", "web": "compare", "webFile": "CameraScreen.svelte", "symbol": "arrow.left.arrow.right", "appFile": "EnhancePicture.swift" },
+    { "button": "Save this picture", "web": "save", "webFile": "CameraScreen.svelte", "symbol": "square.and.arrow.down", "appFile": "EnhancePicture.swift" },
+    { "button": "Save", "web": "save", "webFile": "CameraDock.svelte", "symbol": "square.and.arrow.down", "appFile": "LiveView.swift" },
+    { "button": "Go to a day", "web": "calendar", "webFile": "AllCamerasTimeline.svelte", "symbol": "calendar", "appFile": "OverviewTimeline.swift" },
+    { "button": "Several days", "web": "calendarDays", "webFile": "EventsScreen.svelte", "symbol": "calendar.badge.checkmark", "appFile": "EventBrowserView.swift" },
+    { "button": "Filters", "web": "filters", "webFile": "EventsScreen.svelte", "symbol": "slider.horizontal.3", "appFile": "EventBrowserView.swift" },
+    { "button": "Search events", "web": "search", "webFile": "EventsSearchField.svelte", "symbol": "magnifyingglass", "appFile": "EventSearchViews.swift" },
+    { "button": "Open (tile menu)", "web": "open", "webFile": "GridScreen.svelte", "symbol": "play.rectangle", "appFile": "GridTileMenu.swift" },
+    { "button": "Open in a new window (tile menu)", "web": "window", "webFile": "GridScreen.svelte", "symbol": "macwindow.badge.plus", "appFile": "GridTileMenu.swift" },
+    { "button": "Cameras", "web": "cameras", "webFile": "Frame.svelte", "symbol": "video", "appFile": "ContentView.swift" },
+    { "button": "Events (the screen)", "web": "events", "webFile": "Frame.svelte", "symbol": "clock", "appFile": "ContentView.swift" },
+    { "button": "Settings", "web": "settings", "webFile": "Frame.svelte", "symbol": "gearshape", "appFile": "ContentView.swift" },
+    { "button": "Camera settings", "web": "settings", "webFile": "WindowBar.svelte", "symbol": "gearshape", "appFile": "LiveView.swift" }
+  ],
+  "stateBadges": [
+    { "state": "Live", "recorded": false, "phoneUpright": true, "badge": "icon" },
+    { "state": "Offline", "recorded": false, "phoneUpright": true, "badge": "words" },
+    { "state": "Connecting", "recorded": false, "phoneUpright": true, "badge": "icon" },
+    { "state": "Waiting for pictures", "recorded": false, "phoneUpright": true, "badge": "icon" },
+    { "state": "Connecting", "recorded": false, "phoneUpright": false, "badge": "words" },
+    { "state": "Recorded", "recorded": true, "phoneUpright": true, "badge": "time" },
+    { "state": "Live", "recorded": false, "phoneUpright": false, "badge": "words" },
+    { "state": "Recorded", "recorded": true, "phoneUpright": false, "badge": "words" }
+  ],
+  "fullScreen": [
+    { "full": false, "label": "Full screen", "web": "fullScreen", "symbol": "arrow.up.left.and.arrow.down.right", "arrows": ["up-left", "down-right"] },
+    { "full": true, "label": "Exit full screen", "web": "fullScreenExit", "symbol": "arrow.down.right.and.arrow.up.left", "arrows": ["down-right", "up-left"] }
+  ]
+}

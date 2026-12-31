@@ -1,0 +1,238 @@
+{
+  "at_us": 1800000000000000,
+  "uptime_us": 3600000000,
+  "cpu_percent": 4.2,
+  "memory_bytes": 64000000,
+  "index_bytes": 400000,
+  "recovery": {
+    "state": "idle",
+    "checked": 12,
+    "total": 12
+  },
+  "components": {
+    "analysis": "ready",
+    "recorder": "running",
+    "storage": "degraded"
+  },
+  "last_incident_us": null,
+  "cameras": [
+    {
+      "id": "00000000-0000-4000-8000-000000000002",
+      "version": 8,
+      "value": {
+        "capabilities": [
+          "onvif.media",
+          "video.configure"
+        ],
+        "streams": {
+          "main": {
+            "state": "live",
+            "recording": true,
+            "since_us": 1799999998000000,
+            "last_picture_us": 1799999999950000,
+            "reconnects": 1,
+            "offline_reason": null,
+            "key_age_us": 1000000,
+            "probe": {
+              "codec": "avc",
+              "width": 1920,
+              "height": 1080,
+              "fps": 20.0,
+              "bitrate_bps": 4000000,
+              "median_key_interval_us": 5000000,
+              "longest_key_interval_us": 30000000,
+              "largest_key_bytes": 1500000
+            },
+            "current_video": [
+              {
+                "key": "codec",
+                "value": "avc"
+              }
+            ],
+            "warnings": [
+              "irregular_keys",
+              "clock_skew"
+            ],
+            "offered_sizes": [
+              {
+                "width": 1920,
+                "height": 1080
+              },
+              {
+                "width": 1280,
+                "height": 720
+              }
+            ],
+            "osd_rects": [
+              {
+                "x": 0.1,
+                "y": 0.1,
+                "width": 0.2,
+                "height": 0.05,
+                "kind": "clock"
+              }
+            ],
+            "accepts_key_request": true
+          },
+          "sub": {
+            "state": "live",
+            "recording": false,
+            "since_us": 1799999998000000,
+            "last_picture_us": 1799999999950000,
+            "reconnects": 1,
+            "offline_reason": null,
+            "key_age_us": 1000000,
+            "probe": {
+              "codec": "avc",
+              "width": 640,
+              "height": 360,
+              "fps": 20.0,
+              "bitrate_bps": 250000,
+              "median_key_interval_us": 4000000,
+              "longest_key_interval_us": 4000000,
+              "largest_key_bytes": 100000
+            },
+            "current_video": [
+              {
+                "key": "codec",
+                "value": "avc"
+              }
+            ],
+            "warnings": [
+              "sub_under_480",
+              "sub_under_720",
+              "clock_skew"
+            ],
+            "offered_sizes": [
+              {
+                "width": 640,
+                "height": 360
+              },
+              {
+                "width": 352,
+                "height": 240
+              }
+            ],
+            "osd_rects": [
+              {
+                "x": 0.1,
+                "y": 0.1,
+                "width": 0.2,
+                "height": 0.05,
+                "kind": "clock"
+              }
+            ],
+            "accepts_key_request": true
+          }
+        },
+        "clock_offset_us": -7500000,
+        "analysis": {
+          "state": "running",
+          "since_us": 1799999998000000,
+          "delay_p95_us": 120000,
+          "runs_per_s": 1.0,
+          "model": "rf-detr-nano@1",
+          "dropped_writes": 0,
+          "slowed": null,
+          "failed_update": null
+        }
+      }
+    }
+  ],
+  "storage": [
+    {
+      "id": "00000000-0000-4000-8000-000000000004",
+      "mounted": true,
+      "used_bytes": 30000000000,
+      "free_bytes": 100000000000,
+      "footage_bytes": 20000000000,
+      "write_bytes_per_second": 500000.0,
+      "estimated_days": 2.75463,
+      "volume_id": "5d0c8a1e9b7f42c6a3e18d04b2f9c771",
+      "footage_partial": false,
+      "written_24h_bytes": 43200000000,
+      "images_bytes": null,
+      "fault": null
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000005",
+      "mounted": false,
+      "used_bytes": null,
+      "free_bytes": null,
+      "footage_bytes": null,
+      "write_bytes_per_second": null,
+      "estimated_days": null,
+      "volume_id": null,
+      "footage_partial": true,
+      "written_24h_bytes": null,
+      "images_bytes": null,
+      "fault": {
+        "code": "not_mounted",
+        "since_us": 1799999400000000
+      }
+    }
+  ],
+  "data_images": {
+    "mounted": true,
+    "volume_id": "9a41f0c3d2e84b5f8c6170aa3e5d2b18",
+    "used_bytes": 180000000000,
+    "free_bytes": 320000000000,
+    "images_bytes": 1250000000
+  },
+  "retained": [
+    {
+      "camera_id": "00000000-0000-4000-8000-000000000002",
+      "main_bytes": 18500000000,
+      "sub_bytes": 1500000000,
+      "partial": false
+    }
+  ],
+  "timed_stills": [
+    {
+      "camera_id": "00000000-0000-4000-8000-000000000002",
+      "count": 120,
+      "bytes": 6000000,
+      "newest_us": 1799999970000000,
+      "skipped": 0
+    }
+  ],
+  "search": {
+    "state": "filling",
+    "model": "siglip2-b16-224@2026.12.1",
+    "waiting": 41200,
+    "searched_from_us": 1799395200000000,
+    "downloaded_percent": null
+  },
+  "backup": {
+    "places": [
+      {
+        "id": "00000000-0000-4000-8000-0000000000b1",
+        "state": "failing",
+        "error": "not_connected",
+        "error_detail": null,
+        "failing_since_us": 1799990000000000,
+        "next_try_us": 1800000010000000,
+        "folder": "/Volumes/Attic/Spywake Backup",
+        "last_copy_us": 1799989000000000,
+        "last_camera_id": "00000000-0000-4000-8000-000000000002",
+        "waiting_events": 12,
+        "waiting_bytes": 96000000,
+        "waiting_since_us": 1799990000000000,
+        "oldest_lost_us": 1800250000000000,
+        "missed_events": 0,
+        "missed_last_us": null,
+        "stored_events": 640,
+        "stored_bytes": 5200000000,
+        "oldest_copy_us": 1792300000000000,
+        "cleared_early": false,
+        "free_bytes": 820000000000,
+        "partial_events": null,
+        "lock": null,
+        "lock_refusal": null,
+        "can_lift_lock": null,
+        "unlocked_events": null
+      }
+    ],
+    "key_made_us": null
+  }
+}

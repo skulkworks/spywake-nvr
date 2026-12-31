@@ -1,0 +1,190 @@
+/* Base rules paired with tokens.css. Dark only, system font, tabular figures for times. */
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+html, body {
+  margin: 0;
+  height: 100%;
+}
+
+body {
+  background: var(--sw-base);
+  color: var(--sw-text);
+  font: var(--sw-weight-regular) var(--sw-size-small)/1.4 var(--sw-font);
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
+}
+
+#app {
+  height: 100%;
+}
+
+button, input, select {
+  font: inherit;
+  color: inherit;
+}
+
+a {
+  color: inherit;
+}
+
+time, .sw-num {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Read by screen readers, not drawn. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/*
+  Where the keyboard is. Nothing draws a ring: a control with the
+  keyboard's focus looks as it does under the pointer, one step lighter than at rest. The rules here give that to every
+  plain control, so a component only writes its own where the control is drawn some other way, and then always for both
+  at once: `:is(:hover, :focus-visible)`. The unit test focus-look.test.ts holds every file to it, and the browser specs
+  focus-grid, focus-camera and focus-settings tab through the screens and measure it.
+
+  The build (hover-media.ts) puts the `:hover` half of every rule under `@media (hover: hover)`, so nothing stays lit
+  after a tap.
+
+  Words that go with a control lighten with it, by the colours they are written in: --sw-text-2 and -3, and --sw-accent-text,
+  --sw-live-text and --sw-bad-text for a control's own words in colour.
+
+  Each selector's weight is chosen: over a component's rule for the control at rest, under its own rule for the hovered
+  one.
+*/
+:focus {
+  outline: none;
+}
+
+/* The words on it, whatever kind of control it is. */
+:is(button, a, summary, label):is(:hover, :focus-visible),
+label:has(input:focus-visible),
+[tabindex='0']:focus-visible {
+  --sw-text-2: var(--sw-text-2-hover);
+  --sw-text-3: var(--sw-text-3-hover);
+  --sw-accent-text: var(--sw-accent-hover);
+  --sw-live-text: color-mix(in srgb, var(--sw-live) 65%, white);
+  --sw-bad-text: #F7A1A1;
+}
+
+/* A button lightens over whatever it has behind it. */
+html body :is(button, summary, [role='button'], .btn):where(:not(:disabled, .scrim, .nf-select, [aria-disabled='true']:not(:focus-visible))):is(:hover, :focus-visible) {
+  background-image: linear-gradient(var(--sw-lift), var(--sw-lift));
+}
+
+/* So does a chosen one, over what says it is chosen. The orange tint has its own second step: --sw-accent-tint-hover. */
+:root body :is(button, a):is([aria-pressed='true'], [aria-checked='true'], [aria-selected='true'], [aria-current], :is(.tool, .bar-tool).on):where(:not(:disabled, [role^='menuitem'])):is(:hover, :focus-visible) {
+  background-image: linear-gradient(var(--sw-lift), var(--sw-lift));
+}
+
+/* The main button of a screen or a sheet, and one that destroys something. */
+:root body :is(button, a):is(.main, .accent, .primary, .nf-main, .si-main):where(:not(:disabled)):is(:hover, :focus-visible) {
+  background: var(--sw-accent-hover);
+}
+
+:root body :is(.btn.danger, .nf-btn.nf-danger):where(:not(:disabled)):is(:hover, :focus-visible) {
+  background: var(--sw-danger-hover);
+}
+
+/* Words that are a link, or a button drawn as one, are underlined. */
+:root body :is(.sw-link, .nf-link, .pp-link, .si-link):where(:not(:disabled)):is(:hover, :focus-visible) {
+  background: none;
+  text-decoration: underline 2px;
+  text-underline-offset: 3px;
+}
+
+/* A link in a sentence is underlined at rest already, so its words lighten behind as well. */
+:where(a[href]):is(:hover, :focus-visible) {
+  background: var(--sw-lift);
+  text-decoration: underline 2px;
+  text-underline-offset: 3px;
+}
+
+/* A text field, or a pop-up drawn as one: the caret says where the typing goes, and its background and its own border are lighter. */
+html body :is(input:not([type='checkbox'], [type='radio'], [type='range'], [type='file']), select, textarea, .nf-select):where(:not(:disabled, .si-input)):is(:hover, :focus-visible) {
+  border-color: var(--sw-field-line-hover);
+  box-shadow: inset 0 0 0 100vmax var(--sw-lift);
+}
+
+/* The example in an empty one stays readable on the lighter background. */
+:root body :is(input, textarea):is(:hover, :focus-visible)::placeholder {
+  color: var(--sw-text-3-hover);
+  opacity: 1;
+}
+
+/* The browser's own checkbox and radio button grow and lighten, and so does the label they sit in. */
+input:is([type='checkbox'], [type='radio']):where(:not(:disabled, [role='switch'])):is(:hover, :focus-visible) {
+  filter: brightness(1.6);
+  scale: 1.15;
+}
+
+input:is([type='checkbox'], [type='radio']):checked:where(:not(:disabled, [role='switch'])):is(:hover, :focus-visible) {
+  accent-color: var(--sw-accent-hover);
+  filter: none;
+}
+
+:where(label:has(> input:is([type='checkbox'], [type='radio']):not([role='switch']):enabled:is(:hover, :focus-visible))) {
+  border-radius: 2px;
+  background: var(--sw-lift);
+  box-shadow: 0 0 0 4px var(--sw-lift);
+}
+
+/* A switch: its track a step lighter, its thumb larger. `nf-switch-hit` is the label that is its target for a finger. */
+:root body input[role='switch']:where(:not(:disabled)):is(:hover, :focus-visible) {
+  background-color: var(--sw-chosen-hover);
+}
+
+:root body input[role='switch']:checked:where(:not(:disabled)):is(:hover, :focus-visible) {
+  background-color: var(--sw-accent-hover);
+}
+
+:root body input[role='switch']:where(:not(:disabled)):is(:hover, :focus-visible)::after {
+  background: #fff;
+  scale: 1.15;
+}
+
+/* The zoom selection being dragged: a dashed line with a light fill, over the picture and under the overlay, on the camera screen
+   and on a grid tile. As the Mac app's (`SelectionRectangle`). */
+.zoom-selection {
+  position: absolute;
+  z-index: 1;
+  box-sizing: border-box;
+  pointer-events: none;
+  background: var(--sw-zoom-select-fill);
+  /* A dashed line in the tokens' dash and gap, which a border's own dashes cannot be told. */
+  background-image:
+    repeating-linear-gradient(90deg, var(--sw-zoom-select-line) 0 var(--sw-zoom-select-dash), transparent var(--sw-zoom-select-dash) calc(var(--sw-zoom-select-dash) + var(--sw-zoom-select-gap))),
+    repeating-linear-gradient(90deg, var(--sw-zoom-select-line) 0 var(--sw-zoom-select-dash), transparent var(--sw-zoom-select-dash) calc(var(--sw-zoom-select-dash) + var(--sw-zoom-select-gap))),
+    repeating-linear-gradient(0deg, var(--sw-zoom-select-line) 0 var(--sw-zoom-select-dash), transparent var(--sw-zoom-select-dash) calc(var(--sw-zoom-select-dash) + var(--sw-zoom-select-gap))),
+    repeating-linear-gradient(0deg, var(--sw-zoom-select-line) 0 var(--sw-zoom-select-dash), transparent var(--sw-zoom-select-dash) calc(var(--sw-zoom-select-dash) + var(--sw-zoom-select-gap)));
+  background-size: 100% var(--sw-zoom-select-w), 100% var(--sw-zoom-select-w), var(--sw-zoom-select-w) 100%, var(--sw-zoom-select-w) 100%;
+  background-position: 0 0, 0 100%, 0 0, 100% 0;
+  background-repeat: no-repeat;
+}
+
+/* Windows' high contrast mode draws no backgrounds, so there, and only there, the system's own outline comes back. */
+@media (forced-colors: active) {
+  :focus-visible,
+  label:has(> input:is([type='checkbox'], [type='radio']):focus-visible),
+  .si-box:has(.si-input:focus-visible) {
+    outline: 2px solid Highlight !important;
+    outline-offset: 1px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+  }
+}

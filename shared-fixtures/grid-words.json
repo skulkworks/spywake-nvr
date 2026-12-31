@@ -1,0 +1,59 @@
+{
+  "about": "What the grid, its bar and its tiles say, for both clients. The web (web/tests/grid-words.test.ts) and the apps (SpywakeKit's GridWordsTests and GridWordsViewTests) read this file, so a word changed in one fails in the other. A menu's entries are in the platform's own capitals, so they are compared without them.",
+  "waiting": [
+    { "age": 9, "fetched": false, "words": null },
+    { "age": 10, "fetched": false, "words": "Last picture 10s ago" },
+    { "age": 27, "fetched": false, "words": "Last picture 27s ago" },
+    { "age": 27, "fetched": true, "words": null },
+    { "age": 95, "fetched": true, "words": "Last picture 1m 35s ago" }
+  ],
+  "cantPlay": "Can’t play",
+  "picturesStopped": "Waiting for pictures",
+  "away": { "wentMinutesAgo": 12, "known": "No picture since {clock}", "unknown": "Can’t reach the server" },
+  "bar": { "live": "Live", "first": "Connecting…", "again": "Reconnecting…", "gone": "Offline" },
+  "windows": {
+    "4": "Four windows are already streaming. Close one, or wait: this window takes over when a slot frees.",
+    "1": "One window is already streaming. Close one, or wait: this window takes over when a slot frees.",
+    "16": "16 windows are already streaming. Close one, or wait: this window takes over when a slot frees."
+  },
+  "recorded": { "denied": "No playback access", "failed": "Picture unavailable", "nothing": "No footage here", "nothingPlaying": "No picture near this time" },
+  "arrange": {
+    "picture": "Picture",
+    "kept": "Layout kept for this device",
+    "fitAll": "Back to Fit all",
+    "fill": "Pictures fill their tiles on this device",
+    "whole": "Pictures shown whole on this device",
+    "larger": "Switched to 3 columns so the tile can be larger",
+    "order": "Switched to 3 columns so the order can be kept"
+  },
+  "visibility": {
+    "button": "Camera visibility",
+    "menus": ["Hide cameras", "Show hidden cameras"],
+    "hidden": "Garden is hidden on every device. Camera visibility shows it again.",
+    "shown": "Garden is on the grid again, on every device."
+  },
+  "tileMenu": { "entries": ["open", "open in new window", "save snapshot", "share", "arrange cameras", "hide"], "onlyMac": ["pop out"], "onlyAdmin": ["hide"] },
+  "tooltips": {
+    "showTimeline": "Show all-cameras timeline (T)",
+    "hideTimeline": "Hide all-cameras timeline (T)",
+    "performance": "Performance figures (I)",
+    "fullScreen": "Full screen (F)",
+    "arrange": "Arrange this device’s grid (A)",
+    "boxes": "Boxes (B turns them on or off) and how the pictures fit (W)",
+    "day": "Go to a day"
+  },
+  "track": "Timeline",
+  "signedOut": "You’ve been signed out",
+  "numberKeys": ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0", null],
+  "figures": {
+    "codecs": { "hevc": "H.265", "avc": "H.264" },
+    "streams": { "main": "Main", "sub": "Sub" },
+    "late": [
+      { "late": 0, "of": 40, "words": "0% late" },
+      { "late": 1, "of": 50, "words": "2% late" },
+      { "late": 1, "of": 400, "words": "<1% late" },
+      { "late": 40, "of": 40, "words": "100% late" },
+      { "late": 0, "of": 0, "words": "– late" }
+    ]
+  }
+}

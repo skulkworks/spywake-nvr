@@ -1,0 +1,112 @@
+[
+  {
+    "picture": {
+      "lane": 2,
+      "epoch": 1,
+      "pts_us": 20000000,
+      "sequence": 400,
+      "configured_reset": false
+    }
+  },
+  {
+    "client": {
+      "type": "playback",
+      "request": 4,
+      "lane": 2,
+      "action": {
+        "op": "credit",
+        "for_request": 3,
+        "pictures": 1
+      }
+    }
+  },
+  {
+    "server": {
+      "type": "accepted",
+      "request": 4
+    }
+  },
+  {
+    "picture": {
+      "lane": 2,
+      "epoch": 1,
+      "pts_us": 20050000,
+      "sequence": 401,
+      "configured_reset": false
+    }
+  },
+  {
+    "client": {
+      "type": "playback",
+      "request": 5,
+      "lane": 2,
+      "action": {
+        "op": "pause"
+      }
+    }
+  },
+  {
+    "server": {
+      "type": "accepted",
+      "request": 5
+    }
+  },
+  {
+    "client": {
+      "type": "playback",
+      "request": 6,
+      "lane": 2,
+      "action": {
+        "op": "play",
+        "at_us": 20050000,
+        "sequence": 401,
+        "rate_quarters": 4,
+        "exact_start": true
+      }
+    }
+  },
+  {
+    "server": {
+      "type": "positioned",
+      "request": 6,
+      "lane": 2,
+      "precision": "exact",
+      "target_us": 20050000,
+      "sequence": 401,
+      "preroll_pictures": 401
+    }
+  },
+  {
+    "client": {
+      "type": "playback",
+      "request": 7,
+      "lane": 2,
+      "action": {
+        "op": "credit",
+        "for_request": 6,
+        "pictures": 32
+      }
+    }
+  },
+  {
+    "server": {
+      "type": "accepted",
+      "request": 7
+    }
+  },
+  {
+    "timing": {
+      "lane": 2,
+      "epoch": 2
+    }
+  },
+  {
+    "picture": {
+      "lane": 2,
+      "epoch": 2,
+      "pts_us": 0,
+      "sequence": 0,
+      "configured_reset": true
+    }
+  }
+]

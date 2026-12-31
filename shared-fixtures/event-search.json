@@ -1,0 +1,50 @@
+{
+  "about": "Search on the Events screen, for the web (web/src/ui/events/search.ts, read by web/tests/events-search.test.ts) and the apps (EventSearch.swift, read by KitTests/EventSearchTests.swift). Today is 27 December 2026, Europe/London.",
+  "zone": "Europe/London",
+  "now": "2026-12-27T14:30:00Z",
+  "days": [
+    { "name": "a search from Today looks at all 30 days, and clearing it puts Today back", "before": "today", "steps": ["search"], "looksAt": "all", "after": "today" },
+    { "name": "days someone picked stay, during the search and after it", "before": "2026-12-23", "steps": ["search"], "looksAt": "2026-12-23", "after": "2026-12-23" },
+    { "name": "All stays All", "before": "all", "steps": ["search"], "looksAt": "all", "after": "all" },
+    { "name": "a day picked during the search stays after it", "before": "today", "steps": ["search", "2026-12-23"], "looksAt": "2026-12-23", "after": "2026-12-23" },
+    { "name": "Today picked during the search is searched alone", "before": "today", "steps": ["search", "today"], "looksAt": "today", "after": "today" },
+    { "name": "All picked again after a day stays after the search", "before": "today", "steps": ["search", "2026-12-23", "all"], "looksAt": "all", "after": "all" },
+    { "name": "other words keep the days", "before": "today", "steps": ["search", "2026-12-23", "search"], "looksAt": "2026-12-23", "after": "2026-12-23" },
+    { "name": "a class chosen during the search changes no days", "before": "today", "steps": ["search", "class"], "looksAt": "all", "after": "today" }
+  ],
+  "summary": [
+    { "words": "red van", "total": 8, "classes": "", "cameras": "All cameras", "days": "30 days", "says": "8 · red van · All cameras · 30 days" },
+    { "words": "red van", "total": null, "classes": "", "cameras": "All cameras", "days": "30 days", "says": "red van · All cameras · 30 days" },
+    { "words": "dog", "total": 1000, "classes": "people or vehicles", "cameras": "Driveway", "days": "Today", "says": "1,000+ · dog · people or vehicles · Driveway · Today" },
+    { "words": null, "total": 198, "classes": "", "cameras": "All cameras", "days": "30 days", "says": "Like this event · All cameras · 30 days" }
+  ],
+  "nothing": [
+    { "words": "school bus", "classes": "", "camera": null, "cameras": 0, "day": "30 days", "title": "Nothing looks like “school bus”", "detail": "No event from the last 30 days on your cameras comes close. Search goes by what the picture shows, so plain words for things and colours work best." },
+    { "words": "cat", "classes": "animals", "camera": "Porch", "cameras": 1, "day": "Today", "title": "Nothing looks like “cat”", "detail": "No event with animals from today on Porch comes close. Search goes by what the picture shows, so plain words for things and colours work best." },
+    { "words": "cat", "classes": "", "camera": null, "cameras": 3, "day": "4 days", "title": "Nothing looks like “cat”", "detail": "No event from those days on 3 cameras comes close. Search goes by what the picture shows, so plain words for things and colours work best." },
+    { "words": null, "classes": "", "camera": null, "cameras": 0, "day": "Wed 23 Dec", "title": "Nothing looks like this event", "detail": "No other event from Wed 23 Dec on your cameras comes close." }
+  ],
+  "note": [
+    { "name": "everything can be searched", "searchedFrom": null, "from": "2026-11-28T00:00:00Z", "says": null },
+    { "name": "still going through older events", "searchedFrom": "2026-12-03T09:12:00Z", "from": "2026-11-28T00:00:00Z", "says": "Events before 3 December can’t be searched yet." },
+    { "name": "only today's are done", "searchedFrom": "2026-12-27T09:12:00Z", "from": "2026-11-28T00:00:00Z", "says": "Events before 09:12 today can’t be searched yet." },
+    { "name": "the days searched are done", "searchedFrom": "2026-12-03T09:12:00Z", "from": "2026-12-23T00:00:00Z", "says": null }
+  ],
+  "rowDay": [
+    { "at": "2026-12-27T14:20:00Z", "says": "Today" },
+    { "at": "2026-12-26T23:59:00Z", "says": "Yesterday" },
+    { "at": "2026-12-23T11:02:00Z", "says": "Wed 23 Dec" },
+    { "at": "2026-11-28T08:00:00Z", "says": "Sat 28 Nov" }
+  ],
+  "similar": [
+    { "name": "an event that has ended", "picture": true, "started": "2026-12-27T14:29:50Z", "ended": true, "off": null },
+    { "name": "one going on for more than a minute", "picture": true, "started": "2026-12-27T14:28:00Z", "ended": false, "off": null },
+    { "name": "one that has only just begun", "picture": true, "started": "2026-12-27T14:29:30Z", "ended": false, "off": "This event has only just begun. Try again in a minute." },
+    { "name": "one without a picture", "picture": false, "started": "2026-12-27T14:20:00Z", "ended": true, "off": "This event has no picture to go by." }
+  ],
+  "words": [
+    { "typed": "  red van ", "asks": "red van" },
+    { "typed": "   ", "asks": null },
+    { "typed": "猫", "asks": "猫" }
+  ]
+}

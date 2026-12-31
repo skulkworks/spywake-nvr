@@ -1,0 +1,25 @@
+# The system a Linux release is built in: glibc 2.28, so the program runs on every distribution since about 2018.
+# packaging/linux/build.sh makes it and runs inside.sh in it. Nothing of it is shipped.
+FROM quay.io/pypa/manylinux_2_28_x86_64@sha256:277f0f39fe27975b3e40beaab66f459089f574bd0429b84baa319052a9fada8a
+
+ARG RUST=1.100.1
+ARG RUST_SHA256=cf0d1dc00dbccc0bc63ec0bdb3da8bafe3e969cb3fbfa36dc5e6205467a50fea
+ARG NODE=24.24.0
+ARG NODE_SHA256=e18f625c59096773a08eabc889e41a9b44a265478ca3ad36441b66f8216dde17
+# From web/package.json, passed by build.sh.
+ARG PNPM
+
+RUN dnf install -y -q zstd && dnf clean all
+RUN set -e; cd /tmp; \
+    curl -fsS --retry 3 -A curl -o rust.tar.xz "https://static.rust-lang.org/dist/rust-$RUST-x86_64-unknown-linux-gnu.tar.xz"; \
+    echo "$RUST_SHA256  rust.tar.xz" | sha256sum -c -; \
+    tar -xf rust.tar.xz; \
+    "rust-$RUST-x86_64-unknown-linux-gnu/install.sh" --prefix=/usr/local --disable-ldconfig \
+        --components=rustc,cargo,rust-std-x86_64-unknown-linux-gnu,clippy-preview; \
+    rm -rf rust*
+RUN set -e; cd /tmp; \
+    curl -fsS --retry 3 -A curl -o node.tar.xz "https://nodejs.org/dist/v$NODE/node-v$NODE-linux-x64.tar.xz"; \
+    echo "$NODE_SHA256  node.tar.xz" | sha256sum -c -; \
+    tar -xf node.tar.xz -C /usr/local --strip-components=1 --no-same-owner; \
+    rm node.tar.xz; \
+    npm install -g --no-fund --no-audit "pnpm@$PNPM"

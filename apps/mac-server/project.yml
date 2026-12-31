@@ -1,0 +1,108 @@
+name: SpywakeServer
+options:
+  deploymentTarget:
+    macOS: "26.0"
+
+packages:
+  ServerStatus:
+    path: ServerStatus
+  # Updates, as this app isn't in the App Store. An exact version: the Keychain lets each version's signing tool use the
+  # key only after asking. Its lock is Config/Sparkle.resolved.
+  Sparkle:
+    url: https://github.com/sparkle-project/Sparkle
+    exactVersion: "2.9.4"
+
+settings:
+  configs:
+    Release:
+      # Smallest code: this app only shows how the server is.
+      SWIFT_OPTIMIZATION_LEVEL: -Osize
+      ASSETCATALOG_COMPILER_OPTIMIZATION: space
+
+configFiles:
+  Debug: Config/Debug.xcconfig
+  Release: Config/Release.xcconfig
+
+targets:
+  SpywakeServer:
+    type: application
+    platform: macOS
+    sources: [SpywakeServer]
+    info:
+      path: Config/SpywakeServer-Info.plist
+      properties:
+        CFBundleDisplayName: Spywake Server
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        # Where new versions are listed, and the public half of the key they are signed with.
+        SUFeedURL: https://updates.skulkworks.dev/spywake-server/appcast.xml
+        SUPublicEDKey: GW7X7O/4w3LNPQbFP8CfmdwK8Xu9AbU+aooc8eLc5kc=
+        SUEnableAutomaticChecks: true
+        CFBundleIconFile: SpywakeServer.icns
+        LSUIElement: true
+        NSNetworkVolumesUsageDescription: Spywake keeps your recordings and copies of your events on the network drive you chose.
+        NSRemovableVolumesUsageDescription: Spywake keeps your recordings and copies of your events on the external disk you chose.
+    dependencies:
+      - package: ServerStatus
+        product: ServerStatus
+      - package: Sparkle
+        product: Sparkle
+    settings:
+      base:
+        PRODUCT_NAME: Spywake Server
+        # The first is also in crates/sw-server and crates/sw-serve. The second goes up with every release.
+        MARKETING_VERSION: "0.9.5"
+        CURRENT_PROJECT_VERSION: "7"
+        CODE_SIGN_STYLE: Manual
+        CODE_SIGN_IDENTITY: Developer ID Application
+        PRODUCT_BUNDLE_IDENTIFIER: com.spywake.server.app
+        ENABLE_USER_SCRIPT_SANDBOXING: NO
+        ENABLE_HARDENED_RUNTIME: YES
+        ARCHS: arm64
+      configs:
+        Release:
+          LD_EXPORT_SYMBOLS: NO
+    postBuildScripts:
+      - path: Scripts/bundle-server.sh
+        name: Build and sign server
+        basedOnDependencyAnalysis: false
+        outputFiles:
+          - $(TARGET_BUILD_DIR)/$(CONTENTS_FOLDER_PATH)/MacOS/spywake
+          - $(TARGET_BUILD_DIR)/$(CONTENTS_FOLDER_PATH)/Library/LaunchAgents/com.spywake.server.plist
+          - $(TARGET_BUILD_DIR)/$(CONTENTS_FOLDER_PATH)/Resources/SpywakeServer.icns
+          - $(TARGET_BUILD_DIR)/$(CONTENTS_FOLDER_PATH)/Resources/SpywakeServerShip@1x.png
+          - $(TARGET_BUILD_DIR)/$(CONTENTS_FOLDER_PATH)/Resources/SpywakeServerShip@2x.png
+
+  SpywakeServerTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - ServerTests
+      - SpywakeServer/NetworkSettings.swift
+      - SpywakeServer/ServerAppDelegate.swift
+      - SpywakeServer/ServerCommand.swift
+      - SpywakeServer/StatusDashboard.swift
+      - SpywakeServer/ServerStatusIcon.swift
+      - SpywakeServer/SetupModel.swift
+      - SpywakeServer/SetupView.swift
+      # The invitation whose QR text the web client's tests check too (web/tests/qr.test.ts).
+      - path: ../../crates/sw-api/fixtures/invitation.json
+        buildPhase: resources
+    dependencies:
+      - target: SpywakeServer
+      - package: ServerStatus
+        product: ServerStatus
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.spywake.server.app.tests
+        TEST_HOST: ""
+        BUNDLE_LOADER: ""
+        ARCHS: arm64
+
+schemes:
+  SpywakeServer:
+    build:
+      targets:
+        SpywakeServer: all
+    test:
+      targets: [SpywakeServerTests]

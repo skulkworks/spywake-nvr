@@ -1,0 +1,103 @@
+[
+  {
+    "client": {
+      "type": "subscribe",
+      "request": 2,
+      "lanes": [
+        {
+          "lane": 1,
+          "camera_id": "00000000-0000-4000-8000-000000000002",
+          "stream": "sub",
+          "source": {
+            "kind": "live"
+          },
+          "tracks": false,
+          "codecs": [
+            "avc",
+            "hevc"
+          ]
+        },
+        {
+          "lane": 2,
+          "camera_id": "00000000-0000-4000-8000-000000000003",
+          "stream": "sub",
+          "source": {
+            "kind": "live"
+          },
+          "tracks": false,
+          "codecs": [
+            "avc",
+            "hevc"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "server": {
+      "type": "closed",
+      "lane": 1,
+      "reason": "unavailable"
+    }
+  },
+  {
+    "server": {
+      "type": "accepted",
+      "request": 2
+    }
+  },
+  {
+    "client": {
+      "type": "subscribe",
+      "request": 3,
+      "lanes": [
+        {
+          "lane": 2,
+          "camera_id": "00000000-0000-4000-8000-000000000003",
+          "stream": "sub",
+          "source": {
+            "kind": "live"
+          },
+          "tracks": false,
+          "codecs": [
+            "avc",
+            "hevc"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "server": {
+      "type": "accepted",
+      "request": 3
+    }
+  },
+  {
+    "client": {
+      "type": "subscribe",
+      "request": 4,
+      "lanes": [
+        {
+          "lane": 1,
+          "camera_id": "00000000-0000-4000-8000-000000000003",
+          "stream": "sub",
+          "source": {
+            "kind": "live"
+          },
+          "tracks": false,
+          "codecs": [
+            "avc",
+            "hevc"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "server": {
+      "type": "accepted",
+      "request": 4
+    }
+  }
+]

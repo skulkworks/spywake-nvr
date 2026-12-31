@@ -1,0 +1,24 @@
+{
+  "type": "transaction",
+  "generation": "00000000-0000-4000-8000-000000000007",
+  "previous": 41,
+  "revision": 44,
+  "changes": [
+    {
+      "op": "upsert",
+      "entry": {
+        "id": "00000000-0000-4000-8000-000000000002",
+        "version": 4,
+        "resource": {
+          "kind": "catalog",
+          "data": {
+            "name": "Side gate",
+            "enabled": true,
+            "retired": false,
+            "state": "active"
+          }
+        }
+      }
+    }
+  ]
+}

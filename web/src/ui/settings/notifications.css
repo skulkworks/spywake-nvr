@@ -1,0 +1,479 @@
+/*
+  The controls Settings → Notifications and its sheets share: buttons, text fields, pop-up menus, segmented controls, class chips, day buttons and
+  the switch. Every class starts with `nf-` so nothing else on the page picks them up.
+*/
+
+.nf-btn {
+  min-height: var(--sw-hit-pointer);
+  padding: 0 var(--sw-5);
+  border: 1px solid var(--sw-hairline-strong);
+  border-radius: var(--sw-r-control);
+  background: var(--sw-control);
+  color: var(--sw-text);
+  font: inherit;
+  font-size: var(--sw-size-small);
+  font-weight: var(--sw-weight-medium);
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.nf-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.nf-btn.nf-small {
+  min-height: 28px;
+  padding: 0 11px;
+  font-size: var(--sw-size-caption);
+}
+
+.nf-btn.nf-main {
+  border-color: transparent;
+  background: var(--sw-accent);
+  color: var(--sw-accent-ink);
+}
+
+.nf-btn.nf-danger {
+  border-color: transparent;
+  background: var(--sw-danger);
+  color: #fff;
+}
+
+.nf-btn.nf-quiet {
+  border-color: transparent;
+  background: none;
+  color: var(--sw-bad-text);
+}
+
+.nf-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--sw-accent);
+  font: inherit;
+  font-weight: var(--sw-weight-medium);
+  cursor: pointer;
+}
+
+.nf-link:disabled {
+  opacity: 0.5;
+  cursor: default;
+  text-decoration: none;
+}
+
+.nf-field {
+  width: 100%;
+  min-height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--sw-hairline-strong);
+  border-radius: var(--sw-r-control);
+  background: var(--sw-raised);
+  color: var(--sw-text);
+  font: inherit;
+  font-size: var(--sw-size-small);
+}
+
+/* Drawn here rather than by the browser, whose menu button on WebKit keeps its own height and so can't be a
+   44 px target on a phone; the chevron is two gradients, which the page's CSP allows where a data URI isn't. */
+.nf-select {
+  appearance: none;
+  -webkit-appearance: none;
+  min-height: 30px;
+  max-width: 100%;
+  padding: 0 28px 0 10px;
+  border: 1px solid var(--sw-hairline-strong);
+  border-radius: var(--sw-r-control);
+  background-color: var(--sw-control);
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--sw-text-2) 50%),
+    linear-gradient(135deg, var(--sw-text-2) 50%, transparent 50%);
+  background-position: calc(100% - 16px) 50%, calc(100% - 11px) 50%;
+  background-size: 5px 5px;
+  background-repeat: no-repeat;
+  color: var(--sw-text);
+  font: inherit;
+  font-size: var(--sw-size-small);
+}
+
+.nf-label {
+  display: block;
+  margin: var(--sw-5) 0 var(--sw-2);
+  font-size: var(--sw-size-micro);
+  font-weight: var(--sw-weight-bold);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--sw-text-3);
+}
+
+.nf-note {
+  margin: var(--sw-2) 0 0;
+  font-size: var(--sw-size-caption);
+  line-height: 1.45;
+  color: var(--sw-text-3);
+}
+
+.nf-group {
+  border: 1px solid var(--sw-hairline);
+  border-radius: var(--sw-r-card);
+  background: var(--sw-raised);
+}
+
+.nf-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sw-3) var(--sw-5);
+  min-height: 46px;
+  padding: 8px 14px;
+}
+
+.nf-row + .nf-row {
+  border-top: 1px solid var(--sw-hairline);
+}
+
+.nf-row-text {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--sw-size-small);
+}
+
+.nf-row-help {
+  display: block;
+  margin-top: 2px;
+  font-size: var(--sw-size-caption);
+  color: var(--sw-text-2);
+}
+
+.nf-value {
+  font-size: var(--sw-size-small);
+  color: var(--sw-text-2);
+}
+
+.nf-mono {
+  font-family: ui-monospace, monospace;
+  font-size: var(--sw-size-caption);
+}
+
+/* A segmented control: one choice of a few, wrapping its labels on a phone. */
+.nf-seg {
+  display: inline-flex;
+  flex-wrap: wrap;
+  padding: 2px;
+  border-radius: var(--sw-r-control);
+  background: var(--sw-raised);
+  box-shadow: inset 0 0 0 1px var(--sw-hairline-strong);
+}
+
+.nf-seg-option {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 28px;
+  padding: 0 12px;
+  border-radius: 6px;
+  color: var(--sw-text-2);
+  font-size: var(--sw-size-small);
+  text-align: center;
+  cursor: pointer;
+}
+
+/* The radio covers its segment, invisible: a click or tap anywhere on the segment is on the radio. */
+.nf-seg-option input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.nf-seg-option:has(input:checked) {
+  background: var(--sw-control-hover);
+  color: var(--sw-text);
+  font-weight: var(--sw-weight-medium);
+}
+
+.nf-seg-option:has(input:enabled:is(:hover, :focus-visible)) {
+  border-radius: 6px;
+  background: var(--sw-lift);
+  box-shadow: none;
+  color: var(--sw-text);
+}
+
+/* The one chosen is a step lighter at rest already, and one more here. */
+.nf-seg-option:has(input:checked:enabled:is(:hover, :focus-visible)) {
+  background: var(--sw-chosen-hover);
+}
+
+.nf-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sw-3);
+  margin-top: var(--sw-4);
+}
+
+.nf-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 30px;
+  padding: 0 12px;
+  border: 1px solid var(--sw-hairline-strong);
+  border-radius: var(--sw-r-pill);
+  background: var(--sw-control);
+  color: var(--sw-text-2);
+  font: inherit;
+  font-size: var(--sw-size-small);
+  cursor: pointer;
+}
+
+.nf-chip[aria-pressed="true"] {
+  border-color: var(--sw-accent);
+  background: var(--sw-accent-tint);
+  color: var(--sw-text);
+}
+
+:root :is(.nf-chip, .nf-day)[aria-pressed="true"]:not(:disabled):is(:hover, :focus-visible) {
+  background: var(--sw-accent-tint-hover);
+}
+
+.nf-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: none;
+}
+
+.nf-c1 { background: var(--sw-person); }
+.nf-c2 { background: var(--sw-vehicle); }
+.nf-c3 { background: var(--sw-animal); }
+
+.nf-days {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.nf-day {
+  min-width: 36px;
+  min-height: 28px;
+  padding: 0 6px;
+  border: 1px solid var(--sw-hairline-strong);
+  border-radius: 6px;
+  background: var(--sw-control);
+  color: var(--sw-text-2);
+  font: inherit;
+  font-size: var(--sw-size-caption);
+  cursor: pointer;
+}
+
+.nf-day[aria-pressed="true"] {
+  border-color: var(--sw-accent);
+  background: var(--sw-accent-tint);
+  color: var(--sw-text);
+}
+
+.nf-times {
+  display: flex;
+  align-items: center;
+  gap: var(--sw-3);
+  margin-left: auto;
+  font-size: var(--sw-size-small);
+  color: var(--sw-text-2);
+}
+
+.nf-times .nf-field {
+  width: 118px;
+}
+
+/* A switch: a pill that turns orange when on, inside a label that is its touch target. */
+.nf-switch-hit {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  margin: -12px -4px;
+  cursor: pointer;
+}
+
+.nf-switch {
+  flex: none;
+  appearance: none;
+  position: relative;
+  width: 36px;
+  height: 20px;
+  margin: 0;
+  border-radius: var(--sw-r-pill);
+  background: var(--sw-control);
+  box-shadow: inset 0 0 0 1px var(--sw-hairline-strong);
+  cursor: pointer;
+  transition: background var(--sw-t-micro);
+}
+
+.nf-switch::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--sw-text);
+  transition: translate var(--sw-t-micro) var(--sw-ease-out), scale var(--sw-t-micro) var(--sw-ease-out);
+}
+
+.nf-switch:checked {
+  background: var(--sw-accent);
+  box-shadow: none;
+}
+
+.nf-switch:checked::after {
+  translate: 16px;
+}
+
+.nf-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--sw-size-caption);
+  white-space: nowrap;
+  color: var(--sw-text-2);
+}
+
+.nf-state::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.nf-state.nf-good::before { background: var(--sw-live); }
+.nf-state.nf-bad { color: #ef7b7b; }
+.nf-state.nf-slow { color: var(--sw-slow); }
+
+.nf-buttons {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--sw-4);
+  margin-top: var(--sw-6);
+}
+
+.nf-buttons .nf-left {
+  margin-right: auto;
+}
+
+.nf-custom {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sw-3) var(--sw-5);
+  padding: 10px 14px;
+  border: 1px dashed var(--sw-hairline-strong);
+  border-radius: var(--sw-r-card);
+  font-size: var(--sw-size-small);
+}
+
+.nf-custom-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.nf-custom-tag {
+  display: block;
+  font-size: var(--sw-size-caption);
+  color: var(--sw-text-3);
+}
+
+.nf-review {
+  margin-top: var(--sw-4);
+  padding: 10px 14px;
+  border-radius: var(--sw-r-card);
+  background: rgba(217, 164, 65, 0.08);
+  box-shadow: inset 0 0 0 1px rgba(217, 164, 65, 0.35);
+  font-size: var(--sw-size-small);
+}
+
+.nf-review p {
+  margin: 0 0 var(--sw-3);
+}
+
+@media (max-width: 699px) {
+  .nf-times {
+    margin-left: 0;
+    width: 100%;
+  }
+
+  .nf-times .nf-field {
+    flex: 1;
+    width: auto;
+  }
+
+  /* The choices share one row, each label wrapping inside its own button. */
+  .nf-seg {
+    display: flex;
+    flex-wrap: nowrap;
+    width: 100%;
+  }
+
+  .nf-seg-option {
+    flex: 1 1 auto;
+    padding: 4px 8px;
+    line-height: 1.25;
+  }
+
+  /* A channel with nothing sent lately shows no state, so its name keeps the room. */
+  [data-channel] .nf-state.quiet {
+    display: none;
+  }
+}
+
+/* A phone's footer: stacked, main on top, in the order the sheet puts them, which is the order Tab takes. */
+/* The sheets' own footers stack in the order they are written (main first on a phone), so they don't carry
+   data-sheet-buttons, whose phone rule in SettingsDialog reverses the order and would part what is seen from Tab. */
+.nf-buttons.nf-stacked {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.nf-buttons.nf-stacked .nf-left {
+  margin-right: 0;
+}
+
+.nf-buttons.nf-stacked .nf-btn {
+  min-height: var(--sw-hit-touch);
+}
+
+/* Touch targets of at least 44 px on a phone and under a finger (6), the small buttons and links included. */
+@media (max-width: 699px), (pointer: coarse) {
+  .nf-btn,
+  .nf-btn.nf-small,
+  .nf-chip,
+  .nf-day,
+  .nf-seg-option,
+  .nf-select,
+  .nf-field {
+    min-height: var(--sw-hit-touch);
+  }
+
+  .nf-day {
+    min-width: var(--sw-hit-touch);
+  }
+
+  .nf-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--sw-hit-touch);
+  }
+
+  .nf-switch-hit {
+    margin: 0;
+  }
+}

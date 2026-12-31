@@ -1,0 +1,50 @@
+{
+  "id": "00000000-0000-4000-8000-000000000008",
+  "version": 2,
+  "value": {
+    "state": "complete",
+    "expires_us": 1800000300000000,
+    "candidates": [
+      {
+        "id": "00000000-0000-4000-8000-000000000009",
+        "methods": [
+          "onvif",
+          "bonjour"
+        ],
+        "make": "Example",
+        "model": "Demo",
+        "endpoints": {
+          "main": "rtsp://camera.example/main",
+          "sub": "rtsp://camera.example/sub"
+        },
+        "warnings": [],
+        "address": "camera.example",
+        "management": {
+          "url": "https://camera.example:8443/onvif/device_service",
+          "driver": "onvif"
+        }
+      },
+      {
+        "id": "00000000-0000-4000-8000-00000000000a",
+        "methods": [
+          "onvif"
+        ],
+        "make": "Example",
+        "model": "Demo",
+        "endpoints": {
+          "main": "rtsp://192.0.2.20/",
+          "sub": null
+        },
+        "warnings": [],
+        "address": "192.0.2.20",
+        "management": {
+          "url": "http://192.0.2.20/onvif/device_service",
+          "driver": "onvif"
+        },
+        "camera_id": "00000000-0000-4000-8000-000000000001",
+        "camera_name": "Front door",
+        "camera_match": "address"
+      }
+    ]
+  }
+}

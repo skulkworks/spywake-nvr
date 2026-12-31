@@ -1,0 +1,83 @@
+{
+  "about": "What Events says in the web client and in the apps, decided on 30 December 2026. Read by web/tests/events-words.test.ts, KitTests/EventWordsTests.swift and the apps' Tests/EventTitleTests.swift.",
+  "classes": [
+    { "code": 0, "name": "other", "parent": null }, { "code": 1, "name": "person", "parent": null }, { "code": 2, "name": "vehicle", "parent": null },
+    { "code": 3, "name": "animal", "parent": null }, { "code": 101, "name": "cyclist", "parent": 1 }, { "code": 201, "name": "car", "parent": 2 },
+    { "code": 306, "name": "mountain lion", "parent": 3 }
+  ],
+  "zones": { "porch": "Porch", "gate": " Back gate ", "blank": " " },
+  "titles": [
+    { "kind": "object", "classes": [1], "zones": ["porch"], "says": "Person · Porch", "chips": [] },
+    { "kind": "object", "classes": [1], "zones": ["gate", "porch"], "says": "Person · Back gate", "chips": [] },
+    { "kind": "object", "classes": [201], "zones": [], "says": "Car", "chips": [] },
+    { "kind": "object", "classes": [1, 201], "zones": ["porch"], "says": "Person · Porch", "chips": ["Car"] },
+    { "kind": "object", "classes": [1], "zones": ["unknown", "porch"], "says": "Person", "chips": [] },
+    { "kind": "object", "classes": [1], "zones": ["blank"], "says": "Person", "chips": [] },
+    { "kind": "left_object", "classes": [], "zones": ["porch"], "with_person": true, "says": "Left object · with a person · Porch", "chips": [] },
+    { "kind": "motion", "classes": [], "zones": ["porch"], "says": "Motion · Porch", "chips": [] },
+    { "kind": "motion", "classes": [], "zones": [], "detector_ran": false, "says": "Motion", "chips": [] }
+  ],
+  "detection": [
+    { "name": "running", "cameras": [["Garden", "running", "m@1"], ["Porch", "behind", "m@1"], ["Gate", "starting", null], ["Barn", "paused", null], ["Pond", null, null]], "title": null, "detail": null },
+    { "name": "the detector is down", "cameras": [["Garden", "failed", null], ["Porch", "failed", null]], "title": "Detection is paused on this server", "detail": "No new people, vehicles or animals are found until it runs again. Recorded footage still plays." },
+    { "name": "one camera", "cameras": [["Garden", "failed", "m@1"], ["Porch", "running", "m@1"]], "title": "Detection isn’t running on Garden", "detail": "Recorded footage still plays." },
+    { "name": "two, one without a model", "cameras": [["Garden", "failed", "m@1"], ["Porch", "failed", null]], "title": "Detection isn’t running on Garden and Porch", "detail": "Recorded footage still plays." },
+    { "name": "five", "cameras": [["Garden", "failed", "m@1"], ["Porch", "failed", "m@1"], ["Gate", "failed", "m@1"], ["Barn", "failed", "m@1"], ["Pond", "failed", "m@1"]], "title": "Detection isn’t running on Garden, Porch, Gate and 2 more", "detail": "Recorded footage still plays." },
+    { "name": "one that detects by itself", "cameras": [["Garden", "failed", null, "camera"], ["Porch", "running", "m@1"]], "title": "Detection isn’t running on Garden", "detail": "Recorded footage still plays." }
+  ],
+  "noEvents": [
+    { "motion": false, "says": "No events yet. Events appear when a camera sees a person, a vehicle or an animal. Recording runs either way." },
+    { "motion": true, "says": "No events yet. Events appear when a camera sees a person, a vehicle, an animal or other movement. Recording runs either way." }
+  ],
+  "lengths": [
+    { "seconds": 0, "says": "0s" }, { "seconds": 43, "says": "43s" }, { "seconds": 60, "says": "1m" }, { "seconds": 61, "says": "1m 1s" }, { "seconds": 3660, "says": "1h 1m" }
+  ],
+  "newEvents": [
+    { "count": 1, "says": "1 new event" }, { "count": 2, "says": "2 new events" }
+  ],
+  "ended": [
+    { "allDays": true, "says": "That’s everything from the last 30 days" }, { "allDays": false, "says": "End of the list" }
+  ],
+  "slow": "Still loading. The link to the server is slow.",
+  "serverTimes": "Times are the server’s local time",
+  "disabled": { "camera": "Garden", "says": "Garden is disabled, so this event’s footage can’t be played." },
+  "eventGone": ["This event isn’t available", "It may have been deleted, or this account can’t play back its camera."],
+  "cameraGone": "This camera isn’t on this server",
+  "controls": {
+    "about": "The names and tooltips on the Events screen. Each is written in both EventsScreen.svelte and EventBrowserView.swift.",
+    "both": ["Earlier week", "Later week", "Choose one day, separate days or a range", "Every day the server holds events for, newest first", "Shift-click for a range, ",
+      "-click to add a day", "Choose what and which cameras (C)", "Clear all filters (X)", "Days and filters", "Previous event (↑)", "Next event (↓)",
+      "Save the event with 3 seconds either side", "Open in the camera view (Enter)", "Close the player (Esc)", "Disabled cameras", "Make it active in Settings"]
+  },
+  "chips": [
+    { "narrow": false, "sheet": false, "chosen": [], "kinds": [101, 201], "motion": false, "codes": [1, 2, 3, 0] },
+    { "narrow": true, "sheet": false, "chosen": [], "kinds": [101, 201], "motion": false, "codes": [1, 2, 3] },
+    { "narrow": true, "sheet": false, "chosen": [0, 201], "kinds": [101, 201], "motion": true, "codes": [1, 2, 3, 0, 201, -1] },
+    { "narrow": true, "sheet": true, "chosen": [], "kinds": [101, 201], "motion": true, "codes": [1, 2, 3, 0, 101, 201, -1] }
+  ],
+  "cameraEmpty": [
+    { "camera": "Garden", "chosen": ["people"], "when": "30 days", "says": "No people on Garden in the last 30 days." },
+    { "camera": "Garden", "chosen": ["people", "camera"], "when": "30 days", "says": "No people or camera events on Garden in the last 30 days." },
+    { "camera": "Garden", "chosen": ["people", "vehicles", "animals"], "when": "Today", "says": "No people, vehicles or animals on Garden today." }
+  ],
+  "cameraFilters": [
+    { "chosen": ["people"], "asks": { "classes": "1" }, "lists": ["person"] },
+    { "chosen": ["people", "vehicles"], "asks": { "classes": "1,2" }, "lists": ["person", "car"] },
+    { "chosen": ["camera"], "asks": { "kinds": "camera" }, "lists": ["camera"] },
+    { "chosen": ["vehicles", "camera"], "asks": { "kinds": "camera,object" }, "lists": ["car", "camera"] },
+    { "chosen": ["people", "vehicles", "animals", "camera"], "asks": { "kinds": "camera,object" }, "lists": ["person", "car", "camera"] }
+  ],
+  "cameraEvents": {
+    "about": "Everything the camera has while cameraFilters are chosen: other is of class 0.",
+    "person": { "kind": "object", "classes": [1] }, "car": { "kind": "object", "classes": [201] }, "other": { "kind": "object", "classes": [0] }, "camera": { "kind": "camera", "classes": [] }
+  },
+  "links": [
+    { "address": "/events?q=red+van", "codes": [], "words": "red van", "like": null },
+    { "address": "/events?days=2026-12-27&q=%20dog%20&ev=b62b", "codes": [], "words": "dog", "like": null },
+    { "address": "/events?like=b62b&classes=mountain-lion,person", "codes": [1, 306], "words": null, "like": "b62b" },
+    { "address": "/events?classes=other", "codes": [0], "words": null, "like": null },
+    { "address": "/events?classes=motion", "codes": [-1], "words": null, "like": null },
+    { "address": "/events?classes=motion,car,nothing&q=%20", "codes": [201], "words": null, "like": null }
+  ],
+  "rowMenu": ["Open", "Save event", "Share"]
+}

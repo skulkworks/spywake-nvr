@@ -1,0 +1,37 @@
+{
+  "package": {
+    "name": "rf-detr-medium",
+    "version": "2026.12.2",
+    "package_sha256": "0571c3aa50aa26cb088db2ff7e53a6b3d5babf049ec6e3dbdc0253d580cf0a6a",
+    "platform": "linux-onnx"
+  },
+  "mac_plain": {
+    "name": "rf-detr-medium",
+    "version": "2026.12.2",
+    "package_sha256": "35a36495efe9c5380dda7f34ab2433765c530fcad15b762ea7efbd614d47f099",
+    "compute": "gpu"
+  },
+  "pictures": 5000,
+  "set": "COCO val2017",
+  "runs_on": "AMD Radeon RX 6800",
+  "card": true,
+  "ap": {
+    "all_classes": {
+      "mac_plain": 52.27,
+      "linux": 52.233,
+      "change": -0.037
+    },
+    "person": {
+      "mac_plain": 60.801,
+      "linux": 60.701,
+      "change": -0.1
+    },
+    "vehicle": {
+      "mac_plain": 52.533,
+      "linux": 52.603,
+      "change": 0.07
+    }
+  },
+  "most_ap_lost": 0.3,
+  "passed": true
+}

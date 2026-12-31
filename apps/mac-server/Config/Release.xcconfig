@@ -1,0 +1,8 @@
+#include "Shared.xcconfig"
+
+DEBUG_INFORMATION_FORMAT = dwarf-with-dsym
+ENABLE_HARDENED_RUNTIME = YES
+// Without this only an archive is stripped, and a plain Release build carries four times its own size in symbols. The dSYM keeps them.
+DEPLOYMENT_POSTPROCESSING = YES
+STRIP_INSTALLED_PRODUCT = YES
+DEAD_CODE_STRIPPING = YES

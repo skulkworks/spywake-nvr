@@ -1,0 +1,48 @@
+{
+  "package": {
+    "name": "rf-detr-large-ane",
+    "version": "2026.12.2",
+    "package_sha256": "da411ff098696f91af76b3588c9eb8d797c38324d4916cf732ad03ee3b9ee2de",
+    "compute": "ane"
+  },
+  "plain": {
+    "name": "rf-detr-large",
+    "version": "2026.12.2",
+    "package_sha256": "18ef452a780b1acd565f978ab9d864bb6eae4491552fc1a96f800df73f5b0a75",
+    "compute": "gpu"
+  },
+  "pictures": 5000,
+  "set": "COCO val2017",
+  "machine": {
+    "chip": "Apple M5 Max",
+    "cpus": 18,
+    "macos": "27.3.1",
+    "macos_build": "26C91",
+    "memory_gib": 36.0,
+    "model": "Mac17,7"
+  },
+  "ap": {
+    "all_classes": {
+      "plain": 54.253,
+      "neural_engine": 54.22,
+      "change": -0.033
+    },
+    "server_classes": {
+      "plain": 65.638,
+      "neural_engine": 65.636,
+      "change": -0.002
+    },
+    "person": {
+      "plain": 63.233,
+      "neural_engine": 63.21,
+      "change": -0.023
+    },
+    "vehicle": {
+      "plain": 55.073,
+      "neural_engine": 55.095,
+      "change": 0.023
+    }
+  },
+  "most_ap_lost": 0.3,
+  "passed": true
+}

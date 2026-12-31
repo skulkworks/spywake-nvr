@@ -1,0 +1,22 @@
+[package]
+name = "sw-analysis-store"
+version = "0.1.0"
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[features]
+# Test hooks for the server's tests: image writes that do not answer.
+test-fixtures = []
+
+[dependencies]
+jiff = { version = "1", features = ["tzdb-bundle-always"] }
+sw-geom = { path = "../sw-geom" }
+sw-track = { path = "../sw-track" }
+rusqlite = { version = "0.44", features = ["bundled"] }
+sha2 = "0.10"
+thiserror = "2"
+uuid = { version = "1", features = ["v4"] }
+
+[dev-dependencies]
+tempfile = "3"

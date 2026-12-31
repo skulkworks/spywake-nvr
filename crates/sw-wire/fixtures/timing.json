@@ -1,0 +1,7 @@
+{
+  "hex": "000000100001000100000007000186a00001d4c0",
+  "lane": 1,
+  "epoch": 7,
+  "detector_period_us": 100000,
+  "analysis_delay_us": 120000
+}

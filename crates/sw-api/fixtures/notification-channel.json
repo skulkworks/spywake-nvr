@@ -1,0 +1,11 @@
+{
+  "id": "00000000-0000-4000-8000-000000000031",
+  "version": 1,
+  "value": {
+    "name": "Phones",
+    "type": "ntfy",
+    "header_names": [],
+    "signing_secret_set": false,
+    "token_set": true
+  }
+}

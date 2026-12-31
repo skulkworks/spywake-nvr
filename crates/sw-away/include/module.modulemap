@@ -1,0 +1,4 @@
+framework module AwayTunnel {
+    header "away_tunnel.h"
+    export *
+}

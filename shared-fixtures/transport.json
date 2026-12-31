@@ -1,0 +1,11 @@
+{
+  "about": "The buttons of the camera timeline's transport in their order, the same in the web client and in the apps. `key`: the button does exactly what this key does. Read by web/tests/transport-row.test.ts and KitTests/TransportRowTests.swift.",
+  "row": [
+    { "label": "Back 30 seconds" },
+    { "label": "Previous event", "help": "Previous event ([)", "key": "[" },
+    { "label": "Play" },
+    { "label": "Next event", "help": "Next event (])", "key": "]" },
+    { "label": "Forward 30 seconds" },
+    { "label": "Speed" }
+  ]
+}

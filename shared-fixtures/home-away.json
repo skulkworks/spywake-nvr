@@ -1,0 +1,12 @@
+{
+  "noRule": "No alert rule is on.",
+  "cases": [
+    { "rules": { "total": 0, "home": 0, "away": 0 }, "button": false, "home": "", "away": "" },
+    { "rules": { "total": 1, "home": 0, "away": 1 }, "button": true, "home": "Alerts are quiet.", "away": "The alert rule works." },
+    { "rules": { "total": 1, "home": 1, "away": 1 }, "button": true, "home": "The alert rule works.", "away": "The alert rule works." },
+    { "rules": { "total": 5, "home": 0, "away": 5 }, "button": true, "home": "Alerts are quiet.", "away": "All 5 alert rules work." },
+    { "rules": { "total": 5, "home": 1, "away": 5 }, "button": true, "home": "Alerts are quiet, except 1.", "away": "All 5 alert rules work." },
+    { "rules": { "total": 3, "home": 2, "away": 2 }, "button": true, "home": "Alerts are quiet, except 2.", "away": "1 alert rule is quiet." },
+    { "rules": { "total": 5, "home": 5, "away": 5 }, "button": true, "home": "All 5 alert rules work.", "away": "All 5 alert rules work." }
+  ]
+}

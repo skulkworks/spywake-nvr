@@ -1,0 +1,67 @@
+#!/bin/sh
+# `spywake` in the container: starts the server (`run`, what the image does by itself) and runs its commands
+# (`podman exec -it spywake spywake setup`), always with the same data folder and as the same account.
+set -eu
+data=/var/lib/spywake
+starting=''
+if [ "${1:-run}" = run ]; then starting=1; fi
+if [ -n "$starting" ] && [ $# -le 1 ]; then
+    if [ -z "${SPYWAKE_ADDRESS:-}" ]; then
+        echo "Set SPYWAKE_ADDRESS to the name or IP address this machine has on your network, for example -e SPYWAKE_ADDRESS=192.168.1.10" >&2
+        exit 2
+    fi
+    case $SPYWAKE_ADDRESS in
+        *[!A-Za-z0-9._-]*)
+            echo "SPYWAKE_ADDRESS is a name or an IPv4 address alone, without https:// or a port. IPv6 addresses don't work yet" >&2
+            exit 2 ;;
+    esac
+    port=${SPYWAKE_PORT:-8765}
+    case $port in *[!0-9]* | ??????*) port=0 ;; esac
+    if [ "$port" -lt 1024 ] || [ "$port" -gt 65535 ]; then
+        echo "SPYWAKE_PORT is a number from 1024 to 65535" >&2
+        exit 2
+    fi
+    address=$(printf %s "$SPYWAKE_ADDRESS" | tr '[:upper:]' '[:lower:]')
+    set -- run --listen "0.0.0.0:$port" --origin "https://$address:$port"
+fi
+# The graphics drivers keep compiled programs under it.
+export HOME="$data"
+if [ "$(id -u)" != 0 ]; then
+    # Started with --user: that account owns the folders.
+    exec /opt/spywake/spywake --data-dir "$data" "$@"
+fi
+# At the start, before the server runs: a new volume or folder belongs to whoever made it, and is given to the server's
+# account. One with something in it is left as it is; footage's own volume shows as a folder in a new data volume. Never
+# through a link, which the server's account could have put there.
+own() { # folder, number of the account, and which one that is outside
+    if [ -L "$1" ]; then
+        echo "$1 is a link. Mount the folder there instead" >&2
+        exit 1
+    fi
+    if [ -d "$1" ] && [ -z "$(find "$1" -mindepth 1 -maxdepth 1 ! -name footage | head -1)" ]; then
+        if [ "$(stat -c %u "$1")" != "$2" ] && ! chown -h "$2:$2" "$1"; then
+            echo "The folder mounted at $1 can't be given to the server. Outside the container, give it to the account that $3" >&2
+            exit 1
+        fi
+        # A disk without owners has no permissions to change either.
+        chmod 700 "$1" 2> /dev/null || true
+    fi
+}
+if [ "$(awk '$1 == 0 { print $2 }' /proc/self/uid_map)" != 0 ]; then
+    # Rootless: root in here is an ordinary account outside, the one that started the container.
+    if [ -n "$starting" ]; then
+        own "$data" 0 "starts the container"
+        own "$data/footage" 0 "starts the container"
+    fi
+    exec setpriv --bounding-set=-all --inh-caps=-all --no-new-privs /opt/spywake/spywake --data-dir "$data" "$@"
+fi
+account=$(id -u spywake)
+if [ -n "$starting" ]; then
+    own "$data" "$account" "has the number $account"
+    own "$data/footage" "$account" "has the number $account"
+fi
+# The graphics card's devices belong to a group of the host, known here only by its number.
+groups=$(for device in /dev/dri/render* /dev/dri/card*; do [ -e "$device" ] && stat -c %g "$device"; done | grep -vx 0 | sort -u | paste -sd, -)
+if [ -n "$groups" ]; then set -- --groups "$groups" /opt/spywake/spywake --data-dir "$data" "$@"
+else set -- --clear-groups /opt/spywake/spywake --data-dir "$data" "$@"; fi
+exec setpriv --reuid spywake --regid spywake --bounding-set=-all --inh-caps=-all --no-new-privs "$@"

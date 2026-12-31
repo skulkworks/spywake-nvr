@@ -1,0 +1,21 @@
+{
+  "id": "00000000-0000-4000-8000-000000000002",
+  "version": 3,
+  "resource": {
+    "kind": "footage",
+    "data": {
+      "main": {
+        "recording_since_us": 1799999700000000,
+        "last_end_us": 1799999640000000,
+        "earliest_us": 1797408000000000,
+        "rewrites": 0
+      },
+      "sub": {
+        "recording_since_us": null,
+        "last_end_us": 1799999990000000,
+        "earliest_us": 1796803200000000,
+        "rewrites": 1
+      }
+    }
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "user_id": "00000000-0000-4000-8000-000000000006",
+  "name": "Archive export",
+  "expires_us": 1800086400000000,
+  "grants": [
+    {
+      "camera_id": "00000000-0000-4000-8000-000000000002",
+      "live": false,
+      "playback": true
+    }
+  ]
+}

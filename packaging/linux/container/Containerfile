@@ -1,0 +1,18 @@
+# The Spywake server for Docker and Podman. Made by packaging/linux/build.sh from the finished archive's folder; how to
+# run it is in docs/linux.md.
+FROM docker.io/library/debian:trixie-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979
+ARG NAME
+# Decoding on the graphics card (VA-API, for AMD and Intel) and detecting on it (Vulkan). No ffmpeg, no GPL codecs.
+RUN apt-get update -q \
+    && apt-get install -y -q --no-install-recommends ca-certificates libstdc++6 \
+        libva2 libva-drm2 mesa-va-drivers intel-media-va-driver libvulkan1 mesa-vulkan-drivers \
+    && rm -rf /var/lib/apt/lists/* /var/cache/* /var/log/* \
+    && useradd --system --user-group --home-dir /var/lib/spywake --no-create-home --shell /usr/sbin/nologin spywake \
+    && install -d -m 700 -o spywake -g spywake /var/lib/spywake
+COPY ${NAME}/spywake ${NAME}/THIRD-PARTY-NOTICES.txt /opt/spywake/
+COPY ${NAME}/lib /opt/spywake/lib
+COPY spywake /usr/local/bin/spywake
+VOLUME /var/lib/spywake
+EXPOSE 8765
+ENTRYPOINT ["/usr/local/bin/spywake"]
+CMD ["run"]

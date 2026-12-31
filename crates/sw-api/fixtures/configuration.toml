@@ -1,0 +1,217 @@
+schema_version = 0
+[cameras."00000000-0000-4000-8000-000000000002"]
+name = "Gate"
+enabled = true
+template_id = "00000000-0000-4000-8000-000000000003"
+credential_id = "00000000-0000-4000-8000-000000000005"
+
+[cameras."00000000-0000-4000-8000-000000000002".management]
+url = "https://camera.example:8443/onvif/device_service"
+driver = "onvif"
+
+[cameras."00000000-0000-4000-8000-000000000002".endpoints]
+main = "rtsp://camera.example/main"
+
+[cameras."00000000-0000-4000-8000-000000000002".settings]
+main = []
+sub = []
+
+[templates."00000000-0000-4000-8000-000000000003"]
+name = "Default cameras"
+
+[templates."00000000-0000-4000-8000-000000000003".settings]
+main = []
+sub = []
+
+[credentials."00000000-0000-4000-8000-000000000005"]
+name = "Camera login"
+username = "example"
+[storage."00000000-0000-4000-8000-000000000004"]
+name = "Footage"
+directory = "/Volumes/Footage"
+purpose = "footage"
+reserve_bytes = 1000000000
+
+[[defaults.main]]
+key = "mode"
+value = "continuous"
+
+[[defaults.main]]
+key = "pre_roll_us"
+value = 5000000
+
+[[defaults.main]]
+key = "post_roll_us"
+value = 10000000
+
+[[defaults.main]]
+key = "max_age_us"
+value = 0
+
+[[defaults.main]]
+key = "max_bytes"
+value = 0
+
+[[defaults.main]]
+key = "location_id"
+value = "00000000-0000-4000-8000-000000000004"
+
+[[defaults.main]]
+key = "codec"
+
+[[defaults.main]]
+key = "width"
+
+[[defaults.main]]
+key = "height"
+
+[[defaults.main]]
+key = "fps"
+
+[[defaults.main]]
+key = "bitrate_bps"
+
+[[defaults.main]]
+key = "bitrate_mode"
+
+[[defaults.main]]
+key = "quality"
+
+[[defaults.main]]
+key = "key_interval_frames"
+
+[[defaults.main]]
+key = "smart_codec"
+
+[[defaults.main]]
+key = "time_server"
+
+[[defaults.sub]]
+key = "mode"
+value = "continuous"
+
+[[defaults.sub]]
+key = "pre_roll_us"
+value = 5000000
+
+[[defaults.sub]]
+key = "post_roll_us"
+value = 10000000
+
+[[defaults.sub]]
+key = "max_age_us"
+value = 0
+
+[[defaults.sub]]
+key = "max_bytes"
+value = 0
+
+[[defaults.sub]]
+key = "location_id"
+value = "00000000-0000-4000-8000-000000000004"
+
+[[defaults.sub]]
+key = "codec"
+
+[[defaults.sub]]
+key = "width"
+
+[[defaults.sub]]
+key = "height"
+
+[[defaults.sub]]
+key = "fps"
+
+[[defaults.sub]]
+key = "bitrate_bps"
+
+[[defaults.sub]]
+key = "bitrate_mode"
+
+[[defaults.sub]]
+key = "quality"
+
+[[defaults.sub]]
+key = "key_interval_frames"
+
+[[defaults.sub]]
+key = "smart_codec"
+
+[[defaults.sub]]
+key = "time_server"
+
+[[defaults.main]]
+key = "osd_clock"
+
+[[defaults.main]]
+key = "osd_title"
+
+[[defaults.sub]]
+key = "osd_clock"
+
+[[defaults.sub]]
+key = "osd_title"
+
+[zones."00000000-0000-4000-8000-000000000010"]
+camera_id = "00000000-0000-4000-8000-000000000002"
+name = "Driveway"
+classes = [1, 2]
+
+[[zones."00000000-0000-4000-8000-000000000010".polygon]]
+x = 0.1
+y = 0.4
+
+[[zones."00000000-0000-4000-8000-000000000010".polygon]]
+x = 0.9
+y = 0.4
+
+[[zones."00000000-0000-4000-8000-000000000010".polygon]]
+x = 0.9
+y = 0.95
+
+[[zones."00000000-0000-4000-8000-000000000010".polygon]]
+x = 0.1
+y = 0.95
+
+[masks."00000000-0000-4000-8000-000000000011"]
+camera_id = "00000000-0000-4000-8000-000000000002"
+name = "Street trees"
+applies_to = "motion"
+
+[[masks."00000000-0000-4000-8000-000000000011".polygon]]
+x = 0.0
+y = 0.0
+
+[[masks."00000000-0000-4000-8000-000000000011".polygon]]
+x = 0.35
+y = 0.0
+
+[[masks."00000000-0000-4000-8000-000000000011".polygon]]
+x = 0.35
+y = 0.25
+
+[[masks."00000000-0000-4000-8000-000000000011".polygon]]
+x = 0.0
+y = 0.25
+
+[analysis.detector]
+model = "rf-detr-nano@1"
+compute = "all"
+
+[analysis.defaults]
+enabled = true
+source = "sub"
+schedule = "steady-1"
+mask_overlays = true
+overlay_view = "same"
+motion_records = false
+motion_notifies = false
+duplicate_iou = 0.7
+duplicate_contained = 0.9
+min_confidence = 0.15
+strong_confidence = 0.35
+detail_tiles = 0
+preview = true
+
+[camera_analysis."00000000-0000-4000-8000-000000000002"]
+schedule = "gate"

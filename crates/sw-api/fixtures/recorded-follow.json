@@ -1,0 +1,23 @@
+{
+  "request": 2,
+  "lanes": [
+    {
+      "lane": 2,
+      "camera_id": "00000000-0000-4000-8000-000000000002",
+      "stream": "main",
+      "source": {
+        "kind": "recorded",
+        "range": {
+          "start_us": 1799999990000000,
+          "end_us": 1800003600000000
+        },
+        "follow": true
+      },
+      "tracks": false,
+      "codecs": [
+        "avc",
+        "hevc"
+      ]
+    }
+  ]
+}

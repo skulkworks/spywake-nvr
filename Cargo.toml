@@ -1,0 +1,36 @@
+[workspace]
+resolver = "3"
+members = ["crates/*", "tools/*"]
+exclude = ["tools/__pycache__", "tools/first-picture", "tools/models", "tools/fonts", "tools/onnxruntime"]
+
+[workspace.package]
+edition = "2024"
+publish = false
+license = "AGPL-3.0-only"
+
+# Built as one piece, which leaves out what is never called and is a third smaller. The symbols go into
+# `spywake.dSYM` beside the program, for reading a crash or a profile. A panic must unwind: one camera's task that
+# panics doesn't stop the server.
+[profile.release]
+debug = "line-tables-only"
+split-debuginfo = "packed"
+strip = "symbols"
+lto = "fat"
+codegen-units = 1
+
+# The release build kept in pieces, so a small change is built in seconds. Never shipped.
+[profile.trial]
+inherits = "release"
+incremental = true
+lto = false
+codegen-units = 256
+strip = "none"
+split-debuginfo = "unpacked"
+
+# The tunnel library inside the Mac, iPhone and iPad apps (crates/sw-away): small, and without
+# symbols of its own. A panic unwinds here too, so that one connection's mistake doesn't end the app.
+[profile.apps]
+inherits = "release"
+opt-level = "s"
+debug = false
+split-debuginfo = "off"

@@ -1,0 +1,61 @@
+{
+  "id": "00000000-0000-4000-8000-000000000008",
+  "version": 4,
+  "value": {
+    "expires_us": 1800000300000000,
+    "request": {
+      "targets": [
+        {
+          "camera_id": "00000000-0000-4000-8000-000000000002",
+          "version": 3
+        }
+      ],
+      "stream": "main",
+      "settings": [
+        {
+          "key": "bitrate_bps",
+          "value": 3000000
+        }
+      ]
+    },
+    "outcomes": [
+      {
+        "camera_id": "00000000-0000-4000-8000-000000000002",
+        "state": "verified",
+        "before_daily_bytes": 43200000000,
+        "after_daily_bytes": 32400000000,
+        "warnings": [
+          "written:bitrate_bps"
+        ],
+        "probe": {
+          "codec": "avc",
+          "width": 1920,
+          "height": 1080,
+          "fps": 15.0,
+          "bitrate_bps": 2900000,
+          "median_key_interval_us": 4000000,
+          "longest_key_interval_us": 4000000,
+          "largest_key_bytes": 180000
+        },
+        "fields": [
+          {
+            "requested": {
+              "key": "bitrate_bps",
+              "value": 3000000
+            },
+            "current": {
+              "key": "bitrate_bps",
+              "value": 4000000
+            },
+            "supported": true
+          }
+        ],
+        "own_save": {
+          "result": "saved",
+          "version": 4
+        }
+      }
+    ],
+    "state": "complete"
+  }
+}

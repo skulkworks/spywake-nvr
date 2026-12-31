@@ -1,0 +1,5 @@
+SWIFT_VERSION = 6.0
+GENERATE_INFOPLIST_FILE = YES
+MACOSX_DEPLOYMENT_TARGET = 26.0
+// The Apple team that signs, on the computers that have its certificate: DEVELOPMENT_TEAM = …
+#include? "Team.xcconfig"

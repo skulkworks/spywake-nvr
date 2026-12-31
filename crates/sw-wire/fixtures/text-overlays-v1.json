@@ -1,0 +1,65 @@
+{
+  "version": 1,
+  "zone": "America/Boise",
+  "name": "長い名前 👩🏽‍🚒 Cámara العربية\nNorth {time}",
+  "expanded": [
+    { "template": "{{name}} {NAME} {unknown} {name}", "runs": [{"text": "{name} {NAME} {unknown} 長い名前 👩🏽‍🚒 Cámara العربية North {time}"}] },
+    { "template": "{date:EEE 'it''s {local}'}", "iso": "2026-03-08T08:59:59Z", "runs": [{"text": "Sun it's {local}"}] },
+    { "template": "{time:HH:mm:ss XXX}", "iso": "2026-03-08T08:59:59Z", "runs": [{"text": "01:59:59 -07:00"}] },
+    { "template": "{time:HH:mm:ss XXX}", "iso": "2026-03-08T09:00:00Z", "runs": [{"text": "03:00:00 -06:00"}] },
+    { "template": "{time:HH:mm XXX}", "iso": "2026-11-01T07:30:00Z", "runs": [{"text": "01:30 -06:00"}] },
+    { "template": "{time:HH:mm XXX}", "iso": "2026-11-01T08:30:00Z", "runs": [{"text": "01:30 -07:00"}] },
+    { "template": "{date:YYYY} {a{name}} hi {time:HH:mm", "runs": [{"text": "{date:YYYY} {a{name}} hi {time:HH:mm"}] },
+    { "template": "A{rec}{rec}B", "recorded": false, "runs": [{"text": "AB"}] },
+    { "template": "A{rec}{rec}B", "recorded": true, "runs": [{"text": "A"}, {"text": "●", "dot": true}, {"text": "●", "dot": true}, {"text": "B"}] },
+    { "template": "{time} {stream} {resolution} {fps}", "iso": "2026-03-08T09:00:00Z", "stream": "sub", "width": 640, "height": 360, "fps": 23.976, "runs": [{"text": "03:00:00 Sub 640×360 24"}] },
+    { "template": "{time} {stream} {resolution} {fps}", "iso": "2026-03-08T08:59:59Z", "runs": [{"text": "01:59:59   "}] },
+    { "template": "{time}{date:HH:mm}", "runs": [] }
+  ],
+  "geometry": {
+    "advance": 10,
+    "picture": [0, 0, 480, 240],
+    "insets": {"top": 32, "right": 0, "bottom": 40, "left": 0},
+    "positions": {
+      "top_left": [4.8, 36.8], "top_center": [235, 36.8], "top_right": [465.2, 36.8],
+      "middle_left": [4.8, 108.8], "middle_center": [235, 108.8], "middle_right": [465.2, 108.8],
+      "bottom_left": [4.8, 180.8], "bottom_center": [235, 180.8], "bottom_right": [465.2, 180.8]
+    },
+    "stacks": [
+      {
+        "name": "competing anchors",
+        "picture": [0, 0, 104, 60],
+        "style": {"edge": "none"},
+        "rows": [
+          {"anchor": "top_left", "template": "123456", "enabled": true, "margin_pct": 2},
+          {"anchor": "top_right", "template": "éééé", "enabled": true, "margin_pct": 2}
+        ],
+        "lines": [
+          {"text": "123456", "rect": [4, 4, 60, 14.4]},
+          {"text": "é…", "rect": [70, 4, 30, 14.4]}
+        ]
+      },
+      {
+        "name": "mixed-size stack trimmed by control bands",
+        "picture": [0, 0, 480, 160],
+        "insets": {"top": 60, "right": 0, "bottom": 36, "left": 0},
+        "rows": [
+          {"anchor": "middle_center", "template": "A", "enabled": true, "margin_pct": 2},
+          {"anchor": "middle_center", "template": "B", "enabled": true, "margin_pct": 2, "style": {"size_pct": 8}},
+          {"anchor": "middle_center", "template": "C", "enabled": true, "margin_pct": 2},
+          {"anchor": "middle_center", "template": "D", "enabled": true, "margin_pct": 2}
+        ],
+        "lines": [
+          {"text": "A", "rect": [232, 69.12, 16, 20.4]},
+          {"text": "B", "rect": [232, 93.52, 16, 21.36]}
+        ]
+      }
+    ],
+    "box_label": {
+      "picture": [640, 360],
+      "box": [70, 50, 80, 90],
+      "text": [60, 0, 110, 51],
+      "sides": ["above", "below", "below", "stub", "above"]
+    }
+  }
+}

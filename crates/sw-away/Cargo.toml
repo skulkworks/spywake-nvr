@@ -1,0 +1,16 @@
+[package]
+name = "sw-away"
+version = "0.1.0"
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+description = "The tunnel to a home server, for the Mac, iPhone and iPad apps: a handful of C functions"
+
+[dependencies]
+# iroh's version is pinned in there, for the server and the apps alike.
+sw-tunnel = { path = "../sw-tunnel" }
+tokio = { version = "1", features = ["rt", "net", "sync", "time", "io-util", "macros"] }
+
+[dev-dependencies]
+sw-tunnel = { path = "../sw-tunnel", features = ["test-relay"] }
+tokio = { version = "1", features = ["rt-multi-thread"] }

@@ -1,0 +1,54 @@
+<!doctype html>
+<!-- Opens backed-up events with no server and no internet: choose the downloaded folder, type the key, watch. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src blob:; media-src blob:">
+<title>Open a backup</title>
+<style>
+  :root { color-scheme: light dark; --base: #F4F3F0; --card: #FFF; --field: #FFF; --line: rgba(20,20,24,.16); --text: #17181B; --quiet: rgba(23,24,27,.66); --button: #E7E5E0; }
+  @media (prefers-color-scheme: dark) { :root { --base: #0B0C0E; --card: #16181C; --field: #1F2227; --line: rgba(255,255,255,.16); --text: #F2F1EE; --quiet: rgba(242,241,238,.66); --button: #2A2E34; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 32px 16px; background: var(--base); color: var(--text); font: 15px/1.45 -apple-system, system-ui, "Segoe UI", sans-serif; }
+  main { max-width: 860px; margin: 0 auto; }
+  h1 { margin: 0 0 4px; font-size: 22px; }
+  p { margin: 0 0 16px; color: var(--quiet); }
+  form { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 12px; margin-bottom: 16px; }
+  label { display: grid; gap: 6px; font-size: 13px; color: var(--quiet); }
+  input { width: 100%; min-height: 44px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--field); color: var(--text); font: inherit; }
+  #key { font-family: ui-monospace, Menlo, Consolas, monospace; }
+  .wide { grid-column: 1 / -1; }
+  details { margin-bottom: 16px; font-size: 13px; color: var(--quiet); }
+  details label { margin-top: 10px; max-width: 420px; }
+  #said { min-height: 1.5em; color: var(--text); }
+  ul { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+  li { display: grid; grid-template-columns: 260px 1fr; gap: 16px; padding: 12px; border-radius: 14px; background: var(--card); }
+  img, video { display: block; width: 100%; border-radius: 6px; background: #000; }
+  img[hidden] { display: none; }
+  li b { display: block; font-size: 17px; }
+  li span { display: block; color: var(--quiet); font-size: 13px; }
+  button, li a { display: inline-block; min-height: 36px; margin: 10px 6px 0 0; padding: 8px 12px; border: 0; border-radius: 8px; background: var(--button); color: var(--text); font: inherit; font-size: 13px; text-decoration: none; cursor: pointer; }
+  button.main { background: #FF7400; color: #100F18; }
+  li .play { grid-column: 1 / -1; display: grid; gap: 10px; }
+  @media (max-width: 640px) { form, li { grid-template-columns: 1fr; } button, li a { min-height: 44px; padding: 12px; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Open a backup</h1>
+  <p>Everything happens on this computer. Nothing is sent anywhere.</p>
+  <form>
+    <label>The folder you downloaded<input type="file" id="folder" webkitdirectory multiple></label>
+    <label>Your backup key<input type="text" id="key" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="AGE-SECRET-KEY-PQ-1…"></label>
+  </form>
+  <details><summary>I can’t choose a folder here</summary><label>All files of one event<input type="file" id="files" multiple></label></details>
+  <p id="said" role="status"></p>
+  <ul id="events"></ul>
+</main>
+<script>/*SCRIPT*/</script>
+</body>
+</html>
+<!--
+NOTICES
+-->

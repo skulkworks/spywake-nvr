@@ -1,0 +1,29 @@
+{
+  "start_us": 1800000000000000,
+  "resolution_us": 60000000,
+  "cameras": [
+    {
+      "camera_id": "00000000-0000-4000-8000-000000000002",
+      "buckets": [
+        {
+          "count": 1,
+          "by_class": {
+            "1": 1
+          },
+          "by_type": {
+            "1": 1
+          },
+          "active_us": 2000000,
+          "motion_us": 0
+        },
+        {
+          "count": 0,
+          "by_class": {},
+          "by_type": {},
+          "active_us": 0,
+          "motion_us": 0
+        }
+      ]
+    }
+  ]
+}

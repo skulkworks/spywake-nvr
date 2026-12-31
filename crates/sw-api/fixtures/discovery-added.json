@@ -1,0 +1,19 @@
+[
+  {
+    "candidate_id": "00000000-0000-4000-8000-000000000009",
+    "camera_id": null,
+    "error": {
+      "code": "unsupported_feature",
+      "message": "unsupported endpoint: RTSP port 8554",
+      "field": null,
+      "current_version": null
+    },
+    "rtsp_port": 8554
+  },
+  {
+    "candidate_id": "00000000-0000-4000-8000-00000000000a",
+    "camera_id": "00000000-0000-4000-8000-00000000000b",
+    "camera_name": "Example Demo",
+    "error": null
+  }
+]

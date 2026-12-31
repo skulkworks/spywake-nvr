@@ -1,0 +1,9 @@
+{
+  "name": "Phones",
+  "type": "ntfy",
+  "settings": {
+    "server": "https://ntfy.example.test/",
+    "topic": "fixture-only-topic",
+    "token": "fixture-only-token"
+  }
+}

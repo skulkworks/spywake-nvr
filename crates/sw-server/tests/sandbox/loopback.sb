@@ -1,0 +1,25 @@
+;; The loopback-only profile for any run of a spywake binary built without the test hooks (tests/shipped.rs and
+;; tests/recorder.py). Start it as: sandbox-exec -D ROOT=<the run's own folder, canonical> -f loopback.sb <program>.
+;; tests/sandbox/proof.py proves it from inside before anything else starts.
+(version 1)
+(allow default)
+;; Outbound: loopback, and Unix sockets inside ROOT. Multicast and broadcast destinations are not loopback.
+(deny network-outbound)
+(allow network-outbound (remote ip "localhost:*"))
+(allow network-outbound (remote unix-socket (subpath (param "ROOT"))))
+;; Inbound, which includes binding and listening: IP sockets on "localhost", and Unix sockets inside ROOT. Limits,
+;; found by trying them: a local-address rule accepts only "localhost" or "*", and "localhost" there matches every
+;; local address (a bind to the wildcard or to this machine's own LAN address is allowed); inbound checks carry no
+;; peer address, so they cannot be limited to loopback peers. What arrives that way can never be answered: every
+;; send to a non-loopback peer is denied above. The proof lists the wildcard binds as limits.
+(deny network-inbound)
+(allow network-inbound (local ip "localhost:*"))
+(allow network-inbound (local unix-socket (subpath (param "ROOT"))))
+;; No multicast group may be joined: IP_ADD_MEMBERSHIP, IP_ADD_SOURCE_MEMBERSHIP, MCAST_JOIN_GROUP and
+;; MCAST_JOIN_SOURCE_GROUP at IPPROTO_IP; IPV6_JOIN_GROUP and the two MCAST_ options at IPPROTO_IPV6.
+(deny socket-option-set
+  (require-all (socket-option-level 0)
+    (require-any (socket-option-name 12) (socket-option-name 70) (socket-option-name 80) (socket-option-name 82))))
+(deny socket-option-set
+  (require-all (socket-option-level 41)
+    (require-any (socket-option-name 12) (socket-option-name 80) (socket-option-name 82))))

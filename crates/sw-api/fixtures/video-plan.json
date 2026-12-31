@@ -1,0 +1,46 @@
+{
+  "id": "00000000-0000-4000-8000-000000000008",
+  "version": 1,
+  "value": {
+    "expires_us": 1800000300000000,
+    "request": {
+      "targets": [
+        {
+          "camera_id": "00000000-0000-4000-8000-000000000002",
+          "version": 3
+        }
+      ],
+      "stream": "main",
+      "settings": [
+        {
+          "key": "bitrate_bps",
+          "value": 3000000
+        }
+      ]
+    },
+    "outcomes": [
+      {
+        "camera_id": "00000000-0000-4000-8000-000000000002",
+        "state": "ready",
+        "before_daily_bytes": 43200000000,
+        "after_daily_bytes": 32400000000,
+        "warnings": [],
+        "probe": null,
+        "fields": [
+          {
+            "requested": {
+              "key": "bitrate_bps",
+              "value": 3000000
+            },
+            "current": {
+              "key": "bitrate_bps",
+              "value": 4000000
+            },
+            "supported": true
+          }
+        ]
+      }
+    ],
+    "state": "pending"
+  }
+}

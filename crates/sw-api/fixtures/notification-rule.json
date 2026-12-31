@@ -1,0 +1,39 @@
+{
+  "id": "00000000-0000-4000-8000-000000000030",
+  "version": 2,
+  "value": {
+    "name": "People at the gate at night",
+    "enabled": true,
+    "channel_ids": ["00000000-0000-4000-8000-000000000031"],
+    "send_end": false,
+    "cameras": [
+      "00000000-0000-4000-8000-000000000002"
+    ],
+    "classes": [
+      1
+    ],
+    "zones": [
+      "00000000-0000-4000-8000-000000000010"
+    ],
+    "kinds": [
+      "object"
+    ],
+    "left_objects": false,
+    "schedule": {
+      "zone": "America/Boise",
+      "intervals": [
+        {
+          "day": "mon",
+          "start_minute": 0,
+          "end_minute": 360
+        },
+        {
+          "day": "mon",
+          "start_minute": 1260,
+          "end_minute": 1440
+        }
+      ]
+    },
+    "cooldown_us": 300000000
+  }
+}

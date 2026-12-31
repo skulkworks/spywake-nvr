@@ -1,0 +1,23 @@
+[package]
+name = "sw-ingest"
+version = "0.1.0"
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[dependencies]
+sw-media = { path = "../sw-media" }
+bytes = "1"
+futures-util = "0.3"
+retina = {version="0.4.22", features=["h265"]}
+serde = {version="1",features=["derive"]}
+thiserror = "2"
+tokio = { version = "1", features = ["macros","time","sync"] }
+url = "2"
+
+[dev-dependencies]
+sw-media = { path = "../sw-media", features = ["test-fixtures"] }
+sw-store = { path = "../sw-store" }
+tempfile = "3"
+tokio = { version = "1", features = ["rt","net","io-util"] }
+rusqlite = { version = "0.44", features = ["bundled"] }

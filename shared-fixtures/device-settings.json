@@ -1,0 +1,68 @@
+{
+  "note": "Settings, This device, the parts of the key sheet and the Boxes menu, as both clients have them. web/tests/device-rows.test.ts, web/tests/keys.test.ts, web/tests/e2e/settings.spec.ts and the apps' tests read this file, so a name changed in one client fails in the other. Rows only one client has are not here.",
+  "groups": [
+    { "title": "Grid", "rows": [
+      { "id": "tile-activity", "title": "Activity on camera tiles", "default": true, "help": "While a person, vehicle or animal event is going on, its camera’s tile is outlined in that colour and names the class." },
+      { "id": "grid-picture", "title": "Grid picture", "default": "fill", "help": "Fill fills each tile, cutting off edges of the picture when it has to. Whole shows the whole picture, with black where it doesn’t reach." },
+      { "id": "grid-layout", "title": "Grid layout", "default": null, "help": "Yours on this server, on this device: Fit All, in the camera order. Set with Arrange on the grid." },
+      { "id": "readout", "title": "Performance figures", "default": false, "help": "What each picture plays and how well, on the grid and on a camera." }
+    ] },
+    { "title": "Camera", "rows": [
+      { "id": "camera-picture", "title": "Camera picture", "default": "fill", "help": "Fill fills the space, cutting off edges of the picture when it has to. Whole shows the whole picture, with black where it doesn’t reach. A phone or tablet held upright always shows it whole." },
+      { "id": "live-picture", "title": "Live picture", "default": "exact", "help": "Boxes exact holds live back as long as boxes take to arrive, about 0.2 s. Picture soonest never holds it, and boxes trail moving things." }
+    ] },
+    { "title": "Boxes", "rows": [
+      { "id": "show-boxes", "title": "Show boxes", "default": true, "help": "Drawn round what the server finds, on the grid and on a camera." },
+      { "id": "box-classes", "title": "Classes", "default": ["People", "Vehicles", "Animals", "Other"], "help": "Which classes boxes are drawn for." },
+      { "id": "snapshot-boxes", "title": "Include boxes in snapshots", "default": false, "help": "Boxes are drawn on the saved picture, as on screen." }
+    ] },
+    { "title": "Camera text", "rows": [
+      { "id": "show-camera-text", "title": "Show camera text", "default": true, "help": "The text set for each camera, such as its name and the time, drawn on its picture." },
+      { "id": "snapshot-camera-text", "title": "Include camera text in snapshots", "default": true, "help": "Drawn on the saved picture, also when it isn’t shown on screen." }
+    ] },
+    { "title": "Keyboard", "rows": [
+      { "id": "keyboard-shortcuts", "title": "Keyboard shortcuts", "default": null, "help": "Every key and what it does." }
+    ] }
+  ],
+  "hold": [
+    { "neededUs": null, "capUs": 400000, "settings": "about 0.2 s", "menu": "about 0.2 s" },
+    { "neededUs": 140000, "capUs": 400000, "settings": "now 0.14 s", "menu": "0.14 s" },
+    { "neededUs": 200000, "capUs": 400000, "settings": "now 0.2 s", "menu": "0.2 s" },
+    { "neededUs": 900000, "capUs": 400000, "settings": "now 0.4 s", "menu": "0.4 s" },
+    { "neededUs": 350000, "capUs": 0, "settings": "now 0 s", "menu": "about 0.2 s" }
+  ],
+  "keySheet": {
+    "parts": ["Settings", "Anywhere", "Grid", "Arranging the grid", "All-cameras timeline", "Camera", "Timeline and playback", "Events", "Events player", "Menus, lists and sheets"],
+    "withEvents": ["Events", "Events player"]
+  },
+  "elsewhere": {
+    "viewer": "Not moving, Labels and Boxes on grid tiles are set by an admin for everyone.",
+    "olderServer": "Not moving, Labels and Boxes on grid tiles are in the Boxes menu, on the grid and on a camera."
+  },
+  "boxesMenu": {
+    "entries": ["Show boxes", "Classes", "Picture", "Live picture", "Show camera text", "Include boxes in snapshots"],
+    "olderServer": ["Not moving", "Labels", "Boxes on grid tiles"],
+    "choices": {
+      "Classes": ["People", "Vehicles", "Animals", "Other"],
+      "Picture": ["Fill", "Whole"],
+      "Live picture": ["Boxes exact", "Picture soonest"],
+      "Not moving": ["Faint", "Shown", "Hidden"],
+      "Labels": ["Class", "Class and confidence"],
+      "Boxes on grid tiles": ["From 320 px", "Never"]
+    },
+    "help": {
+      "Boxes exact": "Live is held about 0.2 s so boxes sit on the picture",
+      "Picture soonest": "Live is never held; boxes are estimated and trail moving things"
+    },
+    "keys": { "Show boxes": "B", "Picture": "W" },
+    "notes": { "kept": "Kept on this device.", "admin": "Not moving, Labels and Boxes on grid tiles are set for everyone in Settings → Viewing." }
+  },
+  "layouts": [
+    { "stored": null, "words": "Fit All, in the camera order. Set with Arrange on the grid." },
+    { "stored": "{\"v\":2,\"pictures\":\"whole\"}", "words": "Fit All, in the camera order. Set with Arrange on the grid." },
+    { "stored": "{\"v\":2,\"pictures\":\"fill\",\"cols\":3,\"order\":[\"a\",\"b\",\"c\"],\"spans\":{\"a\":[2,2],\"b\":[1,2]},\"frames\":{\"a\":[0.2,0.5],\"c\":[0.5,0.1]}}", "words": "3 columns · North yard 2×2, Front porch 1×2 · 2 tiles framed. Set with Arrange on the grid." },
+    { "stored": "{\"v\":2,\"pictures\":\"fill\",\"cols\":1,\"order\":[\"a\"],\"spans\":{},\"frames\":{\"a\":[0,0]}}", "words": "1 column · 1 tile framed. Set with Arrange on the grid." },
+    { "stored": "{\"v\":2,\"pictures\":\"fill\",\"cols\":2,\"order\":[\"gone\"],\"spans\":{\"gone\":[2,1]},\"frames\":{}}", "words": "2 columns. Set with Arrange on the grid." }
+  ],
+  "cameras": { "a": "North yard", "b": "Front porch", "c": "Drive" }
+}
