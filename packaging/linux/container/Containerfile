@@ -9,7 +9,7 @@ RUN apt-get update -q \
     && rm -rf /var/lib/apt/lists/* /var/cache/* /var/log/* \
     && useradd --system --user-group --home-dir /var/lib/spywake --no-create-home --shell /usr/sbin/nologin spywake \
     && install -d -m 700 -o spywake -g spywake /var/lib/spywake
-COPY ${NAME}/spywake ${NAME}/THIRD-PARTY-NOTICES.txt /opt/spywake/
+COPY ${NAME}/spywake ${NAME}/LICENSE ${NAME}/THIRD-PARTY-NOTICES.txt /opt/spywake/
 COPY ${NAME}/lib /opt/spywake/lib
 COPY spywake /usr/local/bin/spywake
 VOLUME /var/lib/spywake

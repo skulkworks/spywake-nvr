@@ -74,6 +74,7 @@ cp -R "$work/lib/." "$stage/lib/"
 install -m 755 "$work/out/spywake" packaging/linux/install.sh "$stage/"
 install -m 644 "$work/out/THIRD-PARTY-NOTICES.txt" packaging/linux/spywake.service "$stage/"
 install -m 644 docs/linux.md "$stage/README.md"
+install -m 644 LICENSE "$stage/"
 install -m 755 packaging/linux/spywake-command "$stage/spywake-command"
 if find "$stage" -name '._*' | grep -q .; then echo "build.sh: macOS files in the archive" >&2; exit 1; fi
 chmod -R u=rwX,go=rX "$stage"

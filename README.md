@@ -7,7 +7,7 @@ This repository holds the server, the web client, the Mac menu bar app Spywake S
 ## What it runs on
 
 - **Mac:** Apple Silicon with macOS 26 or later.
-- **Linux:** 64-bit Intel or AMD with systemd, or as a container. There is no download for Linux yet. The scripts in `packaging/linux` build the package and the image, and [docs/linux.md](docs/linux.md) says what has been tested.
+- **Linux:** 64-bit Intel or AMD with systemd, or as a container. [Download the newest version](https://updates.skulkworks.dev/spywake-linux/spywake-linux-x86_64.tar.zst); [docs/linux.md](docs/linux.md) says how to install it and what has been tested. The container image isn't a download yet: the scripts in `packaging/linux` build it.
 - **Cameras:** H.264 or H.265 over RTSP. The server finds cameras that speak ONVIF on your network, and others can be added by their address.
 
 ## Install on a Mac

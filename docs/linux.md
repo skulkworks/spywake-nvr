@@ -39,13 +39,18 @@ With several cards, `SPYWAKE_RENDER_NODE` names the one that decodes video, for 
 
 ## Install it as a service
 
-Unpack the archive and run the installer in it. It says what it will do and asks before it does it.
+Download the archive, unpack it and run the installer in it. It says what it will do and asks before it does it. VERSION is the number in the name of the folder that unpacking makes.
 
 ```sh
-zstd -dc spywake-0.1.0-linux-x86_64.tar.zst | tar -xf -
-cd spywake-0.1.0-linux-x86_64
+curl -fLO https://updates.skulkworks.dev/spywake-linux/spywake-linux-x86_64.tar.zst
+curl -fLO https://updates.skulkworks.dev/spywake-linux/spywake-linux-x86_64.tar.zst.sha256
+sha256sum -c spywake-linux-x86_64.tar.zst.sha256
+zstd -dc spywake-linux-x86_64.tar.zst | tar -xf -
+cd spywake-VERSION-linux-x86_64
 sudo ./install.sh
 ```
+
+Those addresses always have the newest version. Each version also stays at an address of its own, such as `https://updates.skulkworks.dev/spywake-linux/spywake-0.9.5-linux-x86_64.tar.zst`.
 
 If `zstd` isn't found, install the package of that name first.
 
@@ -104,7 +109,7 @@ A command that reads a file, like `spywake config import FILE`, reads it as the 
 
 ### Update
 
-Unpack the new archive and run its `install.sh`, without options. Your settings, cameras, address, port and footage stay. Recording stops for a few seconds.
+The server doesn't look for new versions on Linux yet. Download the archive again as above, unpack it and run its `install.sh`, without options. Your settings, cameras, address, port and footage stay. Recording stops for a few seconds.
 
 To change the address or the port, run `install.sh` again with only that option. Change footage folders in the settings, under Storage. A folder on another disk must belong to the `spywake` account: `sudo install -d -m 700 -o spywake -g spywake /mnt/disk/spywake`.
 
@@ -120,7 +125,7 @@ This stops the service and removes the program and the `spywake` command. It nev
 
 | Path | What |
 | --- | --- |
-| `/opt/spywake` | The program, its libraries in `lib/`, and the licences of what it includes |
+| `/opt/spywake` | The program, its licence, its libraries in `lib/`, and the licences of what it includes |
 | `/usr/local/bin/spywake` | The `spywake` command |
 | `/etc/spywake/spywake.conf` | The data folder, address and port |
 | `/etc/systemd/system/spywake.service` | The service. Every update replaces it: make changes with `sudo systemctl edit spywake` |
@@ -132,10 +137,12 @@ The data folder can't be moved yet, because the server remembers the full path o
 
 ## Run it as a container
 
+There is no image to download yet. `packaging/linux/build.sh` in the [source code](https://github.com/skulkworks/spywake-nvr) makes it, and the archive, on an x86-64 computer with Podman or Docker. VERSION below is the version it printed.
+
 Load the image and start it with Docker. With Podman as root, write `podman` for `docker`.
 
 ```sh
-gunzip -c spywake-0.1.0-image.tar.gz | docker load
+gunzip -c spywake-VERSION-image.tar.gz | docker load
 sudo mkdir -p /mnt/footage/spywake
 docker run -d --name spywake --restart unless-stopped --stop-timeout 30 --pull never \
   --network host \
@@ -144,14 +151,14 @@ docker run -d --name spywake --restart unless-stopped --stop-timeout 30 --pull n
   -e TZ=Europe/London \
   -v spywake-data:/var/lib/spywake \
   -v /mnt/footage/spywake:/var/lib/spywake/footage:Z \
-  localhost/spywake:0.1.0
+  localhost/spywake:VERSION
 docker exec spywake spywake setup
 ```
 
 With Podman under your own account, make the folder yourself, and pass on your groups so that the server may use the card:
 
 ```sh
-gunzip -c spywake-0.1.0-image.tar.gz | podman load
+gunzip -c spywake-VERSION-image.tar.gz | podman load
 mkdir -p ~/spywake-footage
 podman run -d --name spywake --restart unless-stopped --stop-timeout 30 --pull never \
   --network host \
@@ -160,7 +167,7 @@ podman run -d --name spywake --restart unless-stopped --stop-timeout 30 --pull n
   -e TZ=Europe/London \
   -v spywake-data:/var/lib/spywake \
   -v ~/spywake-footage:/var/lib/spywake/footage:Z \
-  localhost/spywake:0.1.0
+  localhost/spywake:VERSION
 podman exec spywake spywake setup
 ```
 
@@ -198,3 +205,7 @@ The volumes stay. `docker volume rm spywake-data` deletes the settings and event
 - **The browser can't reach it from another device.** Check the firewall, and that the address is the one you gave the installer.
 - **No cameras are found.** They must be on the same network as the server, not behind another router or on a separate guest network. You can always add one by its address.
 - **It doesn't use the graphics card.** Check that `/dev/dri/renderD128` exists and that the libraries in the table above are installed.
+
+## Licence and source code
+
+Spywake Server is under the GNU Affero General Public License, version 3 only: see `LICENSE` in the archive. The source code of each version is at [github.com/skulkworks/spywake-nvr](https://github.com/skulkworks/spywake-nvr). Software by others that it includes is listed in `THIRD-PARTY-NOTICES.txt` and in `lib/`.

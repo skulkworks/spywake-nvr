@@ -99,7 +99,7 @@ fi
 for tool in useradd setpriv getent readlink sed; do
     command -v "$tool" > /dev/null || fail "the $tool command is missing"
 done
-for file in spywake spywake-command spywake.service THIRD-PARTY-NOTICES.txt lib; do
+for file in spywake spywake-command spywake.service LICENSE THIRD-PARTY-NOTICES.txt lib; do
     [ -e "$here/$file" ] || fail "$file is missing beside install.sh. Unpack the whole archive and run it from there"
 done
 new=$("$here/spywake" --version 2>&1 | sed -n '1s/^spywake //p') || true
@@ -222,7 +222,7 @@ fi
 
 install -d -m 755 "$program.new" "$program.new/lib"
 cp -R "$here/lib/." "$program.new/lib/"
-cp "$here/spywake" "$here/THIRD-PARTY-NOTICES.txt" "$program.new/"
+cp "$here/spywake" "$here/LICENSE" "$here/THIRD-PARTY-NOTICES.txt" "$program.new/"
 chown -R root:root "$program.new"
 chmod -R u=rwX,go=rX "$program.new"
 chmod 755 "$program.new/spywake"
