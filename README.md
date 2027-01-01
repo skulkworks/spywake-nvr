@@ -70,7 +70,7 @@ To sign with your own team, put `DEVELOPMENT_TEAM = …` into `apps/mac-server/C
 
 ## Licence
 
-Copyright (C) 2026 Skulkworks. Spywake is under the GNU Affero General Public License, version 3 only: see [LICENSE](LICENSE). If you change the server and let others use it over a network, the licence asks you to offer them your source. The address that Settings and the Mac app show is in `web/src/ui/source.ts` and `apps/mac-server/SpywakeServer/ServerAppDelegate.swift`.
+Copyright (C) 2026 Trilby Media. Spywake is under the GNU Affero General Public License, version 3 only: see [LICENSE](LICENSE). If you change the server and let others use it over a network, the licence asks you to offer them your source. The address that Settings and the Mac app show is in `web/src/ui/source.ts` and `apps/mac-server/SpywakeServer/ServerAppDelegate.swift`.
 
 Software by others keeps its own licence. `tools/licences.py` checks each library, font and picture against `tools/licences.toml`, and every release comes with their notices.
 
