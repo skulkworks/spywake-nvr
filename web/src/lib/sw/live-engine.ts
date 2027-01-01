@@ -499,7 +499,7 @@ class LiveLane {
       this.overlays.push(payload);
       if (clock && !this.seeding) {
         const now = monotonicUs();
-        this.need.observe(now + clock.offsetUs - payload.sampleUs);
+        this.need.observe(now + clock.offsetUs - payload.sampleUs, now);
         if (this.slot.current === this.lane.lane) this.slot.hold.check(now);
       }
       return;

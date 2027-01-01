@@ -381,6 +381,15 @@ pub(super) fn document() -> Value {
         op["parameters"] = json!([header("If-Match", true, "Current version of the name")]);
         op["responses"]["200"]["headers"] = json!({"X-Resource-Version":{"description":"Version of the name","schema":{"type":"integer"}}});
     }
+    a.get::<DownWatch>(
+        "/down-watch",
+        "Read whom our service writes to when this server is down (administrator, capability server.down_watch.v1)",
+    );
+    let change = a.schema::<PutDownWatch>();
+    let summary = "Switch the emails when this server is down on or off, or change their addresses";
+    let op = a.operation::<DownWatch>("put", "/down-watch", summary, "200", Some(change));
+    op["parameters"] = json!([header("If-Match", true, "Current version of the setting")]);
+    op["responses"]["200"]["headers"] = json!({"X-Resource-Version":{"description":"Version of the setting","schema":{"type":"integer"}}});
     a.post::<RecorderCommand, Status>(
         "/recorder/actions",
         "Start, drain or restart recorder tasks",
@@ -499,7 +508,8 @@ pub(super) fn document() -> Value {
         json!({"image/jpeg":image,"image/png":image,"image/webp":image});
     picture["responses"]["200"]["headers"] = json!({
         "Cache-Control":{"required":true,"schema":{"const":"no-store"}},
-        "Content-Length":{"required":true,"description":"Exact image byte count","schema":{"type":"integer","minimum":0,"maximum":1048576}}
+        "Content-Length":{"required":true,"description":"Exact image byte count","schema":{"type":"integer","minimum":0,"maximum":1048576}},
+        "X-Subject-Region":{"required":false,"description":"The part of the picture the notification is about, without room around it: x, y, width, height in fractions from the top left","schema":{"type":"string"}}
     });
 
     // Register analysis schemas unconditionally so clients and later packages can build against

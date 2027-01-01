@@ -1,6 +1,7 @@
 mod accounts;
 pub(crate) mod backup;
 mod credentials;
+mod down_watch;
 mod notifications;
 mod own_name;
 mod peer;
@@ -71,6 +72,7 @@ pub(crate) fn routes() -> Router<Arc<Shared>> {
         .merge(peer::routes())
         .merge(plus::routes())
         .merge(own_name::routes())
+        .merge(down_watch::routes())
         .merge(accounts::routes())
         .route("/v0/recorder/actions", post(handle))
         .route("/v0/cameras/{id}/export", get(handle))
@@ -910,6 +912,9 @@ async fn process(s: Arc<Shared>, peer: Peer, req: Request) -> Result<Response> {
     if parts.method == Method::GET && parts.uri.path() == own_name::PATH {
         return own_name::read(s, proof).await;
     }
+    if parts.method == Method::GET && parts.uri.path() == down_watch::PATH {
+        return down_watch::read(s, proof).await;
+    }
     let redeem = parts.uri.path() == "/v0/pairings/redeem";
     let account_public = accounts::public(parts.uri.path());
     let logout = parts.uri.path() == "/v0/logout";
@@ -1149,6 +1154,9 @@ async fn process(s: Arc<Shared>, peer: Peer, req: Request) -> Result<Response> {
     if own_name::handles(input.uri.path()) {
         return own_name::write(s, proof, input).await;
     }
+    if input.uri.path() == down_watch::PATH {
+        return down_watch::write(s, proof, input).await;
+    }
     if input.method == Method::PUT
         && input.uri.path().starts_with("/v0/apple-push/")
         && !proof.cookie()
@@ -1169,7 +1177,11 @@ async fn process(s: Arc<Shared>, peer: Peer, req: Request) -> Result<Response> {
         let condition = precondition(&input.headers)?;
         return tokio::spawn(async move {
             if input.uri.path() == "/v0/remote-access/rebind" {
-                let answer = s.remote.rebind(input.json()?, condition).await?;
+                let change = input.json()?;
+                let old = s.down_watch.before_a_new_number(&s.remote).await;
+                let answer = s.remote.rebind(change, condition).await;
+                s.down_watch.after_a_new_number(&s.remote, old).await;
+                let answer = answer?;
                 return Ok((
                     [(
                         "x-resource-version",
@@ -1643,6 +1655,7 @@ fn dispatch(s: &Shared, proof: &Proof, i: &Input, a: &mut Authorized<'_>) -> Res
                 sw_api::CONNECTION_PEER_V1,
                 sw_api::SERVER_PLUS_V1,
                 sw_api::SERVER_OWN_NAME_V1,
+                sw_api::SERVER_DOWN_WATCH_V1,
                 sw_api::SIGN_IN_BROWSER_TICKET,
                 sw_api::RETENTION_PREVIEW,
                 sw_api::REFUSAL_REASONS_V1,

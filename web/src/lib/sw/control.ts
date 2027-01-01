@@ -10,7 +10,7 @@ export const errorCodes = [
   'account_email_missing', 'account_email_unavailable', 'account_email_failed',
   'camera_disabled', 'use_remove_action', 'archive_unmapped', 'removal_in_progress', 'stale_preview',
   'camera_unavailable', 'camera_refused',
-  'plus_in_use', 'plus_off', 'needs_plus',
+  'plus_in_use', 'plus_off', 'needs_plus', 'down_watch_not_offered',
 ] as const;
 
 export type ErrorCode = typeof errorCodes[number];
@@ -137,6 +137,10 @@ export class Control {
   }
   removePlus(version: number, signal?: AbortSignal) {
     return this.request<Api.PlusAccess>('/plus', { method: 'DELETE', headers: { 'If-Match': `"${version}"` }, signal });
+  }
+  downWatch(signal?: AbortSignal) { return this.request<Api.DownWatch>('/down-watch', { signal }); }
+  putDownWatch(input: Api.PutDownWatch, version: number, signal?: AbortSignal) {
+    return this.put<Api.DownWatch>('/down-watch', input, { match: `"${version}"` }, signal);
   }
   ownName(signal?: AbortSignal) { return this.request<Api.OwnName>('/own-name', { signal }); }
   /** Whether a name can be had. Changes nothing. */

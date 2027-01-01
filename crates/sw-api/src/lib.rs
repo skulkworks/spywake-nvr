@@ -5,6 +5,7 @@
 mod auth;
 mod backup;
 mod camera;
+mod down_watch;
 mod events;
 mod import;
 mod modes;
@@ -27,6 +28,7 @@ mod viewing;
 pub use auth::*;
 pub use backup::*;
 pub use camera::*;
+pub use down_watch::*;
 pub use events::*;
 pub use import::*;
 pub use modes::*;
@@ -102,6 +104,8 @@ pub mod capabilities {
     pub const SERVER_PLUS_V1: &str = "server.plus.v1";
     /// A chosen spywake.me name beside the automatic one: /own-name (administrators).
     pub const SERVER_OWN_NAME_V1: &str = "server.own_name.v1";
+    /// An email from our service when this server is down: /down-watch (administrators).
+    pub const SERVER_DOWN_WATCH_V1: &str = "server.down_watch.v1";
     /// POST /sign-in/browser-ticket: an admin's app opens the web client in a browser already signed in.
     pub const SIGN_IN_BROWSER_TICKET: &str = "sign_in.browser_ticket.v1";
     /// POST /retention-previews and POST /retention-previews/{id}/apply: what a change that may shorten retention

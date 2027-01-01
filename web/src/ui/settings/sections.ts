@@ -9,6 +9,7 @@
 import { AWAY_HELP, AWAY_OFFERED, AWAY_TITLE } from './away';
 import { HOME_AND_AWAY, MODES_CAPABILITY } from '../house-mode';
 import { DEVICE_ROWS } from './device-rows';
+import { DOWN_WATCH_HELP, DOWN_WATCH_OFFERED, DOWN_WATCH_TITLE } from './down-watch';
 import { OWN_NAME_HELP, OWN_NAME_OFFERED, OWN_NAME_TITLE } from './own-name';
 import { PLUS_OFFERED } from './plus';
 
@@ -206,6 +207,7 @@ export const SECTIONS: readonly Section[] = [
     description: 'Alerts in the Spywake apps, watching from away and a name of your own, for this server and everyone who uses it.',
     rows: [
       { id: 'plus-key', title: 'Spywake+ key', help: 'The key from your subscription.', words: ['subscription', 'subscribe', 'licence', 'license', 'plus', 'pay', 'renew', 'expired'] },
+      { id: 'down-watch', title: DOWN_WATCH_TITLE, help: DOWN_WATCH_HELP, words: ['offline', 'outage', 'power cut', 'notify', 'notification', 'monitor'], capability: DOWN_WATCH_OFFERED },
     ],
   },
   {

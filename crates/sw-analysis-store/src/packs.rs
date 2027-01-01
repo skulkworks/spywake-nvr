@@ -1321,6 +1321,21 @@ impl StoreReader {
             .optional()?;
         self.read_image(row)
     }
+
+    /// The part of a snapshot's picture its subject crop shows, as `[x, y, width, height]` in fractions of it (top-left
+    /// origin); `None` for an unknown snapshot and one stored without a crop.
+    pub fn snapshot_subject_region(&self, id: Uuid) -> Result<Option<[f64; 4]>, StoreError> {
+        Ok(self
+            .conn
+            .prepare_cached(
+                "SELECT c.x, c.y, c.w, c.h FROM snapshots s JOIN snapshot_subjects c ON c.snapshot = s.id
+                 WHERE s.uuid = ?1",
+            )?
+            .query_row([id.as_bytes().as_slice()], |r| {
+                Ok([r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?])
+            })
+            .optional()?)
+    }
 }
 
 impl StoreReader {

@@ -3127,6 +3127,110 @@
           }
         ]
       },
+      "DownWatch": {
+        "description": "Whom our service writes to when this server is down, for the settings page (administrators, capability server.down_watch.v1).",
+        "properties": {
+          "addresses": {
+            "description": "The addresses, at most three. When our service no longer had them (`switched_off`), they are the ones it was on for.",
+            "items": {
+              "$ref": "#/components/schemas/DownWatchAddress"
+            },
+            "type": "array"
+          },
+          "enabled": {
+            "description": "Whether it is switched on.",
+            "type": "boolean"
+          },
+          "offered": {
+            "description": "Whether to show any of this. False until our service can send these emails.",
+            "type": "boolean"
+          },
+          "problem": {
+            "$ref": "#/components/schemas/DownWatchProblem",
+            "description": "What is wrong, if something is."
+          },
+          "version": {
+            "$ref": "#/components/schemas/Version",
+            "description": "Version to send in If-Match. Writes also return it in X-Resource-Version."
+          }
+        },
+        "required": [
+          "addresses",
+          "enabled",
+          "offered",
+          "version"
+        ],
+        "type": "object"
+      },
+      "DownWatchAddress": {
+        "description": "An address and how far it is.",
+        "properties": {
+          "address": {
+            "description": "The email address.",
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/DownWatchState",
+            "description": "Missing while our service hasn't said, and while it is switched off."
+          }
+        },
+        "required": [
+          "address"
+        ],
+        "type": "object"
+      },
+      "DownWatchProblem": {
+        "description": "Why nobody would be told now.",
+        "oneOf": [
+          {
+            "description": "This server has no Spywake+.",
+            "enum": [
+              "needs_plus"
+            ],
+            "type": "string"
+          },
+          {
+            "description": "Our service couldn't be reached the last time. It is tried again by itself.",
+            "enum": [
+              "unreachable"
+            ],
+            "type": "string"
+          },
+          {
+            "description": "Our service no longer had it, so it is off: each address stopped the emails, or Spywake+ had ended.",
+            "enum": [
+              "switched_off"
+            ],
+            "type": "string"
+          }
+        ]
+      },
+      "DownWatchState": {
+        "description": "How far an address is.",
+        "oneOf": [
+          {
+            "description": "It gets the emails.",
+            "enum": [
+              "confirmed"
+            ],
+            "type": "string"
+          },
+          {
+            "description": "The link in the email sent to it hasn't been opened yet.",
+            "enum": [
+              "waiting"
+            ],
+            "type": "string"
+          },
+          {
+            "description": "That email couldn't be sent, or its link has run out. It can be sent again.",
+            "enum": [
+              "not_sent"
+            ],
+            "type": "string"
+          }
+        ]
+      },
       "EffectiveAnalysis": {
         "description": "Resolved per-camera analysis settings with each field's provenance (`server` or `camera`).",
         "properties": {
@@ -10140,6 +10244,32 @@
         "required": [
           "name",
           "username"
+        ],
+        "type": "object"
+      },
+      "PutDownWatch": {
+        "additionalProperties": false,
+        "description": "Switch it on or off, or change the addresses.",
+        "properties": {
+          "addresses": {
+            "default": [],
+            "description": "All the addresses there are to be. A new one gets an email with a link to confirm it.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "again": {
+            "description": "One of the addresses, to send that email to once more.",
+            "type": "string"
+          },
+          "enabled": {
+            "description": "On takes one to three addresses. Off deletes them, here and at our service.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled"
         ],
         "type": "object"
       },
@@ -17432,6 +17562,13 @@
                   "minimum": 0,
                   "type": "integer"
                 }
+              },
+              "X-Subject-Region": {
+                "description": "The part of the picture the notification is about, without room around it: x, y, width, height in fractions from the top left",
+                "required": false,
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -22324,6 +22461,101 @@
           }
         },
         "summary": "Add selected discovered cameras"
+      }
+    },
+    "/down-watch": {
+      "get": {
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DownWatch"
+                }
+              }
+            },
+            "description": "Read whom our service writes to when this server is down (administrator, capability server.down_watch.v1)"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Typed request failure; see API v0 status codes"
+          }
+        },
+        "summary": "Read whom our service writes to when this server is down (administrator, capability server.down_watch.v1)"
+      },
+      "put": {
+        "parameters": [
+          {
+            "description": "Current version of the setting",
+            "in": "header",
+            "name": "If-Match",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PutDownWatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DownWatch"
+                }
+              }
+            },
+            "description": "Switch the emails when this server is down on or off, or change their addresses",
+            "headers": {
+              "ETag": {
+                "description": "Only when the request representation was saved byte-for-byte",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Resource-Version": {
+                "description": "Current version, usable for the next conditional edit",
+                "required": true,
+                "schema": {
+                  "$ref": "#/components/schemas/Version"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Typed request failure; see API v0 status codes"
+          }
+        },
+        "summary": "Switch the emails when this server is down on or off, or change their addresses"
       }
     },
     "/events": {

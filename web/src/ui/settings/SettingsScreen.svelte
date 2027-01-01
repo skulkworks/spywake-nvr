@@ -23,6 +23,7 @@
   import { AWAY_CAPABILITY, AWAY_OFFERED, awayOffered } from './away';
   import SectionPage from './SectionPage.svelte';
   import { provideSettings } from './context';
+  import { DOWN_WATCH_CAPABILITY, DOWN_WATCH_OFFERED, downWatch, downWatchOffered } from './down-watch';
   import { Lifetime, type WriteNotice } from './engine';
   import { settingsWrites } from './write-session';
   import { DEMOTED, VIEWER_ONLY } from './lines';
@@ -110,10 +111,19 @@
     };
   });
   const sections = $derived(visibleSections(role, serverCapabilities, demo));
-  /** Search offers a name of one’s own and the watching from away switch only where the page shows them, which the server is asked once. */
+  /** Search offers a name of one’s own, the email when the server is down and the watching from away switch only where the page shows them, which the server is asked once. */
   const asksNames = $derived(role === 'admin' && serverCapabilities.includes(OWN_NAME_CAPABILITY));
   const namesOffered = $derived(asksNames && ($ownName?.offered ?? $ownNameOffered));
-  const capabilities = $derived([...serverCapabilities, ...($awayOffered ? [AWAY_OFFERED] : []), ...(namesOffered ? [OWN_NAME_OFFERED] : [])]);
+  const asksDown = $derived(role === 'admin' && serverCapabilities.includes(DOWN_WATCH_CAPABILITY));
+  const downOffered = $derived(asksDown && ($downWatch?.offered ?? $downWatchOffered));
+  const capabilities = $derived([...serverCapabilities, ...($awayOffered ? [AWAY_OFFERED] : []), ...(namesOffered ? [OWN_NAME_OFFERED] : []),
+    ...(downOffered ? [DOWN_WATCH_OFFERED] : [])]);
+  $effect(() => {
+    if (!asksDown) return;
+    const looking = new AbortController();
+    void session.client.downWatch(looking.signal).then((result) => { if (result.ok) downWatchOffered.set(result.value.offered); });
+    return () => looking.abort();
+  });
   $effect(() => {
     if (!asksNames) return;
     const looking = new AbortController();

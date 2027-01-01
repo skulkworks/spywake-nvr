@@ -12,7 +12,7 @@ class LaneHold extends LiveHold {
     this.follow(this.lane, 0);
   }
   observe(lagUs: number, now?: number) {
-    this.lane.observe(lagUs);
+    this.lane.observe(lagUs, now ?? 0);
     if (now !== undefined) this.check(now);
   }
 }
@@ -139,6 +139,18 @@ describe('the live hold', () => {
     // Not drawing boxes: nothing to say.
     hold.set(false, false);
     expect(hold.behind(4 * SEC, null)).toBeNull();
+  });
+
+  // 1 January 2027: a quiet camera far away said "Boxes behind" for minutes. One look in four waited behind a 4K key picture.
+  it('says nothing for the few boxes behind each large key picture, and forgets old lags', () => {
+    const hold = holding(100 * MS, 50 * MS);
+    for (let second = 0; second < 40; second++) hold.observe(second % 4 ? 100 * MS : SEC, second * SEC);
+    expect(hold.needed).toBe(1_100 * MS);
+    expect(hold.behind(40 * SEC, null)).toBeNull();
+    for (let second = 40; second < 71; second++) hold.observe(100 * MS, second * SEC);
+    expect(hold.needed).toBe(200 * MS);
+    for (let second = 71; second < 90; second++) hold.observe(900 * MS, second * SEC);
+    expect(hold.behind(90 * SEC, null)).toBe(1_000 * MS);
   });
 
   it('says boxes are behind when no sample comes for moving tracks for longer than the hold and a lost track', () => {

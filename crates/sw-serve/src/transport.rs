@@ -184,6 +184,7 @@ impl Server {
             remote,
             tunnel: Arc::new(crate::tunnel::Tunnel::load(data)),
             plus: Arc::new(crate::plus::Plus::load(data)),
+            down_watch: crate::down_watch::DownWatcher::load(data),
             operations: Arc::new(Semaphore::new(16)),
             origin: origin.origin().ascii_serialization(),
             listen: address,
@@ -503,11 +504,13 @@ pub(crate) fn public_router(state: Arc<Shared>) -> Router {
 }
 
 impl Server {
-    /// Release the automatic router mapping and tell connected apps goodbye during clean shutdown.
+    /// Release the automatic router mapping and tell connected apps, and our service when it waits for signs of life,
+    /// goodbye during clean shutdown.
     pub async fn stop_outside_access(&self) {
         tokio::join!(
             self.state.remote.stop_outside(),
-            self.state.tunnel.say_goodbye()
+            self.state.tunnel.say_goodbye(),
+            self.state.down_watch.say_goodbye(&self.state.remote)
         );
     }
 
@@ -557,6 +560,7 @@ impl Server {
         let state = self.state.clone();
         tasks.spawn(async move { state.plus.run(&state.remote).await });
         tasks.spawn(crate::own_name::run(self.state.clone()));
+        tasks.spawn(crate::down_watch::run(self.state.clone()));
         let mut renewal = tokio::time::interval_at(
             tokio::time::Instant::now() + Duration::from_secs(3600),
             Duration::from_secs(3600),

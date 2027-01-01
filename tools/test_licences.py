@@ -108,6 +108,13 @@ class Planted(unittest.TestCase):
         with self.assertRaisesRegex(licences.Problem, "web/src/new.woff2"):
             licences.files(self.root, ["web/src"], [])
 
+    def test_only_what_a_release_script_made_is_passed_over(self):
+        self.write("app/ServerRelease/build/new.woff2", "")
+        self.assertEqual(licences.files(self.root, ["app"], []), [])
+        self.write("app/build/new.woff2", "")
+        with self.assertRaisesRegex(licences.Problem, "app/build/new.woff2"):
+            licences.files(self.root, ["app"], [])
+
 
 class Texts(unittest.TestCase):
     def test_a_licence_file_is_named_and_an_unknown_one_is_not(self):

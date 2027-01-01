@@ -35,6 +35,8 @@ export const LOST_TRACK_US = 1_000_000;
 const LAG_LIMIT_US = 10_000_000;
 /** Lags kept for the percentile. */
 const LAGS = 128;
+/** How long a lag counts: with one look a second, 128 of them are over two minutes and say nothing about now. */
+const LAG_WINDOW_US = 30_000_000;
 /** Lags seen before a hold that has reached its target counts as settled. */
 const SETTLE_LAGS = 4;
 
@@ -43,29 +45,38 @@ export class HoldNeed {
   private period = 0;
   private seed = 0;
   private lag = 0;
-  private readonly lags: number[] = [];
+  private middle = 0;
+  private lags: { lag: number; at: number }[] = [];
 
   /** The lane's Timing: the detector period and the analysis delay (zero period: no analysis, nothing to hold for). */
   timing(periodUs: number, delayUs: number) {
     this.period = periodUs;
-    this.seed = this.lag = periodUs ? delayUs : 0;
-    this.lags.length = 0;
+    this.seed = this.lag = this.middle = periodUs ? delayUs : 0;
+    this.lags = [];
   }
 
   /**
    * How late one Tracks record came: its arrival against its picture time, on the server's clock. Only genuine records
-   * (a lane keeps the seed after a reset key out), each counted however late it is, up to LAG_LIMIT_US.
+   * (a lane keeps the seed after a reset key out), each counted however late it is, up to LAG_LIMIT_US,
+   * for LAG_WINDOW_US from `now`.
    */
-  observe(lagUs: number) {
+  observe(lagUs: number, now: number) {
     if (!this.period || lagUs < 0) return;
-    this.lags.push(Math.min(lagUs, LAG_LIMIT_US));
+    this.lags = this.lags.filter(({ at }) => at > now - LAG_WINDOW_US);
+    this.lags.push({ lag: Math.min(lagUs, LAG_LIMIT_US), at: now });
     if (this.lags.length > LAGS) this.lags.shift();
-    const sorted = Float64Array.from(this.lags).sort();
+    const sorted = Float64Array.from(this.lags, ({ lag }) => lag).sort();
     this.lag = sorted[Math.ceil(sorted.length * 0.95) - 1] ?? this.seed;
+    this.middle = sorted[Math.ceil(sorted.length / 2) - 1] ?? this.seed;
   }
 
   /** One period plus the lag, uncapped; none without analysis. */
   get needed() { return this.period ? this.period + this.lag : 0; }
+  /**
+   * What the boxes need most of the time. On a long line the few behind each large key picture come late, and so do the
+   * pictures around them: the boxes aren't behind for that. The apps have the same rule.
+   */
+  get usual() { return this.period ? this.period + this.middle : 0; }
   /** Lags observed since the lane's Timing. */
   get observed() { return this.lags.length; }
 }
@@ -98,7 +109,7 @@ export class LiveHold {
    * starts its second again.
    */
   check(now: number) {
-    if (this.drawing && this.presenting && this.needed > this.cap) this.overSince ??= now;
+    if (this.drawing && this.presenting && this.need.usual > this.cap) this.overSince ??= now;
     else this.overSince = undefined;
   }
 
@@ -160,7 +171,7 @@ export class LiveHold {
   }
 
   /**
-   * How far behind the view's boxes are, or null when they are not: the hold they need, once it has been
+   * How far behind the view's boxes are, or null when they are not: the hold they need most of the time, once it has been
    * past the cap (0.4 s, or what memory carries) for a second; or, given `lateUs` (how old the newest sample of the view's moving tracks is, on the
    * server's clock, or null with none), that age once it is past the hold and a lost track's second. Null while the
    * view draws no boxes or presents no live pictures.
@@ -168,8 +179,7 @@ export class LiveHold {
   behind(now: number, lateUs: number | null): number | null {
     if (!this.drawing || !this.presenting) return null;
     this.check(now);
-    const needed = this.needed;
-    if (this.overSince !== undefined && now - this.overSince >= BEHIND_AFTER_US) return needed;
+    if (this.overSince !== undefined && now - this.overSince >= BEHIND_AFTER_US) return this.need.usual;
     if (lateUs !== null && lateUs > this.current + LOST_TRACK_US) return lateUs;
     return null;
   }

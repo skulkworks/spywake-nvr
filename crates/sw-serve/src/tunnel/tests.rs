@@ -35,10 +35,13 @@ pub(crate) struct Names {
     /// Whether alerts and passes need Spywake+, once there is such a thing, and what is said about a key.
     pub(crate) plus: Option<bool>,
     pub(crate) key: Option<(u16, Value)>,
+    /// Whether there are emails when a server is down, and the addresses this one has them sent to.
+    pub(crate) mails: bool,
+    pub(crate) watched: Option<Vec<Value>>,
     /// The passes were stopped, by a copy of this server that has taken over: 409 until the owner turns it on again.
     stopped: bool,
     /// How long each answer takes.
-    slow: Duration,
+    pub(crate) slow: Duration,
     /// How often a server looked whether there is a relay, and whether the answer is no.
     looked: usize,
     none_yet: bool,
@@ -71,6 +74,14 @@ async fn answer(names: Service, request: Request) -> Response {
             Some(required) => Json(json!({ "required": required })).into_response(),
         };
     }
+    if path == "/v1/watch" {
+        assert!(!parts.headers.contains_key("x-sw-signature"));
+        return match names.mails {
+            _ if names.down => StatusCode::SERVICE_UNAVAILABLE.into_response(),
+            true => Json(json!({})).into_response(),
+            false => StatusCode::NOT_FOUND.into_response(),
+        };
+    }
     names
         .asked
         .push((format!("{} {path}", parts.method), body.clone()));
@@ -88,6 +99,9 @@ async fn answer(names: Service, request: Request) -> Response {
         }
         let (status, answer) = names.key.clone().unwrap_or((422, Value::Null));
         return (StatusCode::from_u16(status).unwrap(), Json(answer)).into_response();
+    }
+    if path == format!("/v1/names/{ID}/watch") || path == format!("/v1/names/{ID}/alive") {
+        return watch(&mut names, covered, &parts.method, path, &body);
     }
     assert_eq!(path, format!("/v1/names/{ID}/relay-passes"));
     if parts.method == Method::DELETE {
@@ -119,6 +133,35 @@ async fn answer(names: Service, request: Request) -> Response {
         "expires_at": now() + expires, "renew_at": now() + renew,
     }))
     .into_response()
+}
+
+fn watch(names: &mut Names, covered: bool, method: &Method, path: &str, body: &Value) -> Response {
+    if *method == Method::DELETE {
+        names.watched = None;
+        return StatusCode::NO_CONTENT.into_response();
+    }
+    if !names.mails {
+        return StatusCode::NOT_FOUND.into_response();
+    }
+    if !covered {
+        return StatusCode::PAYMENT_REQUIRED.into_response();
+    }
+    if *method == Method::PUT {
+        let waiting = |address| json!({ "address": address, "confirmed": false, "waiting": true });
+        names.watched = Some(
+            body["addresses"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(waiting)
+                .collect(),
+        );
+    }
+    match &names.watched {
+        None => StatusCode::NOT_FOUND.into_response(),
+        Some(_) if path.ends_with("/alive") => StatusCode::NO_CONTENT.into_response(),
+        Some(addresses) => Json(json!({ "addresses": addresses })).into_response(),
+    }
 }
 
 pub(crate) struct Home {

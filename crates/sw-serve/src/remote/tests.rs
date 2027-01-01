@@ -83,6 +83,9 @@ async fn fake(State(fake): State<Arc<Fake>>, request: Request) -> Response {
         return Json(json!({ "id": ID, "recovery_set": true })).into_response();
     }
 
+    if path == "/v1/watch" {
+        return StatusCode::NOT_FOUND.into_response();
+    }
     if path.starts_with("/v1/names/") {
         let operation = path.strip_prefix(&format!("/v1/names/{ID}")).unwrap();
         if operation == "/rebind" {

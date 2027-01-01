@@ -526,6 +526,23 @@ export type Discovery = {
 
 export type DiscoveryMethod = ("onvif" | "bonjour" | "subnet");
 
+export type DownWatch = {
+  addresses: Array<DownWatchAddress>;
+  enabled: boolean;
+  offered: boolean;
+  problem?: DownWatchProblem;
+  version: Version;
+};
+
+export type DownWatchAddress = {
+  address: string;
+  state?: DownWatchState;
+};
+
+export type DownWatchProblem = ("needs_plus" | "unreachable" | "switched_off");
+
+export type DownWatchState = ("confirmed" | "waiting" | "not_sent");
+
 export type EffectiveAnalysis = {
   analysis_version: Version;
   camera_analysis_version: Version;
@@ -1718,6 +1735,12 @@ export type PutCredential = {
   name: string;
   password?: string | null;
   username: string;
+};
+
+export type PutDownWatch = {
+  addresses?: Array<string>;
+  again?: string;
+  enabled: boolean;
 };
 
 export type PutGrant = {

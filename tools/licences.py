@@ -343,7 +343,9 @@ def swift(root, lock, manifests, who, hint):
 
 def walk(folder):
     for place, folders, files in os.walk(folder):
-        folders[:] = [f for f in folders if f not in ("node_modules", ".build", "test-results")]
+        # What a release script made was checked as it was built.
+        made = ("build",) if Path(place).name in ("ServerRelease", "MacRelease") else ()
+        folders[:] = [f for f in folders if f not in ("node_modules", ".build", "test-results", *made)]
         yield from (Path(place) / name for name in files if name != ".DS_Store")
 
 

@@ -1,6 +1,7 @@
 //! Authenticated HTTPS and owner-only local control transports.
 #![deny(missing_docs)]
 
+mod down_watch;
 mod own_name;
 mod plus;
 mod remote;
@@ -212,6 +213,8 @@ struct Shared {
     tunnel: Arc<tunnel::Tunnel>,
     /// The key for Spywake+, and how it stands.
     plus: Arc<plus::Plus>,
+    /// The email our service sends when this server is down.
+    down_watch: down_watch::DownWatcher,
     operations: Arc<Semaphore>,
     origin: String,
     /// The address the TLS listener is bound to, as `GET /v0/server-settings` reports it.
@@ -231,6 +234,15 @@ struct Shared {
     #[cfg(feature = "test-fixtures")]
     fixtures: std::path::PathBuf,
 }
+/// What emails call the server: its computer's name, as `GET /v0/info` gives it to the apps and the web, or the name in its
+/// address. An address that is only a number is no name.
+pub fn server_name(computer: Option<String>, origin: &url::Url) -> Option<String> {
+    computer.or_else(|| match origin.host() {
+        Some(url::Host::Domain(name)) if name != "localhost" => Some(name.to_owned()),
+        _ => None,
+    })
+}
+
 pub use transport::{CameraOverlayRead, OverlayRefreshes, Server, local_request, offline_request};
 
 /// Orders a notification channel's removal with its deliveries. Awaited with the channel's ID before the removal

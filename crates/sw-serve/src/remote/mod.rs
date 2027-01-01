@@ -1,11 +1,13 @@
 mod acme;
 mod dns;
 pub(crate) mod names;
+pub(crate) use names::Names;
 pub(crate) use names::passes::Passes;
 pub(crate) use names::plus::{Answer, Standing};
 pub use names::push::{
     PushDelivery, PushEnvironment, PushError, PushOutcome, PushRelay, send_push,
 };
+pub(crate) use names::watch::{About, Watched, WatchedAddress};
 mod outside;
 mod own;
 pub(crate) use own::{Ending, Issuing};
@@ -1278,6 +1280,12 @@ pub(crate) fn now() -> i64 {
 pub(crate) async fn plus_required(remote: &Remote) -> Result<Option<bool>> {
     let (base, _) = remote.state().settings.endpoints()?;
     names::plus::required(&name_client()?, &base).await
+}
+
+/// Whether the names service can send an email when a server is down, as it says it to anybody.
+pub(crate) async fn watch_offered(remote: &Remote) -> Result<bool> {
+    let (base, _) = remote.state().settings.endpoints()?;
+    names::watch::offered(&name_client()?, &base).await
 }
 
 /// The address this computer has at home. `default` is the one traffic leaves from, which is a tunnel's while a VPN

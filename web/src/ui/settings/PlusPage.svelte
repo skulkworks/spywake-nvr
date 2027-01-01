@@ -12,6 +12,8 @@
   import { useSession } from '../session-context';
   import ConfirmSheet from './ConfirmSheet.svelte';
   import { useSettings } from './context';
+  import DownEmails from './DownEmails.svelte';
+  import { DOWN_WATCH_CAPABILITY, downWatch, KEY_GOES_TEXT } from './down-watch';
   import { isForbidden } from './engine';
   import type { RowLine as Line } from './lines';
   import {
@@ -190,6 +192,7 @@
         </SettingsRow>
       </SettingsGroup>
     {/if}
+    {#if $recorder?.info.capabilities.includes(DOWN_WATCH_CAPABILITY)}<DownEmails {writable} {online} />{/if}
   {:else}
     <p class="help" role="status">Checking…</p>
   {/if}
@@ -199,6 +202,7 @@
   <ConfirmSheet name="remove-plus" title="Remove this key?" confirm="Remove" onconfirm={remove} oncancel={() => { asking = null; }}>
     <p>{REMOVE_TEXT}</p>
     {#if goesText($ownName)}<p>{goesText($ownName)}</p>{/if}
+    {#if $downWatch?.enabled}<p>{KEY_GOES_TEXT}</p>{/if}
     {#if isOwnHost($ownName, location.hostname)}<p>{LEAVES_TEXT}</p>{/if}
   </ConfirmSheet>
 {:else if asking}

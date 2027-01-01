@@ -150,10 +150,13 @@ async fn feed(w: &mut Writer, record: axum::body::Bytes) -> Result<()> {
 async fn flush(w: &mut Writer) -> Result<()> {
     in_time(w.flush()).await
 }
+/// How long one write may take. On a long line a 4K key picture can take 7 s after a loss; cut off then, the viewer
+/// connects again and the same large pictures start over.
+const WRITE_LIMIT: Duration = Duration::from_secs(10);
 async fn in_time(
     written: impl Future<Output = std::result::Result<(), axum::Error>>,
 ) -> Result<()> {
-    timeout(Duration::from_secs(3), written)
+    timeout(WRITE_LIMIT, written)
         .await
         .map_err(|_| Error::Unavailable)?
         .map_err(|_| Error::Unavailable)
@@ -1422,6 +1425,21 @@ impl Session {
 mod stored_tests;
 #[cfg(test)]
 mod tracks_tests;
+#[cfg(test)]
+mod write_tests {
+    use super::*;
+
+    /// A viewer on a long line lost its connection, and all its pictures with it, over one slow key picture.
+    #[tokio::test(start_paused = true)]
+    async fn a_slow_picture_keeps_its_connection_and_a_stuck_one_does_not() {
+        let after = |seconds| async move {
+            tokio::time::sleep(Duration::from_secs(seconds)).await;
+            Ok(())
+        };
+        assert!(in_time(after(7)).await.is_ok());
+        assert!(in_time(after(11)).await.is_err());
+    }
+}
 #[cfg(test)]
 mod live_tests {
     use super::*;

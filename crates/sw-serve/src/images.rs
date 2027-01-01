@@ -36,6 +36,8 @@ const PICTURE_EXACT_CACHE_CONTROL: &str = "private, max-age=604800";
 const PICTURE_NEAREST_CACHE_CONTROL: &str = "private, no-cache";
 const PICTURES_CACHE_CONTROL: &str = "private, no-cache";
 const X_PICTURE_US: HeaderName = HeaderName::from_static("x-picture-us");
+/// The part of a notification's picture that it is about, for its small thumbnail.
+const X_SUBJECT_REGION: HeaderName = HeaderName::from_static("x-subject-region");
 const X_STILL_US: HeaderName = HeaderName::from_static("x-still-us");
 const X_SNAPSHOT_RENDITION: HeaderName = HeaderName::from_static("x-snapshot-rendition");
 
@@ -376,30 +378,75 @@ pub(crate) async fn notification(
         .run_picture_read(move || {
             let reader = (routes.reader)().map_err(map_store_error)?;
             if picture.subject {
-                reader.snapshot_subject_image(picture.snapshot)
-            } else {
-                // A notification opens to the width of a phone, so not the 320-wide still the channels attach.
-                reader.snapshot_image(picture.snapshot, Some(640))
+                let image = reader
+                    .snapshot_subject_image(picture.snapshot)
+                    .map_err(map_store_error)?;
+                return Ok(image.map(|image| (image, None)));
             }
-            .map_err(map_store_error)
+            // A notification opens to the width of a phone, so not the 320-wide still the channels attach.
+            let image = reader
+                .snapshot_image(picture.snapshot, Some(640))
+                .map_err(map_store_error)?;
+            // The picture goes out without it rather than not at all.
+            let boxes = reader.snapshot_boxes(picture.snapshot).unwrap_or_default();
+            let region = boxes.and_then(|boxes| around(&boxes)).or_else(|| {
+                let crop = reader.snapshot_subject_region(picture.snapshot);
+                crop.unwrap_or_default().map(unpadded)
+            });
+            Ok(image.map(|image| (image, region)))
         })
         .await;
     check().await?;
-    let image = match image {
+    let (image, region) = match image {
         Err(busy @ Error::Rule("rate_limited")) => return Err(busy),
-        Ok(Some(image)) if image.bytes.len() <= MAX_NOTIFICATION_PICTURE => image,
+        Ok(Some((image, region))) if image.bytes.len() <= MAX_NOTIFICATION_PICTURE => {
+            (image, region)
+        }
         _ => return Err(missing()),
     };
     let content_type = HeaderValue::from_str(&image.media_type).map_err(|_| missing())?;
+    let region = region
+        .map(|[x, y, w, h]| format!("{x:.4}, {y:.4}, {w:.4}, {h:.4}"))
+        .and_then(|region| HeaderValue::from_str(&region).ok())
+        .map(|region| [(X_SUBJECT_REGION, region)]);
     Ok((
         [
             (header::CONTENT_TYPE, content_type),
             (header::CONTENT_LENGTH, image.bytes.len().into()),
             (header::CACHE_CONTROL, HeaderValue::from_static("no-store")),
         ],
+        region,
         image.bytes,
     )
         .into_response())
+}
+
+/// The smallest part of a picture that holds the boxes stored with it (16-bit fractions), as `[x, y, width, height]` in
+/// fractions: those active at that moment, or all when none is. As the subject crop, without its room around them.
+fn around(boxes: &str) -> Option<[f64; 4]> {
+    #[derive(serde::Deserialize)]
+    struct Stored {
+        x: u16,
+        y: u16,
+        width: u16,
+        height: u16,
+        #[serde(default)]
+        active: bool,
+    }
+    let mut boxes: Vec<Stored> = serde_json::from_str(boxes).ok()?;
+    if boxes.iter().any(|b| b.active) {
+        boxes.retain(|b| b.active);
+    }
+    let left = boxes.iter().map(|b| b.x).min()?;
+    let top = boxes.iter().map(|b| b.y).min()?;
+    let right = boxes.iter().map(|b| b.x.saturating_add(b.width)).max()?;
+    let bottom = boxes.iter().map(|b| b.y.saturating_add(b.height)).max()?;
+    Some([left, top, right - left, bottom - top].map(|v| f64::from(v) / f64::from(u16::MAX)))
+}
+
+/// A subject crop's region without the room it has on each side, a sixth of it at least.
+fn unpadded([x, y, w, h]: [f64; 4]) -> [f64; 4] {
+    [x + w / 6.0, y + h / 6.0, w * 2.0 / 3.0, h * 2.0 / 3.0]
 }
 
 /// Asks for the main-stream rendition of snapshot `uuid` on `camera`: `Ok(Ok(()))` once it is stored, within
@@ -1442,9 +1489,22 @@ mod tests {
                 full(limit),
                 full(above),
                 full(Uuid::new_v4()),
+                full(cropped),
             ])
             .await;
         let authorization = |n: &Notified, i: usize| format!("Spywake-Picture {}", n.sent[i].1);
+
+        // The whole picture says which part of it is meant, for the thumbnail: here by its crop, as no boxes are stored with
+        // it. The crop itself has nothing to say.
+        for (i, region) in [
+            (0, None),
+            (1, None),
+            (5, Some("0.1833, 0.1833, 0.3333, 0.3333")),
+        ] {
+            let reply = h.get_from(1, &authorization(&n, i), &n.sent[i].0).await;
+            assert_eq!(reply.status, 200, "{i}");
+            assert_eq!(reply.header("x-subject-region"), region, "{i}");
+        }
 
         // The event's still at 640 wide, else the widest stored, or its crop.
         for (i, media_type, bytes) in [
@@ -1513,6 +1573,27 @@ mod tests {
             let reply = h.get_from(3, &authorization(&n, 0), target).await;
             assert_eq!(reply.status, 401, "{target}");
         }
+    }
+
+    #[test]
+    fn a_thumbnail_is_about_the_boxes_active_at_that_moment() {
+        let stored = |x, y, active| {
+            format!(
+                r#"{{"track_id":"t","class":1,"x":{x},"y":{y},"width":13107,"height":6553,"active":{active}}}"#
+            )
+        };
+        let list = |items: &[String]| format!("[{}]", items.join(","));
+        let rounded = |boxes: &str| around(boxes).map(|r| r.map(|v| (v * 100.0).round() / 100.0));
+        let (car, person) = (stored(0, 32768, false), stored(39321, 6553, true));
+        assert_eq!(
+            rounded(&list(&[car.clone(), person.clone()])),
+            Some([0.6, 0.1, 0.2, 0.1])
+        );
+        assert_eq!(
+            rounded(&list(&[car, person]).replace("true", "false")),
+            Some([0.0, 0.1, 0.8, 0.5])
+        );
+        assert_eq!((around("[]"), around("?")), (None, None));
     }
 
     /// Guesses never reach the picture store, and are limited with every other refused credential.

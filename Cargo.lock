@@ -4790,7 +4790,7 @@ dependencies = [
 
 [[package]]
 name = "sw-serve"
-version = "0.9.5"
+version = "0.9.6"
 dependencies = [
  "async-trait",
  "axum",
@@ -4841,7 +4841,7 @@ dependencies = [
 
 [[package]]
 name = "sw-server"
-version = "0.9.5"
+version = "0.9.6"
 dependencies = [
  "anyhow",
  "axum",

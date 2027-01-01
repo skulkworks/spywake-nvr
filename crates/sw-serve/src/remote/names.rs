@@ -2,6 +2,7 @@ pub(super) mod own;
 pub(super) mod passes;
 pub(super) mod plus;
 pub(super) mod push;
+pub(super) mod watch;
 
 use super::{Fault, NAMES_DOMAIN, Result, private_load, private_save};
 use axum::http::{Method, StatusCode, header};
@@ -197,6 +198,9 @@ impl Names {
             StatusCode::OK if matches!(suffix, "/dns" | "/relay-passes") => Ok(response),
             StatusCode::CONFLICT if suffix == "/relay-passes" => Err(Fault::Stopped),
             StatusCode::PAYMENT_REQUIRED => Err(Fault::NeedsPlus),
+            StatusCode::OK | StatusCode::NOT_FOUND if matches!(suffix, "/watch" | "/alive") => {
+                Ok(response)
+            }
             // Each of them says something about the key, or the chosen name.
             StatusCode::OK
             | StatusCode::CONFLICT
