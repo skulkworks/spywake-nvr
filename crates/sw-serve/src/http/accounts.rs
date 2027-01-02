@@ -1,7 +1,7 @@
 //! Password sign-in and account email requests. Secret actions never reserve an idempotency receipt.
 use super::*;
 use std::net::IpAddr;
-use sw_control::accounts::{LinkPurpose, PasswordLink, SignIn, SignedIn};
+use sw_control::accounts::{LinkPurpose, PasswordLink, Place, SignIn, SignedIn};
 use sw_notify::AccountEmail;
 
 const SIGN_IN: &str = "/v0/sign-in";
@@ -77,16 +77,24 @@ fn require_origin(has_origin: bool) -> Result<()> {
     }
 }
 
-/// Whether the caller is on the home's own network. One that came through the tunnel never is, wherever it stands.
-fn from_home(s: &Shared, peer: &Peer) -> bool {
-    let Some(ip) = peer.ip().map(|ip| ip.to_canonical()) else {
-        return false;
-    };
+/// Whether the address is this computer's own or one of Tailscale's.
+fn own_network(ip: IpAddr) -> bool {
     let tailscale = match ip {
         IpAddr::V4(ip) => ip.octets()[0] == 100 && ip.octets()[1] & 0xc0 == 64,
         IpAddr::V6(ip) => ip.segments()[..3] == [0xfd7a, 0x115c, 0xa1e0],
     };
-    !tailscale && !ip.is_loopback() && (s.lan_peer.read().unwrap_or_else(|e| e.into_inner()))(ip)
+    tailscale || ip.is_loopback()
+}
+
+/// Whether the caller is on the home's own network. One that came through the tunnel never is, wherever it stands. Nor is
+/// one with the router's own address: some routers give it to every caller they let in from outside.
+fn from_home(s: &Shared, peer: &Peer) -> bool {
+    let Some(ip) = peer.ip().map(|ip| ip.to_canonical()) else {
+        return false;
+    };
+    !own_network(ip)
+        && (s.lan_peer.read().unwrap_or_else(|e| e.into_inner()))(ip)
+        && !(s.router_peer.read().unwrap_or_else(|e| e.into_inner()))(ip)
 }
 
 /// Whether a password alone is enough: from home, at the configured address, or at the server's name while that leads
@@ -98,6 +106,21 @@ fn at_home(s: &Shared, peer: &Peer) -> bool {
         _ => false,
     };
     address && from_home(s, peer)
+}
+
+/// The place whose count of an account's failures this caller's belong to. Only the connection decides, never anything
+/// the request says, and whoever isn't known to be at home or in the owner's network is a stranger: also somebody at home
+/// who uses the server's name while outside access is on, since some routers give callers from outside a home address.
+fn place(s: &Shared, peer: &Peer) -> Place {
+    if at_home(s, peer) {
+        return Place::Home;
+    }
+    match peer {
+        Peer::Tls(ip) | Peer::Named { ip, .. } if own_network(ip.to_canonical()) => {
+            Place::OwnNetwork
+        }
+        _ => Place::Elsewhere,
+    }
 }
 
 fn link_email(origin: &str, link: &PasswordLink, purpose: LinkPurpose) -> AccountEmail {
@@ -279,7 +302,7 @@ pub(super) async fn process(
             if matches!(delivery, Delivery::Cookie) {
                 require_origin(has_origin)?;
             }
-            let home = at_home(&s, &peer);
+            let place = place(&s, &peer);
             let can_mail = mail.is_some();
             let device = name.clone();
             let permit = s
@@ -288,7 +311,7 @@ pub(super) async fn process(
                 .try_acquire_owned()
                 .map_err(|_| Error::Throttled(1))?;
             let check = s
-                .read(move |c| c.start_password_sign_in(&email, &source))
+                .read(move |c| c.start_password_sign_in(&email, &source, place))
                 .await?;
             let checked = tokio::task::spawn_blocking(move || {
                 let _permit = permit;
@@ -297,7 +320,7 @@ pub(super) async fn process(
             .await
             .map_err(|_| Error::Unavailable)??;
             let sign_in = s
-                .database(move |c| c.password_sign_in(checked, name, delivery, home, can_mail))
+                .database(move |c| c.password_sign_in(checked, name, delivery, can_mail))
                 .await
                 .map_err(sign_in_email_error)?;
             match sign_in {
@@ -322,8 +345,9 @@ pub(super) async fn process(
         }
         VERIFY => {
             let code = input.json()?;
+            let place = place(&s, &peer);
             let device = s
-                .database(move |c| c.verify_sign_in(code, &source, has_origin))
+                .database(move |c| c.verify_sign_in(code, &source, place, has_origin))
                 .await?;
             signed_in(&s, mail, device, false)
         }

@@ -174,12 +174,14 @@ export function showingAfter(was: Showing, event: ShowingEvent, nowMs: number): 
 
 /**
  * `playing`: footage plays (not paused, not ended), or the picture is live. `held`: a drag on the bar, the keyboard's
- * focus in it, or its menu or that one's sheet open. `buttons`: on a live picture under a finger it comes and goes with
- * the buttons over the picture, which show or don't; null anywhere else.
+ * focus in it, or its menu or that one's sheet open. `buttons`: it comes and goes with the buttons over the picture, which
+ * show or don't: on a live picture under a finger (`touch`), and wherever a mouse is over the picture. Null where it has
+ * its own time.
  */
-export function barShows(showing: Showing, on: { readonly playing: boolean; readonly held: boolean; readonly buttons?: boolean | null }, nowMs: number): boolean {
+export function barShows(showing: Showing, on: { readonly playing: boolean; readonly held: boolean; readonly buttons?: boolean | null; readonly touch?: boolean }, nowMs: number): boolean {
   if (on.held || showing.message || nowMs < showing.keyUntilMs) return true;
-  if (on.buttons != null) return on.buttons && !showing.pressed;
+  if (on.buttons != null && on.touch) return on.buttons && !showing.pressed;
+  if (on.buttons != null && showing.over) return on.buttons;
   return (showing.over || showing.tapped) && (!on.playing || nowMs < showing.untilMs);
 }
 
@@ -190,6 +192,7 @@ export class BarShowing {
   /** The picture it has a place on, or null. */
   private place: 'recorded' | 'live' | null = null;
   private buttons: boolean | null = null;
+  private touch = false;
   private up = false;
   private cancel?: () => void;
   private point: { x: number; y: number } | null = null;
@@ -225,6 +228,7 @@ export class BarShowing {
     this.playing = on.playing;
     this.place = place;
     this.buttons = on.buttons ?? null;
+    this.touch = on.touch ?? false;
     this.look();
   }
 
@@ -233,7 +237,7 @@ export class BarShowing {
     this.cancel?.();
     this.cancel = undefined;
     const now = this.clock.now();
-    const shown = barShows(this.state, { playing: this.playing, held: this.held(), buttons: this.buttons }, now);
+    const shown = barShows(this.state, { playing: this.playing, held: this.held(), buttons: this.buttons, touch: this.touch }, now);
     const next = [this.state.keyUntilMs, this.state.untilMs].filter((at) => at > now);
     if (shown && next.length > 0) {
       this.cancel = this.clock.after(Math.min(...next) - now, () => {

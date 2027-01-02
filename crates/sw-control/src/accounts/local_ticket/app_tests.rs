@@ -694,7 +694,7 @@ fn each_kind_of_ticket_counts_its_failures_apart() {
         );
         assert_eq!(
             matches!(
-                f.c.start_password_sign_in(EMAIL, SOURCE),
+                f.c.start_password_sign_in(EMAIL, SOURCE, Place::Home),
                 Err(Error::Throttled(_))
             ),
             open

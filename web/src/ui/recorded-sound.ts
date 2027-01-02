@@ -12,7 +12,7 @@ export const WITH_SOUND = 'With sound';
 export const NO_SOUND_IN_CLIP = 'No sound was recorded here.';
 /** At the end of what is said about a clip that was asked for with sound and came without. */
 export const WITHOUT_SOUND = ' · without sound';
-export const SEND_SOUND_NOTE = 'Recording what people say, and passing it on, is illegal in some places.';
+export const SEND_SOUND_NOTE = 'Check your local laws on recording before you share video or sound of other people.';
 export const LINK_HAS_SOUND = 'With sound.';
 export const ADDING_SOUND = 'If it has a microphone, it starts off. You can turn it on on the camera’s page.';
 export const BACKUP_SOUND_TITLE = 'Include sound';

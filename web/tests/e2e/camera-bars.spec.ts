@@ -214,13 +214,13 @@ test.describe('the camera screen’s bars and panels', () => {
     }
   });
 
-  test('on a phone held sideways the row is the Mac’s order, the state last, and the timeline starts down', async ({ browser }) => {
+  test('on a phone held sideways the row is the Mac’s order, the stream and the state before the tools, and the timeline starts down', async ({ browser }) => {
     const { context, page } = await open(browser, `/camera/${id}`, { width: 844, height: 390 }, true);
     const order = await page.evaluate(() => [['stream', '[data-stream-chip]'], ['boxes', '[data-boxes-button]'], ['performance', '[data-performance-button]'],
       ['full screen', '[data-full-screen-button]'], ['timeline', '[data-timeline-button]'], ['state', '[data-state-chip]']]
       .flatMap(([name, s]) => { const e = document.querySelector(`.overlay ${s}`); return e ? [{ name, x: e.getBoundingClientRect().x }] : []; })
       .sort((a, b) => a.x - b.x).map((e) => e.name));
-    expect(order.filter((name) => name !== 'full screen')).toEqual(['stream', 'boxes', 'performance', 'timeline', 'state']);
+    expect(order.filter((name) => name !== 'full screen')).toEqual(['stream', 'state', 'boxes', 'performance', 'timeline']);
     await expect(screen(page)).toHaveAttribute('data-panel', 'down');
     expect(params(page)).toBe('');
     await context.close();
@@ -235,10 +235,14 @@ test.describe('the camera screen’s bars and panels', () => {
       .sort((a, b) => a.x - b.x).map((e) => e.name.replace(/( ·)?\s*\d+$/, '')));
     expect(await order()).toEqual(['Spywake', 'Camera settings', 'Cameras', 'Events', 'Boxes', 'Performance figures', 'Full screen', 'Timeline', 'Events']);
     await expect(bar.getByRole('link', { name: 'Cameras' })).toHaveAttribute('aria-current', 'true');
-    // Under it: back and the name on the left, the stream and the state on the right.
-    const row = await page.evaluate(() => ['.back', '[data-switcher-button]', '[data-stream-chip]', '[data-state-chip]']
-      .map((s) => document.querySelector(`.overlay ${s}`)!.getBoundingClientRect().x));
-    expect([...row].sort((a, b) => a - b)).toEqual(row);
+    // The stream and the state beside the tools, in the middle of their height; under the bar back and the name alone.
+    const row = await page.evaluate(() => ['[data-stream-chip]', '[data-state-chip]', '.bar-group'].map((s) => {
+      const box = document.querySelector(`[data-camera-bar] ${s}`)!.getBoundingClientRect();
+      return { x: box.x, middle: (box.top + box.bottom) / 2 };
+    }));
+    expect(row.map(({ x }) => x)).toEqual(row.map(({ x }) => x).sort((a, b) => a - b));
+    for (const { middle } of row) expect(middle).toBeCloseTo(row[0].middle, 0);
+    await expect(page.locator('.overlay .chip')).toHaveCount(0);
     // The events button stays where it is as it is pressed.
     const at = await eventsButton(page).boundingBox();
     await eventsButton(page).click();

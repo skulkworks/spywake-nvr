@@ -31,6 +31,25 @@
     { "why": "the timeline has them", "recorded": true, "timeline": true, "playable": true, "clip": true, "snapshot": true, "save": true, "bar": [] },
     { "why": "live with the timeline on", "recorded": false, "timeline": true, "playable": true, "clip": false, "snapshot": true, "save": true, "bar": [] }
   ],
+  "top": {
+    "about": "The chips over an open camera's picture (the stream, and Live or Recorded) and the camera's own text there. place: bar is beside the tools in the bar over the picture, short the same without the word Recorded, row is under it after the camera's name. width is the window's, tabs the width of its Cameras and Events switch in the middle, tools from the window's right edge to the tools' left one, wide and short the chips at their widest with and without the word. clears: under which row the text at the picture's top goes, null where it stays. bar: the tools are in a bar over the picture, tools: they reach over it there, names: the row has the camera's name at its left.",
+    "gap": 8,
+    "places": [
+      { "why": "a wide window", "width": 1600, "tabs": 200, "tools": 400, "wide": 250, "short": 190, "place": "bar" },
+      { "why": "it just fits", "width": 1532, "tabs": 200, "tools": 400, "wide": 250, "short": 190, "place": "bar" },
+      { "why": "the word goes first", "width": 1531, "tabs": 200, "tools": 400, "wide": 250, "short": 190, "place": "short" },
+      { "why": "just room without the word", "width": 1412, "tabs": 200, "tools": 400, "wide": 250, "short": 190, "place": "short" },
+      { "why": "no room beside the tools", "width": 1411, "tabs": 200, "tools": 400, "wide": 250, "short": 190, "place": "row" },
+      { "why": "not measured yet", "width": 0, "tabs": 0, "tools": 0, "wide": 0, "short": 0, "place": "row" }
+    ],
+    "clears": [
+      { "why": "the chips are beside the tools", "bar": true, "tools": true, "chips": "bar", "names": true, "left": "row", "center": "bar", "right": "bar" },
+      { "why": "the chips are after the name", "bar": true, "tools": true, "chips": "row", "names": true, "left": "row", "center": "row", "right": "bar" },
+      { "why": "the tools are beside the picture", "bar": true, "tools": false, "chips": "bar", "names": true, "left": "row", "center": "bar", "right": null },
+      { "why": "one row with everything", "bar": false, "tools": true, "chips": "row", "names": true, "left": "row", "center": "row", "right": "row" },
+      { "why": "an event's player, without the name", "bar": false, "tools": true, "chips": "row", "names": false, "left": null, "center": "row", "right": "row" }
+    ]
+  },
   "stops": [
     { "why": "the camera view with the timeline off", "events": false, "timeline": false, "at": 16, "length": 16, "stop": true },
     { "why": "the camera view with the timeline on plays on", "events": false, "timeline": true, "at": 16, "length": 16, "stop": false },

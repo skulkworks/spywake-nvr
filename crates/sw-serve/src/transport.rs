@@ -164,6 +164,10 @@ impl Server {
             account_mail: RwLock::new(None),
             password_workers: Arc::new(Semaphore::new(2)),
             lan_peer: RwLock::new(|_| false),
+            #[cfg(not(test))]
+            router_peer: RwLock::new(crate::remote::is_router),
+            #[cfg(test)]
+            router_peer: RwLock::new(|_| false),
             channel_removal: RwLock::new(None),
             camera_removal: RwLock::new(None),
             live_tracks: RwLock::new(live_tracks),

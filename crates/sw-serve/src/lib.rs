@@ -201,6 +201,8 @@ struct Shared {
     account_mail: RwLock<Option<AccountMail>>,
     password_workers: Arc<Semaphore>,
     lan_peer: RwLock<fn(IpAddr) -> bool>,
+    /// Whether an address is the home router's own.
+    router_peer: RwLock<fn(IpAddr) -> bool>,
     /// Taken around a notification channel's removal; `None` until the server's notification delivery installs it.
     channel_removal: RwLock<Option<ChannelRemoval>>,
     /// Taken around a camera's removal; `None` until the server's notification delivery installs it.

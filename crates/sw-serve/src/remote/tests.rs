@@ -2540,6 +2540,23 @@ fn a_vpn_never_gives_the_name_its_own_address() {
     assert_eq!(home_address(None, all), None);
 }
 
+#[test]
+fn a_routers_address_is_told_from_the_homes_other_ones() {
+    let all = [
+        interface("bridge100", false, "192.168.64.1", false),
+        interface("en0", false, "192.168.1.6", true),
+    ];
+    for (ip, router) in [
+        ("192.168.1.1", true),
+        ("192.168.1.6", false),
+        ("192.168.1.2", false),
+        ("192.168.64.1", false),
+        ("fe80::1", false),
+    ] {
+        assert_eq!(a_router_has(&all, ip.parse().unwrap()), router, "{ip}");
+    }
+}
+
 /// What the Mac app does on a new installation: the name goes on over the owner's socket before anybody has signed in,
 /// and the owner's ticket signs a browser in there.
 #[tokio::test]

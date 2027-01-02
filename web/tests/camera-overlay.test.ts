@@ -1,5 +1,9 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { OverlayIdle, overlayIdleMs, OVERLAY_IDLE_MS, overlayShown, type OverlayView } from '../src/ui/camera-overlay';
+import { cameraTextConfig } from '../src/lib/sw/text-overlay-format';
+import { layoutText, type TextInsets } from '../src/lib/sw/text-overlays';
+import { CHIPS_GAP_PX, chipsPlace, OverlayIdle, overlayIdleMs, OVERLAY_IDLE_MS, overlayShown, textClears, type OverlayView } from '../src/ui/camera-overlay';
+import { BarShowing } from '../src/ui/play-bar';
 import { FakeClock } from './camera-fakes';
 
 function machine(reducedMotion = false) {
@@ -226,5 +230,83 @@ describe('the overlay’s idle time from the test switch', () => {
     clock.advance(1);
     expect(idle.current.shown).toBe(false);
     expect(clock.pending).toBe(0);
+  });
+});
+
+// 2 January 2027: under the pointer the camera's text jumped up for the play bar at the other side, and its date far down
+// for two rows of buttons, which stayed on for seconds after the bar had gone.
+describe('what lies over an open camera’s picture', () => {
+  const shared = JSON.parse(readFileSync(new URL('../../shared-fixtures/play-bar.json', import.meta.url), 'utf8')).top;
+  const screen = readFileSync(new URL('../src/ui/CameraScreen.svelte', import.meta.url), 'utf8');
+
+  it('the text at the picture’s foot never makes way for the play bar', () => {
+    const insets = screen.slice(screen.indexOf('const textInsets = '), screen.indexOf('sameFields(lastInsets, insets)'));
+    expect(insets).toContain('floatingBand');
+    expect(insets).not.toMatch(/bar(Lift|Up|On)/);
+  });
+
+  it('the chips stand beside the tools, or after the name, by the window’s width', () => {
+    expect(CHIPS_GAP_PX).toBe(shared.gap);
+    for (const { why, place, ...on } of shared.places) expect(chipsPlace(on), why).toBe(place);
+    // Before the tools in the bar, and before them in a row that has them too: their words never move a button.
+    expect(screen).toMatch(/streamState\(\)\}<\/div>\{\/if\}\s*\{@render tools\('bar', gear\)\}/);
+    expect(screen).toMatch(/\{@render streamState\(\)\}\s*\{@render tools\('row'\)\}/);
+  });
+
+  it('the text at its top clears only the row that lies over it', () => {
+    for (const { why, left, center, right, ...on } of shared.clears) expect(textClears(on), why).toEqual({ left, center, right });
+    const tops = (insets: Partial<TextInsets>) => layoutText({ ...cameraTextConfig('Gate', undefined, null, 'UTC'),
+      rows: ['top_left', 'top_right', 'middle_center', 'bottom_left'].map((anchor) => ({ enabled: true, template: '{name}', anchor, margin_pct: 2 })) as never },
+    { pts: 0 }, [0, 0, 1200, 700], (_, size) => ({ font: '', width: (text) => text.length * size * 0.6 }), { top: 0, right: 0, bottom: 0, left: 0, ...insets }).map(({ rect }) => rect[1]);
+    const [left, right, middle, foot] = tops({});
+    const under = tops({ rowRight: 60 });
+    expect(under[1]).toBeGreaterThan(right);
+    expect([under[0], under[2], under[3]]).toEqual([left, middle, foot]);
+    expect(tops({ rowLeft: 110 }).slice(1)).toEqual([right, middle, foot]);
+  });
+
+  /** The two as the camera screen has them, on one clock. */
+  function together(paused = false) {
+    const clock = new FakeClock(), page = { inUse: false };
+    const buttons = new OverlayIdle(({ shown }) => bar.set({ playing: !paused, here: true, buttons: shown }), false, clock, OVERLAY_IDLE_MS, () => page.inUse);
+    const bar = new BarShowing(clock, () => {}, () => false);
+    bar.set({ playing: !paused, here: true, buttons: true });
+    buttons.set({ live: !paused, paused });
+    let x = 0;
+    const move = () => { buttons.over(); bar.move(++x, 0); };
+    const leave = () => { if (!buttons.leave()) bar.tell('leave'); };
+    return { clock, page, buttons, move, leave, shown: () => [buttons.current.shown, bar.shown] };
+  }
+
+  it('the buttons and the play bar come and go together: at once as the mouse leaves, 4 s after it rests, and not under a control or a menu', () => {
+    const { clock, page, buttons, move, leave, shown } = together();
+    move();
+    expect(shown()).toEqual([true, true]);
+    clock.advance(OVERLAY_IDLE_MS - 1);
+    expect(shown()).toEqual([true, true]);
+    clock.advance(1);
+    expect(shown()).toEqual([false, false]);
+    move();
+    leave();
+    expect(shown()).toEqual([false, false]);
+    // On a button, and then with its menu open and the mouse off the picture.
+    move();
+    page.inUse = true;
+    clock.advance(60_000);
+    expect(shown()).toEqual([true, true]);
+    leave();
+    expect(shown()).toEqual([true, true]);
+    page.inUse = false;
+    buttons.look();
+    expect(shown()).toEqual([false, false]);
+  });
+
+  it('paused, both stay for as long as the mouse is over the picture, and no longer', () => {
+    const { clock, move, leave, shown } = together(true);
+    move();
+    clock.advance(60_000);
+    expect(shown()).toEqual([true, true]);
+    leave();
+    expect(shown()).toEqual([false, false]);
   });
 });

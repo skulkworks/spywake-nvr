@@ -386,7 +386,7 @@ mod tests {
             Err(Error::Throttled(_))
         ));
         assert!(matches!(
-            c.start_password_sign_in("fixture@example.test", source),
+            c.start_password_sign_in("fixture@example.test", source, Place::Home),
             Err(Error::Throttled(_))
         ));
     }

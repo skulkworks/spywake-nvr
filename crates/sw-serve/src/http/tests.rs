@@ -1924,6 +1924,108 @@ async fn account_email_password_signs_in_a_new_device_without_an_invitation() {
     }
 }
 
+/// Guesses from outside pause the account for outside alone, whatever they say about where they come from.
+#[tokio::test]
+async fn wrong_passwords_from_outside_leave_home_and_the_owners_network_alone() {
+    let h = Harness::new().await;
+    let user = fresh_id();
+    let person = json!({"name": "Household member", "role": "viewer", "grants": [], "email": "person@example.test"});
+    let path = format!("/v0/users/{user}");
+    let created = [("if-none-match", "*")];
+    let created = h
+        .send(
+            Method::PUT,
+            &path,
+            Some(&h.admin_token),
+            &created,
+            Some(&person),
+        )
+        .await;
+    assert_eq!(created.status, 201);
+    let password = "a fixture password";
+    let set = h
+        .send(
+            Method::PUT,
+            &format!("{path}/password"),
+            Some(&h.admin_token),
+            &[],
+            Some(&json!({ "password": password })),
+        )
+        .await;
+    assert_eq!(set.status, 204);
+    *h.server.shared().lan_peer.write().unwrap() =
+        |ip| matches!(ip, IpAddr::V4(ip) if ip.is_private());
+    *h.server.shared().router_peer.write().unwrap() = |ip| ip == IpAddr::from([192, 168, 1, 1]);
+
+    let direct = |ip: &str| Peer::Tls(ip.parse().unwrap());
+    let named = |ip: &str| Peer::Named {
+        ip: ip.parse().unwrap(),
+        origin: "https://abcdefgh23.spywake.me:42010".into(),
+        spki: format!("{}=", "A".repeat(43)).try_into().unwrap(),
+    };
+    let tunnel = |key: u8| Peer::Tunnel {
+        key: [key; 32],
+        relayed: tokio::sync::watch::channel(true).1,
+        named: None,
+    };
+    let sign_in = async |peer: Peer, password: &str, headers: &[(&str, &str)]| {
+        let body = json!({"email": "person@example.test", "password": password, "name": "Phone", "delivery": "bearer"});
+        let body = Some(("application/json", serde_json::to_vec(&body).unwrap()));
+        h.send_peer(peer, Method::POST, "/v0/sign-in", None, headers, body)
+            .await
+    };
+    let forged = [
+        ("x-forwarded-for", "192.168.1.2"),
+        ("x-real-ip", "192.168.1.2"),
+        ("forwarded", "for=192.168.1.2"),
+        ("host", "192.168.1.1"),
+        ("cookie", "place=home"),
+    ];
+    for n in 1..=10 {
+        // Neither another address, nor the tunnel, nor the name starts a count of its own.
+        let peer = match n % 3 {
+            0 => tunnel(n),
+            1 => direct(&format!("203.0.113.{n}")),
+            _ => named(&format!("203.0.113.{n}")),
+        };
+        let wrong = sign_in(peer, "a wrong password", &forged).await;
+        assert_eq!(wrong.status, if n < 10 { 401 } else { 429 }, "guess {n}");
+    }
+
+    // The right password: a sign-in at home, and elsewhere the emailed code, which this server can't send.
+    let remote = &h.server.shared().remote;
+    for (peer, outside, status) in [
+        (direct("203.0.113.50"), false, 429),
+        (tunnel(50), false, 429),
+        (named("203.0.113.50"), true, 429),
+        // With outside access on, a home address at the name may be the router's for somebody outside.
+        (named("192.168.1.2"), true, 429),
+        (named("192.168.1.2"), false, 201),
+        (direct("192.168.1.2"), true, 201),
+        // The router's own address is a stranger's, also without the name and with outside access off.
+        (direct("192.168.1.1"), true, 429),
+        (direct("192.168.1.1"), false, 429),
+        (direct("::ffff:192.168.1.1"), false, 429),
+        (named("192.168.1.1"), false, 429),
+        (direct("::ffff:192.168.1.2"), true, 201),
+        (direct("127.0.0.1"), true, 409),
+        (direct("100.64.0.4"), true, 409),
+        (named("fd7a:115c:a1e0::4"), true, 409),
+    ] {
+        remote.set_outside(outside);
+        let from = format!("{:?}, outside access {outside}", peer.ip());
+        let reply = sign_in(peer, password, &[]).await;
+        assert_eq!(reply.status, status, "{from}");
+        let wait = reply.header("retry-after");
+        if status == 429 {
+            let wait: u64 = wait.unwrap().parse().unwrap();
+            assert!((840..=900).contains(&wait), "{from}: {wait}");
+        } else {
+            assert!(wait.is_none(), "{from}");
+        }
+    }
+}
+
 #[tokio::test]
 async fn account_away_sign_in_requires_mail_and_uses_the_code_once() {
     check_away_sign_in("100.64.0.4".parse().unwrap()).await;

@@ -12,8 +12,8 @@ type TextLayout = { lines: TextLine[]; rects: Rect[] };
 const empty: TextLayout = { lines: [], rects: [] };
 const layouts = new WeakMap<CanvasContext, { key: string; layout: TextLayout }>();
 /** What the text keeps clear of; `letters` is the height its size goes by, where that isn't the canvas's (a zoomed picture grows, its text doesn't);
- * `row`: where the first letters begin under a row of buttons over the picture, unless they are further from its edge anyway. */
-export type TextInsets = { top: number; right: number; bottom: number; left: number; letters?: number; row?: number };
+ * `rowLeft`, `rowCenter` and `rowRight`: where the first letters at that side begin under a row of buttons over the picture, unless they are further from its edge anyway. */
+export type TextInsets = { top: number; right: number; bottom: number; left: number; letters?: number; rowLeft?: number; rowCenter?: number; rowRight?: number };
 
 const graphemes = new Intl.Segmenter('en', { granularity: 'grapheme' });
 
@@ -87,7 +87,8 @@ function placeText(base: TextOverlayStyle, expanded: ReturnType<typeof expandedR
   const result: TextLine[] = [];
   for (const { anchor, margin, rows } of ordered) {
     const [vertical, horizontal] = anchor.split('_');
-    const low = vertical === 'top' && insets?.row !== undefined ? Math.max(y + margin, y + insets.row - rows[0].seen[0]) : top + margin, high = bottom - margin;
+    const row = vertical !== 'top' ? undefined : horizontal === 'left' ? insets?.rowLeft : horizontal === 'right' ? insets?.rowRight : insets?.rowCenter;
+    const low = row !== undefined ? Math.max(top + margin, y + row - rows[0].seen[0]) : top + margin, high = bottom - margin;
     const start = left + margin, end = right - margin, center = (start + end) / 2;
     for (let count = rows.length; count > 0; count--) {
       const prefix = rows.slice(0, count);

@@ -39,6 +39,33 @@ impl LinkPurpose {
     }
 }
 
+/// Where a sign-in comes from, as the transport decided it from the connection alone. An account's failures are counted
+/// for each place apart, so that somebody who guesses from outside can't pause the account for the people at home.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Place {
+    /// The home's own network, where a password alone is enough.
+    Home,
+    /// This computer, or the owner's Tailscale network.
+    OwnNetwork,
+    /// Anywhere else, and whatever the transport isn't sure of.
+    Elsewhere,
+}
+impl Place {
+    const ALL: [Self; 3] = [Self::Home, Self::OwnNetwork, Self::Elsewhere];
+
+    /// The bucket of an account's wrong passwords and codes from this place. Elsewhere has the key that one count for all
+    /// places had: a pause kept from before the places were apart goes on for strangers and ends for everybody else, and
+    /// an older server still reads it.
+    fn attempts(self, key: &[u8], email: &str) -> Result<String> {
+        let account = target(key, b"password-attempt", email)?;
+        Ok(match self {
+            Self::Home => account + ":home",
+            Self::OwnNetwork => account + ":own-network",
+            Self::Elsewhere => account,
+        })
+    }
+}
+
 /// A verified address and the selected receiver. Used only for sending email.
 pub struct Recipient {
     /// Owning person's email.
@@ -118,6 +145,14 @@ pub(crate) fn clear_pending(tx: &Transaction<'_>, user: &str) -> Result<()> {
     Ok(())
 }
 
+fn clear_attempts(tx: &Transaction<'_>, bucket: &str) -> Result<()> {
+    tx.execute(
+        "DELETE FROM control_target_attempts WHERE bucket=?",
+        [bucket],
+    )?;
+    Ok(())
+}
+
 fn set_password(
     tx: &Transaction<'_>,
     key: &[u8],
@@ -125,11 +160,11 @@ fn set_password(
     email: Option<&str>,
     password: &Secret,
 ) -> Result<()> {
+    // The guesses were at the old password, wherever they came from.
     if let Some(email) = email {
-        tx.execute(
-            "DELETE FROM control_target_attempts WHERE bucket=?",
-            [target(key, b"password-attempt", email)?],
-        )?;
+        for place in Place::ALL {
+            clear_attempts(tx, &place.attempts(key, email)?)?;
+        }
     }
     tx.execute(
         "INSERT OR REPLACE INTO control_passwords VALUES(?,?)",
@@ -315,6 +350,7 @@ pub struct PasswordCheck {
     email: String,
     source: String,
     target: String,
+    place: Place,
     row: Option<(String, Option<String>)>,
     matched: bool,
 }
@@ -347,17 +383,24 @@ impl Control {
         )
     }
 
-    /// Read the current verifier and check whether this attempt may proceed.
-    pub fn start_password_sign_in(&self, email: &str, source: &str) -> Result<PasswordCheck> {
+    /// Read the current verifier and check whether this attempt may proceed. Its `place` decides which count of the
+    /// account's failures it belongs to and whether the password alone is enough.
+    pub fn start_password_sign_in(
+        &self,
+        email: &str,
+        source: &str,
+        place: Place,
+    ) -> Result<PasswordCheck> {
         let email = normalize(email);
         let source = format!("password:{source}");
-        let target = target(&self.digest_key, b"password-attempt", &email)?;
+        let target = place.attempts(&self.digest_key, &email)?;
         check_rate(&self.db, &[(&source, 20), (&target, 10)], now_us()?)?;
         let row = account(&self.db, &email)?;
         Ok(PasswordCheck {
             email,
             source,
             target,
+            place,
             row,
             matched: false,
         })
@@ -389,13 +432,13 @@ impl Control {
         check: PasswordCheck,
         name: String,
         delivery: Delivery,
-        home: bool,
         can_mail: bool,
     ) -> Result<SignIn> {
         let PasswordCheck {
             email,
             source,
             target: password_target,
+            place,
             row,
             matched,
         } = check;
@@ -413,7 +456,7 @@ impl Control {
         };
         items::valid_name(&name)?;
         let notice = recipient(&tx, email)?.filter(|_| can_mail);
-        if !home {
+        if place != Place::Home {
             let to = notice.ok_or(NO_SENDER)?;
             let origin = format!("code-issue:{source}");
             let account = target(&self.digest_key, b"code-issue", &user)?;
@@ -454,10 +497,7 @@ impl Control {
             });
         }
         let (issued, revision) = issuer.issue(&tx, user.try_into()?, name, delivery, now)?;
-        tx.execute(
-            "DELETE FROM control_target_attempts WHERE bucket=?",
-            [&password_target],
-        )?;
+        clear_attempts(&tx, &password_target)?;
         tx.commit()?;
         if let Some(revision) = revision {
             self.journal.advance(revision);
@@ -465,11 +505,13 @@ impl Control {
         Ok(SignIn::Home(SignedIn { issued, notice }))
     }
 
-    /// Consume an emailed sign-in challenge and issue the device once.
+    /// Consume an emailed sign-in challenge and issue the device once. A wrong code counts where it came from, as a
+    /// wrong password does.
     pub fn verify_sign_in(
         &mut self,
         input: VerifySignIn,
         source: &str,
+        place: Place,
         has_origin: bool,
     ) -> Result<SignedIn> {
         let now = now_us()?;
@@ -489,7 +531,7 @@ impl Control {
         }
         let person = items::value::<User>(&tx, "user", &user)?;
         let email = person.and_then(|person| person.email).ok_or(BAD)?;
-        let target = target(&self.digest_key, b"password-attempt", &email)?;
+        let target = place.attempts(&self.digest_key, &email)?;
         let dst = (target.as_str(), 10);
         check_rate(&tx, &[dst], now)?;
         if expires <= now || attempts >= 5 {
@@ -521,10 +563,7 @@ impl Control {
             Delivery::Bearer
         };
         let (issued, revision) = issuer.issue(&tx, user.try_into()?, name, delivery, now)?;
-        tx.execute(
-            "DELETE FROM control_target_attempts WHERE bucket=?",
-            [&target],
-        )?;
+        clear_attempts(&tx, &target)?;
         tx.commit()?;
         if let Some(revision) = revision {
             self.journal.advance(revision);
@@ -651,10 +690,21 @@ mod tests {
         home: bool,
         can_mail: bool,
     ) -> Result<SignIn> {
+        let place = if home { Place::Home } else { Place::Elsewhere };
+        sign_in_from(c, input, source, place, can_mail)
+    }
+
+    fn sign_in_from(
+        c: &mut Control,
+        input: PasswordSignIn,
+        source: &str,
+        place: Place,
+        can_mail: bool,
+    ) -> Result<SignIn> {
         let check = c
-            .start_password_sign_in(&input.email, source)?
+            .start_password_sign_in(&input.email, source, place)?
             .verify(&input.password)?;
-        c.password_sign_in(check, input.name, input.delivery, home, can_mail)
+        c.password_sign_in(check, input.name, input.delivery, can_mail)
     }
 
     fn input(email: &str, password: &str) -> PasswordSignIn {
@@ -710,6 +760,138 @@ mod tests {
                     .unwrap();
                 assert_eq!(matched, 0);
             }
+        }
+    }
+
+    /// Keep a pause in this bucket, as ten failures leave it.
+    fn pause(c: &Control, bucket: &str) {
+        c.db.execute(
+            "INSERT INTO control_target_attempts VALUES(?,10,10,?)",
+            params![bucket, now_us().unwrap() + PAUSE],
+        )
+        .unwrap();
+    }
+
+    fn paused(c: &Control, place: Place) -> bool {
+        matches!(
+            c.start_password_sign_in(EMAIL, "198.51.100.1", place),
+            Err(Error::Throttled(_))
+        )
+    }
+
+    #[test]
+    fn wrong_passwords_pause_an_account_only_where_they_come_from() {
+        for guessed in Place::ALL {
+            let root = tempfile::tempdir().unwrap();
+            let mut c = Control::open(root.path()).unwrap();
+            setup(&mut c, true);
+            for n in 1..=10 {
+                let source = format!("192.0.2.{n}");
+                let wrong = sign_in_from(&mut c, input(EMAIL, "wrong"), &source, guessed, true);
+                if n < 10 {
+                    assert!(matches!(wrong, Err(Error::Rule("unauthenticated"))));
+                } else {
+                    assert!(matches!(wrong, Err(Error::Throttled(900))));
+                }
+            }
+            for place in Place::ALL {
+                let right = sign_in_from(&mut c, input(EMAIL, PASSWORD), "192.0.2.20", place, true);
+                match right {
+                    Err(Error::Throttled(899..=900)) => assert_eq!(place, guessed),
+                    Ok(SignIn::Home(_)) => assert!(place == Place::Home && place != guessed),
+                    Ok(SignIn::Away { .. }) => assert!(place != Place::Home && place != guessed),
+                    _ => panic!("{place:?} after guesses from {guessed:?}"),
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_sign_in_clears_only_the_count_of_its_own_place() {
+        for signed in [Place::Home, Place::OwnNetwork, Place::Elsewhere] {
+            let root = tempfile::tempdir().unwrap();
+            let mut c = Control::open(root.path()).unwrap();
+            setup(&mut c, true);
+            for place in Place::ALL {
+                let wrong = sign_in_from(&mut c, input(EMAIL, "wrong"), "192.0.2.1", place, true);
+                assert!(matches!(wrong, Err(Error::Rule("unauthenticated"))));
+            }
+            let right = sign_in_from(&mut c, input(EMAIL, PASSWORD), "192.0.2.2", signed, true);
+            if let SignIn::Away {
+                challenge, code, ..
+            } = right.unwrap()
+            {
+                // A wrong code counts beside the wrong password, and the right one clears both.
+                let verify = |c: &mut Control, code| {
+                    let challenge = challenge.clone();
+                    c.verify_sign_in(VerifySignIn { challenge, code }, "192.0.2.2", signed, false)
+                };
+                assert!(verify(&mut c, "wrong".to_owned().into()).is_err());
+                assert_eq!(attempts(&c, signed), Some(2));
+                verify(&mut c, code).unwrap();
+            }
+            for place in Place::ALL {
+                let left = (place != signed).then_some(1);
+                assert_eq!(
+                    attempts(&c, place),
+                    left,
+                    "{place:?}, signed in: {signed:?}"
+                );
+            }
+        }
+    }
+
+    fn attempts(c: &Control, place: Place) -> Option<i64> {
+        c.db.query_row(
+            "SELECT attempts FROM control_target_attempts WHERE bucket=?",
+            [place.attempts(&c.digest_key, EMAIL).unwrap()],
+            |r| r.get(0),
+        )
+        .optional()
+        .unwrap()
+    }
+
+    /// Before, one count held for every place, under the account's bare key. An older server still reads that one.
+    #[test]
+    fn a_pause_kept_from_before_holds_only_for_strangers() {
+        let root = tempfile::tempdir().unwrap();
+        let mut c = Control::open(root.path()).unwrap();
+        setup(&mut c, false);
+        pause(
+            &c,
+            &target(&c.digest_key, b"password-attempt", EMAIL).unwrap(),
+        );
+        drop(c);
+        let c = Control::open(root.path()).unwrap();
+        assert!(paused(&c, Place::Elsewhere));
+        assert!(!paused(&c, Place::Home) && !paused(&c, Place::OwnNetwork));
+    }
+
+    /// A wrong device secret counts against the person, apart from every count of wrong passwords.
+    #[test]
+    fn wrong_device_secrets_never_pause_the_password() {
+        let root = tempfile::tempdir().unwrap();
+        let mut c = Control::open(root.path()).unwrap();
+        setup(&mut c, false);
+        let right = sign_in(&mut c, input(EMAIL, PASSWORD), "192.0.2.1", true, true);
+        let Ok(SignIn::Home(device)) = right else {
+            panic!("expected a device");
+        };
+        let wrong = format!("{}.wrong", device.issued.response.item.id.as_str());
+        for n in 1..=11 {
+            let credential = Credential::Token {
+                value: &wrong,
+                cookie: false,
+            };
+            let refused = c.authorized(credential, &format!("192.0.2.{n}"), |_| Ok(()));
+            assert_eq!(
+                matches!(refused, Err(Error::Rule("rate_limited"))),
+                n == 11,
+                "guess {n}"
+            );
+        }
+        for place in Place::ALL {
+            assert!(!paused(&c, place));
         }
     }
 
@@ -788,6 +970,7 @@ mod tests {
                                 code: "wrong".to_owned().into()
                             },
                             source,
+                            Place::Elsewhere,
                             false
                         ),
                         Err(Error::Rule("unauthenticated"))
@@ -795,7 +978,12 @@ mod tests {
                 }
             }
             assert!(matches!(
-                c.verify_sign_in(VerifySignIn { challenge, code }, source, false),
+                c.verify_sign_in(
+                    VerifySignIn { challenge, code },
+                    source,
+                    Place::Elsewhere,
+                    false
+                ),
                 Err(Error::Rule("unauthenticated"))
             ));
         }
@@ -928,16 +1116,10 @@ mod tests {
             let root = tempfile::tempdir().unwrap();
             let mut c = Control::open(root.path()).unwrap();
             let user = setup(&mut c, true);
-            let bucket = target(&c.digest_key, b"password-attempt", EMAIL).unwrap();
-            c.db.execute(
-                "INSERT INTO control_target_attempts VALUES(?,10,10,?)",
-                params![bucket, now_us().unwrap() + PAUSE],
-            )
-            .unwrap();
-            assert!(matches!(
-                c.start_password_sign_in(EMAIL, "192.0.2.1"),
-                Err(Error::Throttled(_))
-            ));
+            for place in Place::ALL {
+                pause(&c, &place.attempts(&c.digest_key, EMAIL).unwrap());
+                assert!(paused(&c, place));
+            }
             if reset {
                 let link = c.reset_password(EMAIL, "192.0.2.1").unwrap().unwrap();
                 c.complete_password(
@@ -954,6 +1136,9 @@ mod tests {
                     a.set_password(&user, &NEXT.to_owned().into())
                 })
                 .unwrap();
+            }
+            for place in Place::ALL {
+                assert!(!paused(&c, place), "{place:?} after a reset: {reset}");
             }
             assert!(matches!(
                 sign_in(&mut c, input(EMAIL, NEXT), "192.0.2.1", true, true),
@@ -1000,7 +1185,12 @@ mod tests {
         };
         for (challenge, code, name) in [(challenge, code, "Tablet"), (other, other_code, "Phone")] {
             let signed = c
-                .verify_sign_in(VerifySignIn { challenge, code }, "192.0.2.1", false)
+                .verify_sign_in(
+                    VerifySignIn { challenge, code },
+                    "192.0.2.1",
+                    Place::Elsewhere,
+                    false,
+                )
                 .unwrap();
             assert_eq!(signed.issued.response.item.value.name, name);
         }

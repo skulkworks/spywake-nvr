@@ -165,13 +165,14 @@
         <label class="sound" class:off={!sound.works} title={sound.works ? undefined : NOT_RECORDED} data-send-sound>
           <span>{WITH_SOUND}</span>
           <span class="nf-switch-hit">
-            <input type="checkbox" role="switch" class="nf-switch" aria-describedby="send-link-sound" checked={sound.sends} disabled={!sound.works}
+            <input type="checkbox" role="switch" class="nf-switch" aria-describedby={sound.works ? undefined : 'send-link-sound'} checked={sound.sends} disabled={!sound.works}
               onchange={(event) => { soundOn = event.currentTarget.checked; refused = null; }} />
           </span>
         </label>
-        <p class="nf-note plain" id="send-link-sound">{sound.works ? '' : `${NOT_RECORDED}. `}{SEND_SOUND_NOTE}</p>
+        {#if !sound.works}<p class="nf-note plain" id="send-link-sound">{NOT_RECORDED}.</p>{/if}
       {/if}
       <p class="nf-note plain">{SEND_NOTE}</p>
+      <p class="nf-note plain" data-send-laws>{SEND_SOUND_NOTE}</p>
       {#if refused}
         {@const { text, offer } = refused}
         <p class="nf-note bad" role="alert" data-send-refused>{text}

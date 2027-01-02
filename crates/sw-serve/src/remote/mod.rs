@@ -1326,6 +1326,22 @@ fn home_address(
         .map(IpAddr::V4)
 }
 
+/// Whether the address is that of a router this computer is connected to.
+#[cfg(not(test))]
+pub(crate) fn is_router(ip: IpAddr) -> bool {
+    a_router_has(&netdev::get_interfaces(), ip)
+}
+
+fn a_router_has(interfaces: &[netdev::Interface], ip: IpAddr) -> bool {
+    interfaces
+        .iter()
+        .filter_map(|one| one.gateway.as_ref())
+        .any(|router| match ip {
+            IpAddr::V4(ip) => router.ipv4.contains(&ip),
+            IpAddr::V6(ip) => router.ipv6.contains(&ip),
+        })
+}
+
 fn lan_on_default(listen: IpAddr, default: Option<IpAddr>) -> Option<Ipv4Addr> {
     let (IpAddr::V4(listen), Some(IpAddr::V4(address))) = (listen, default) else {
         return None;

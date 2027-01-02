@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.9.8 (2027-01-02, build 10)
+
+### Better
+- The microphone of a camera you add starts off. Turn it on under Microphone on the camera's page: "Live only" or "Live and recorded". Cameras you already have stay as they are. If you added one with 0.9.7, have a look at its setting: it started with "Live and recorded"
+
 ## 0.9.7 (2027-01-02, build 9)
 
 ### New

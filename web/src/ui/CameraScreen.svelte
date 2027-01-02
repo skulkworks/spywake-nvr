@@ -53,7 +53,7 @@
   } from './camera-dock';
   import { CameraScale } from './camera-scale';
   import { previousScreen } from './camera-history';
-  import { controlsInUse, OVERLAY_IDLE_MS, OverlayIdle, overlayIdleMs, stateBadge, type OverlayView } from './camera-overlay';
+  import { CHIPS_GAP_PX, chipsPlace, controlsInUse, OVERLAY_IDLE_MS, OverlayIdle, overlayIdleMs, overPicture, stateBadge, textClears, type ChipsPlace, type OverlayView } from './camera-overlay';
   import { streamFor } from './tile-state';
   import {
     addressWithEvents, addressWithPanel, dockArrangement, EVENTS_DRAWER_CLOSE_PX, EVENTS_WIDTH_TOLERANCE_PX, eventsDrawerHandleText, eventsInRoute, overlayPinned, PANEL_IN_MS,
@@ -70,6 +70,7 @@
   import { calendarOutcome, jumpOutcome, keyPicturesOnly, knownOldest, speedLabel, stepSpeed, transportKey, transportKeyAllowed, type Jump, type JumpOutcome } from './camera-transport';
   import type { IncidentItem, Info, Point, Range } from '../lib/sw/api';
   import { collectEventRegions, eventRegionIdentity } from '../lib/sw/event-regions';
+  import { clockText } from './time-format';
   import { formatTime, localDayKeyOf, type LocalDayKey } from './timeline/timezone';
   import { pendingPartsFor, type PartSubject, type PendingPart } from './pending-parts';
   import { applePlatform, PictureGestures, pressModifiers } from './picture-gestures';
@@ -127,7 +128,7 @@
   import { sameView } from '../lib/sw/decoder';
   import { linesOf, type TextInsets } from '../lib/sw/text-overlays';
   import type { Rect } from '../lib/sw/box-paint';
-  import { BADGE_GAP, badgesEnd, underCorner } from './tile-text';
+  import { BADGE_GAP, badgesEnd, TOOLS_HEIGHT_PX, underCorner } from './tile-text';
   import { pageVisible } from './page-visible';
   import { useSession } from './session-context';
   import { coverageAtTime, coverageInRange, prepareCoverageHistory, type CoverageHistory } from './timeline/coverage';
@@ -560,24 +561,42 @@
   const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
   let overlay = $state<OverlayView>({ shown: true, motion: motionQuery.matches ? 'none' : 'fade' });
   // The focus can move while the screen is made or taken away, with no root to look in: nothing is in use then.
-  const idle = new OverlayIdle((next) => { overlay = next; }, motionQuery.matches, screenClock, idleMs, () => (root ? controlsInUse(root, pointing) : false));
+  const idle = new OverlayIdle((next) => { overlay = next; }, motionQuery.matches, screenClock, idleMs, () => (root ? controlsInUse(root, mouseOver) : false));
   /** The last pointer seen was a mouse or a pen, which rests where it is; a finger doesn't. */
   let pointing = false;
-  // With the timeline down, recorded footage lets them go while it plays, as live does.
-  $effect(() => { idle.set({ live: !timelineLive && !dockMounted ? playing : live }); });
+  /** It is over the picture, or over what lies on that. */
+  let mouseOver = false;
+  // With the timeline down, recorded footage lets them go while it plays, as live does, and paused once the mouse has
+  // left the picture.
+  $effect(() => { idle.set({ live: !timelineLive && !dockMounted ? playing : live, paused: barOn && !playing }); });
+  /** The mouse left the picture, or the window: the buttons and the play bar go together, but for a menu that is open. */
+  function mouseLeft() {
+    if (!mouseOver) return;
+    mouseOver = false;
+    if (!idle.leave()) bar.tell('leave');
+  }
   $effect(() => {
     const onMotion = () => idle.setReducedMotion(motionQuery.matches);
     const onActivity = (event: PointerEvent) => {
       pointing = event.pointerType !== 'touch';
-      idle.activity();
+      if (pointing && !overPicture(root, event.target)) return mouseLeft();
+      mouseOver = pointing;
+      idle.over();
+      if (pointing && event.type === 'pointermove' && event.buttons === 0) bar.move(event.clientX, event.clientY);
+    };
+    // Out of the window there is no movement to hear.
+    const onOut = (event: PointerEvent) => {
+      if (event.pointerType !== 'touch' && event.relatedTarget === null && event.buttons === 0) mouseLeft();
     };
     motionQuery.addEventListener('change', onMotion);
     window.addEventListener('pointermove', onActivity, { passive: true });
     window.addEventListener('pointerdown', onActivity, { passive: true });
+    document.addEventListener('pointerout', onOut, { passive: true });
     return () => {
       motionQuery.removeEventListener('change', onMotion);
       window.removeEventListener('pointermove', onActivity);
       window.removeEventListener('pointerdown', onActivity);
+      document.removeEventListener('pointerout', onOut);
       idle.dispose();
     };
   });
@@ -1234,7 +1253,6 @@
       taps.move(tapPointer(event));
       gestures.move(gesturePointer(event));
       if (areaOn) areaMove(event);
-      if (event.pointerType !== 'touch' && event.buttons === 0) bar.move(event.clientX, event.clientY);
       const at = event.pointerType !== 'touch' && event.buttons === 0 ? canvasPoint(event.clientX, event.clientY) : null;
       if (at) hover.move(at.x, at.y);
       else hover.leave();
@@ -1250,7 +1268,6 @@
     };
     const leave = (event: PointerEvent) => {
       taps.cancel(event.pointerId);
-      if (event.pointerType !== 'touch') bar.tell('leave');
       hover.leave();
     };
     const blur = () => {
@@ -2881,7 +2898,9 @@
   const bar = new BarShowing(screenClock, (shown) => { barUp = shown; },
     () => barOn && (busy || barSaveOpen || clipToSend !== null || !!root?.querySelector('[data-play-bar] :focus-visible')));
   $effect(() => {
-    bar.set({ playing, here: barOn, live: timelineLive, buttons: timelineLive && pointer === 'touch' ? overlay.shown : null, touch: untrack(() => pointer) === 'touch' });
+    // Under a mouse it has the buttons' time, unless those stay for the events beside the picture.
+    const withButtons = pointer === 'touch' ? timelineLive : !overlayPinned(layout, eventsMounted);
+    bar.set({ playing, here: barOn, live: timelineLive, buttons: withButtons ? overlay.shown : null, touch: untrack(() => pointer) === 'touch' });
   });
   $effect(() => {
     void [barSaveOpen, clipToSend];
@@ -3074,6 +3093,32 @@
   let underBadges = $state(0);
   let floatingBand = $state(0);
   let safe = $state({ top: 0, right: 0, bottom: 0, left: 0 });
+  /** The bar over the picture: its height, where its tools end as drawn, and how far what is at its right, with the chips at their widest, reaches in from the window's edge. */
+  let barRow = $state({ height: 0, end: 0, reach: 0 });
+  let chipsAt = $state<ChipsPlace>('row');
+  let chipsWidest: HTMLElement | undefined = $state();
+  /** The longest days there are, before the longest time. */
+  const widestTimes = $derived(['yesterday', 'Wed 28 Dec'].map((day) => `${day} ${clockText(22, 58, 58)}`));
+  // Measured before it is painted. What the chips say now has no part in it, so they don't come and go with that.
+  $effect(() => {
+    const parts = ['[data-camera-bar]', '[data-camera-bar] nav', '[data-camera-bar] .tools .bar-group'].map((each) => root.querySelector<HTMLElement>(each));
+    const [top, tabs, group] = parts, sizes = chipsWidest;
+    if (!hasBar || !top || !tabs || !group || !sizes) {
+      chipsAt = 'row';
+      return;
+    }
+    const observer = new ResizeObserver(() => {
+      const edge = top.getBoundingClientRect().right, tools = edge - group.getBoundingClientRect().left;
+      const [wide, short] = [...sizes.children].map((each) => (each as HTMLElement).offsetWidth);
+      const place = chipsPlace({ width: top.offsetWidth, tabs: tabs.offsetWidth, tools, wide, short });
+      const safeTop = parseFloat(getComputedStyle(top).paddingTop) || 0;
+      chipsAt = place;
+      const next = { height: top.offsetHeight, end: (top.offsetHeight + safeTop + TOOLS_HEIGHT_PX) / 2, reach: tools + (place === 'row' ? 0 : CHIPS_GAP_PX + (place === 'bar' ? wide : short)) };
+      if (!sameFields(barRow, next)) barRow = next;
+    });
+    for (const each of [top, tabs, group, ...sizes.children]) observer.observe(each);
+    return () => observer.disconnect();
+  });
   $effect(() => {
     if (!overlayBar) return;
     const observer = new ResizeObserver(() => {
@@ -3098,19 +3143,25 @@
   });
   /** How much of the picture's foot the play bar takes, for what else stands there. */
   const barLift = $derived(barOn && barUp ? (pointer === 'touch' ? BAR_TOUCH_HEIGHT_PX : BAR_HEIGHT_PX) + Math.max(BAR_INSET_PX, safe.bottom) : 0);
-  // The camera's text keeps clear of the overlay while it shows, and goes to the picture's top once it has faded, as in
-  // the Mac app.
+  // The camera's text keeps clear of what of the overlay lies over it while that shows, and goes to the picture's top once
+  // it has faded, as in the Mac app. It never makes way for the play bar, which lies over it.
   // The same object while they are the same: each new one is sent to the worker, which draws the picture again for it.
   let lastInsets: TextInsets | null = null;
-  /** How much of the picture's top the row covers, and where the letters under it begin. A picture that is lower has nothing over it. */
+  /** Where the letters begin at each side of the picture's top, under the row over them. A picture that is lower has nothing over it. */
   const rowOver = (shown: boolean) => {
-    const top = Math.max(0, Math.max(safe.top, shown ? topBand : 0) - inArea.canvas.top);
-    return { top, row: shown && top > 0 && topBand > safe.top ? underBadges - inArea.canvas.top : undefined };
+    const { top, left, width } = inArea.canvas;
+    const clears = textClears({ bar: hasBar, tools: size.width - barRow.reach < left + width, chips: chipsAt, names: !embedded });
+    const under = (row: 'bar' | 'row' | null) => {
+      const [end, badges] = row === 'bar' ? [barRow.height, barRow.end + BADGE_GAP] : [topBand, underBadges];
+      return shown && row !== null && end > Math.max(top, safe.top) ? badges - top : undefined;
+    };
+    return { rowLeft: under(clears.left), rowCenter: under(clears.center), rowRight: under(clears.right) };
   };
   const textInsets = $derived.by(() => {
     const insets = {
       ...rowOver(overlay.shown),
-      bottom: Math.max(0, Math.max(safe.bottom, layout === 'floating' ? floatingBand : 0, barLift) - Math.max(0, area.height - inArea.canvas.top - inArea.canvas.height)),
+      top: Math.max(0, safe.top - inArea.canvas.top),
+      bottom: Math.max(0, Math.max(safe.bottom, layout === 'floating' ? floatingBand : 0) - Math.max(0, area.height - inArea.canvas.top - inArea.canvas.height)),
       left: Math.max(0, safe.left - inArea.canvas.left),
       right: Math.max(0, safe.right - Math.max(0, area.width - inArea.canvas.left - inArea.canvas.width)),
       letters: Math.min(area.height, fitted.height),
@@ -3701,6 +3752,36 @@
   />
 {/snippet}
 
+<!-- The stream on screen and the state (Live, or Recorded and the time). -->
+{#snippet streamOn()}
+  {#if !phonePortrait && streamChip && screen.kind !== 'missing'}
+    <StreamChip
+      stream={streamChip}
+      note={liveNote}
+      name={name ?? ''}
+      mainSize={cameraHealth?.streams.main.probe}
+      subSize={cameraHealth?.streams.sub?.probe ?? undefined}
+      shown={overlay.shown}
+      onaction={onNoteAction}
+      onfocusaway={focusScreen}
+    />
+  {/if}
+{/snippet}
+{#snippet stateOn()}
+  {#if chip.text}
+    <span class="chip tone-{chip.tone}" class:pulse={chip.pulse} data-state-chip>{#if badge === 'icon'}<svg class="ic" viewBox="0 0 20 20" aria-hidden="true"><path d={ICONS.live} /></svg>{:else}<span class="dot" aria-hidden="true"></span>{/if}{#if chip.recorded}{#if badge === 'words'}<span class="recorded-word" aria-hidden="true">Recorded</span>{/if}<span class="words" aria-hidden="true">{#if chip.recorded.day}<span class="recorded-day">{badge === 'words' && chip.recorded.day === 'Yesterday' ? 'yesterday' : chip.recorded.day}{' '}</span>{/if}<span data-ticks>{chip.recorded.time}</span></span><span class="visually-hidden" data-ticks>{chip.recorded.spoken}</span>{:else}<span class="words" class:visually-hidden={badge === 'icon'}>{chip.text}</span>{/if}</span>
+  {/if}
+{/snippet}
+{#snippet streamState()}
+  {@render streamOn()}
+  {@render stateOn()}
+{/snippet}
+{#snippet boxesNote()}
+  {#if boxChip}
+    <span class="chip boxes-chip" title={boxChip.title} data-boxes-chip={boxChip.kind}>{boxChip.text}</span>
+  {/if}
+{/snippet}
+
 <div
   class="camera-screen"
   bind:this={root}
@@ -3734,8 +3815,20 @@
 >
   {#if hasBar}
     <CameraTitleBar shown={overlay.shown} motion={overlay.motion} {settingsHref} {plainMotion} onfit={followButtons}>
-      {#snippet children(gear)}{@render tools('bar', gear)}{/snippet}
+      {#snippet children(gear)}
+        {#if chipsAt !== 'row'}<div class="bar-chips" class:short={chipsAt === 'short'} data-bar-chips>{@render streamState()}</div>{/if}
+        {@render tools('bar', gear)}
+      {/snippet}
     </CameraTitleBar>
+    <!-- As wide as the chips ever are, with and without the word. -->
+    <div class="chips-widest" aria-hidden="true" bind:this={chipsWidest}>
+      {#each ['Recorded ', ''] as word (word)}
+        <div class="bar-chips">
+          <span class="chip either"><span>4K</span><span>Slow</span></span>
+          <span class="chip"><span class="dot"></span>{#if word}<span>Recorded</span>{/if}<span class="either">{#each widestTimes as time (time)}<span>{time}</span>{/each}</span></span>
+        </div>
+      {/each}
+    </div>
   {/if}
   <div
     class="stage"
@@ -3930,26 +4023,24 @@
         />
       {/if}
       {/if}
+      <!-- Under the bar over the picture they stand after the name, where the bar has no room for them. -->
+      {#if hasBar}
+        {#if chipsAt === 'row'}{@render streamState()}{/if}
+        {@render boxesNote()}
+      {/if}
       <span class="spacer"></span>
       <span class="text-size" aria-hidden="true" bind:this={rowText}></span>
-      {#if boxChip}
-        <span class="chip boxes-chip" title={boxChip.title} data-boxes-chip={boxChip.kind}>{boxChip.text}</span>
-      {/if}
-      {#if !phonePortrait && streamChip && screen.kind !== 'missing'}
-        <StreamChip
-          stream={streamChip}
-          note={liveNote}
-          name={name ?? ''}
-          mainSize={cameraHealth?.streams.main.probe}
-          subSize={cameraHealth?.streams.sub?.probe ?? undefined}
-          shown={overlay.shown}
-          onaction={onNoteAction}
-          onfocusaway={focusScreen}
-        />
-      {/if}
-      {#if !hasBar}{@render tools(phonePortrait ? 'phone' : 'row')}{/if}
-      {#if chip.text}
-        <span class="chip tone-{chip.tone}" class:pulse={chip.pulse} data-state-chip>{#if badge === 'icon'}<svg class="ic" viewBox="0 0 20 20" aria-hidden="true"><path d={ICONS.live} /></svg>{:else}<span class="dot" aria-hidden="true"></span>{/if}{#if chip.recorded}{#if badge === 'words'}<span class="recorded-word" aria-hidden="true">Recorded</span>{/if}<span class="words" aria-hidden="true">{#if chip.recorded.day}<span class="recorded-day">{badge === 'words' && chip.recorded.day === 'Yesterday' ? 'yesterday' : chip.recorded.day}{' '}</span>{/if}<span data-ticks>{chip.recorded.time}</span></span><span class="visually-hidden" data-ticks>{chip.recorded.spoken}</span>{:else}<span class="words" class:visually-hidden={badge === 'icon'}>{chip.text}</span>{/if}</span>
+      {#if !hasBar}
+        {@render boxesNote()}
+        <!-- Before the tools, so that none of them moves as the state's words change. An upright phone and the events player have the state last. -->
+        {#if phonePortrait || embedded}
+          {@render streamOn()}
+          {@render tools(phonePortrait ? 'phone' : 'row')}
+          {@render stateOn()}
+        {:else}
+          {@render streamState()}
+          {@render tools('row')}
+        {/if}
       {/if}
     </header>
     {#if hiddenMotionNote}
@@ -4909,12 +5000,11 @@
   }
 
   .overlay:global([data-fit~='lines']) .spacer {
-    flex-basis: 100%;
+    display: none;
   }
 
-  .overlay:global([data-fit~='lines']) .chip:last-child {
+  .overlay:global([data-fit~='lines']) [data-state-chip] {
     margin-top: var(--sw-4);
-    margin-left: auto;
   }
 
   .overlay:global([data-fit~='lines']) > :global(#camera-name) {
@@ -4981,7 +5071,7 @@
   }
 
   :is(.back, .home, .toast-button):is(:hover, :focus-visible),
-  .overlay :global(:is([data-boxes-button], [data-stream-chip]):focus-visible) {
+  :is(.overlay, .bar-chips) :global(:is([data-boxes-button], [data-stream-chip]):focus-visible) {
     background: var(--sw-control-hover);
   }
 
@@ -4992,7 +5082,7 @@
 
   /* The state and the stream, as the Mac app's: a word on a pill, a dot in the state's colour. */
   .chip,
-  .overlay :global([data-stream-chip]) {
+  :is(.overlay, .bar-chips) :global([data-stream-chip]) {
     flex: none;
     display: inline-flex;
     align-items: center;
@@ -5008,6 +5098,34 @@
     text-transform: none;
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
+  }
+
+  /* In the bar over the picture, beside its tools. */
+  .bar-chips {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: var(--sw-4);
+  }
+
+  .bar-chips.short .recorded-word {
+    display: none;
+  }
+
+  .bar-chips.short .recorded-day {
+    text-transform: capitalize;
+  }
+
+  .chips-widest {
+    position: absolute;
+    top: 0;
+    left: 0;
+    visibility: hidden;
+    pointer-events: none;
+  }
+
+  .chips-widest > .bar-chips {
+    width: max-content;
   }
 
   /* The time is plain beside "Recorded", which has the colour. */

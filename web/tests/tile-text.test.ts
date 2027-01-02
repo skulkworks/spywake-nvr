@@ -137,7 +137,7 @@ describe('the zoom label under the camera’s text', () => {
     for (const [height, lines, end] of [[44, false, 89], [82, true, 134]] as const) {
       const badges = badgesEnd(52, height, lines), picture: Rect = [0, 0, 1200, 900];
       expect(badges).toBe(end);
-      const insets = { top: 52 + height + 8, right: 0, bottom: 0, left: 0, row: badges + BADGE_GAP };
+      const insets = { top: 0, right: 0, bottom: 0, left: 0, rowRight: badges + BADGE_GAP };
       for (const style of [{ size_pct: 2 }, { size_pct: 3 }, { size_pct: 6 }, { background: 'box' as const }]) {
         const measure = (_: unknown, size: number) => ({ font: '', width: (text: string) => text.length * size * 0.6, letters: [size * 0.4, size * 0.33] as const });
         const layout = (margin_pct: number, over = insets) => layoutText({ ...config, rows: [{ enabled: true, template: '{time}', anchor: 'top_right', margin_pct }], style: { ...config.style, ...style } },
@@ -147,7 +147,7 @@ describe('the zoom label under the camera’s text', () => {
         expect(underCorner([line], picture) - line.letters[1]).toBeCloseTo(badgeGap, 6);
         // One that is further from the picture's edge than that stays there, and without the row nothing changes.
         expect(layout(20)[0].rect[1]).toBeCloseTo(180, 6);
-        expect(layout(2, { ...insets, top: 0, row: undefined as never })[0].rect[1]).toBeCloseTo(18, 6);
+        expect(layout(2, { ...insets, rowRight: undefined as never })[0].rect[1]).toBeCloseTo(18, 6);
       }
     }
   });

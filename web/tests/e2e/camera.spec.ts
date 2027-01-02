@@ -853,7 +853,7 @@ test.describe('the camera screen', () => {
         // Phone portrait moves the stream chip out of the overlay into ⋯, leaving back, state chip and timeline; the tools are in the bar on a desktop.
         expect(within.length).toBeGreaterThanOrEqual(layout.name === 'phone portrait' ? 3 : 4);
         if (layout.name === 'phone portrait') {
-          await expect(screen(page).locator('.overlay [data-stream-chip]')).toHaveCount(0);
+          await expect(screen(page).locator('[data-stream-chip]')).toHaveCount(0);
           await expect(screen(page).locator('.overlay [data-boxes-button]')).toHaveCount(0);
         }
         await expect(page).toHaveTitle(`${long} · Spywake`);

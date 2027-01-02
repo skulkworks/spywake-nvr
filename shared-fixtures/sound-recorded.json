@@ -4,7 +4,7 @@
     "notRecorded": "No sound was recorded here",
     "normalSpeed": "Sound plays at normal speed",
     "with": "With sound",
-    "note": "Recording what people say, and passing it on, is illegal in some places."
+    "note": "Check your local laws on recording before you share video or sound of other people."
   },
 
   "hearing": {
@@ -155,7 +155,7 @@
   },
 
   "send": {
-    "about": "words.with in the sheet that sends a clip, after Works for: a switch that starts as the camera's Microphone setting is at every opening of the sheet: on with recorded, off with anything else, also where the clip has sound from before (`starts`). It is there only where this person may hear the camera's recordings and there is sound in one of the clips that can be chosen. Where there is none in the clip chosen it is greyed, off, with words.notRecorded. words.note stands under it always. `sends`: what goes into the request as `sound`; null: the field is left out.",
+    "about": "words.with in the sheet that sends a clip, after Works for: a switch that starts as the camera's Microphone setting is at every opening of the sheet: on with recorded, off with anything else, also where the clip has sound from before (`starts`). It is there only where this person may hear the camera's recordings and there is sound in one of the clips that can be chosen. Where there is none in the clip chosen it is greyed, off, with words.notRecorded. words.note stands at the foot of what is chosen always, with or without sound. `sends`: what goes into the request as `sound`; null: the field is left out.",
         "starts": [{ "setting": "recorded", "on": true }, { "setting": "live", "on": false }, { "setting": "off", "on": false }],
     "cases": [
       { "recorded": true, "allowed": true, "someInAny": true, "someInChosen": true, "on": false, "shown": true, "works": true, "sends": null },

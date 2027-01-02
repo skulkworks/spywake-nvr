@@ -33,6 +33,8 @@ export function underText(rects: readonly Rect[]): number {
 export const BADGE_GAP = 20;
 /** How tall a badge in that row is (`.chip`), in CSS px. */
 const BADGE_HEIGHT = 30;
+/** How tall the group of tools in the bar over that picture is drawn (`WindowBar`), in CSS px. */
+export const TOOLS_HEIGHT_PX = 32;
 /** Where the row's badges end: they stand in the middle of its `height`, which begins at `top`, or alone on its second line (`lines`). */
 export const badgesEnd = (top: number, height: number, lines: boolean): number => top + (lines ? height : (height + BADGE_HEIGHT) / 2);
 
