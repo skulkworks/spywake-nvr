@@ -9,6 +9,7 @@ import { HIT_WAIT_MS, TEST_WAIT_MS } from './live';
 import { sameFields } from './same';
 import { displayedSize, hitGeometry, observeDisplayedSize, offscreen, pageMedia } from './media-proxy';
 import type { PlaybackStatus } from './playback';
+import type { Ear, Heard } from './hearing';
 import { PAINT_LOG } from './paint-log';
 import { SNAPSHOT_ANSWER_MS, type Snapshot, type SnapshotPart } from './snapshot';
 import { testShared } from '../../test-hooks';
@@ -24,7 +25,7 @@ export type ArchiveOptions = {
 };
 
 /** The page side transfers the archive canvas and relays transport controls. */
-export class ArchiveClient {
+export class ArchiveClient implements Heard {
   private readonly port: ReturnType<typeof pageMedia>;
   private readonly id: number;
   private readonly stopSizing: () => void;
@@ -33,6 +34,7 @@ export class ArchiveClient {
   private readonly probes = new Asks<BoxProbe | null>(null, TEST_WAIT_MS);
   private readonly hits = new Asks<HitAnswer>(HIT_UNANSWERED, HIT_WAIT_MS);
   private closed = false;
+  private ear: Ear | null = null;
   /** What the worker was last told: unchanged, it is not told again (each time it draws the picture again). */
   private textInsets?: TextInsets;
   private placed = 0;
@@ -55,6 +57,7 @@ export class ArchiveClient {
     this.id = this.port.register((reply) => {
       if (reply.type === 'snapshot') { this.snapshots.answer(reply.request, reply.value); return; }
       if (__SW_TEST_HOOKS__ && reply.type === 'probe') { this.probes.answer(reply.request, reply.value); return; }
+      if (reply.type === 'sound-fault') { this.ear?.fault(reply.fault); return; }
       if (reply.type === 'hit') { this.hits.answer(reply.request, reply.value); return; }
       if (reply.type === 'archive') {
         this.latest = reply.status;
@@ -87,6 +90,13 @@ export class ArchiveClient {
   /** `rate`: `play` at it follows as soon as the picture is there. */
   seek(at: number, rate?: number) { this.port.send({ type: 'seek', id: this.id, at, rate }); }
   scrub(at: number) { this.port.send({ type: 'scrub', id: this.id, at }); }
+  /** Its sound goes to `ear` while it plays at 1×, without being asked again; null: no more. */
+  listen(ear: Ear | null) {
+    if (this.closed || ear === this.ear) return;
+    this.ear = ear;
+    const port = ear?.port() ?? null;
+    this.port.send({ type: 'sound', id: this.id, index: 0, port, baseUs: ear?.baseUs ?? 0 }, port ? [port] : []);
+  }
   setTextInsets(insets: TextInsets) {
     if (sameFields(this.textInsets, insets)) return;
     this.textInsets = { ...insets };
@@ -144,6 +154,7 @@ export class ArchiveClient {
   /** `keep`: the still picture on the canvas stays on screen after the lane. */
   close(keep = false) {
     this.closed = true;
+    this.ear = null;
     for (const asks of [this.snapshots, this.probes, this.hits]) asks.clear();
     this.listeners.clear();
     this.stopSizing();

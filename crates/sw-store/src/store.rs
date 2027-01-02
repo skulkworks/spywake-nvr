@@ -8,6 +8,7 @@ mod recovery;
 pub(crate) mod runtime_limits;
 mod segment;
 pub(crate) mod select;
+pub(crate) mod sound;
 mod space;
 use crate::mp4::{RATE, Sample};
 use crate::playback::{Payload, Picture, Recent, Tail};
@@ -21,10 +22,11 @@ pub(super) use lane::Lane;
 pub(super) use recovery::{ScanRequest, check_on_ticks};
 use rusqlite::{Connection, OptionalExtension, params};
 use serde::Serialize;
+pub(crate) use sound::{RecentSound, SoundLane, SoundWorks};
 pub(super) use space::maintain;
 use std::sync::atomic::Ordering::SeqCst;
 use std::{
-    collections::{HashMap, HashSet},
+    collections::{BTreeMap, HashMap, HashSet, VecDeque},
     fs::File,
     io::{self, IoSlice, Write},
     path::PathBuf,
@@ -78,6 +80,8 @@ pub struct Stats {
     pub successful_write_retries: u64,
     pub reclaim_delays: u64,
     pub short_reserve_checks: u64,
+    /// Blocks of sound that weren't recorded: the drive was slow or refused them.
+    pub sound_dropped: u64,
 }
 /// The footage appends' gate. Each append holds `appends` for reading while it checks `generation`
 /// and writes. A failed index commit invalidates every open segment by moving `generation` on, without a lock, so it
@@ -87,6 +91,8 @@ pub struct Stats {
 #[derive(Default)]
 pub(crate) struct Gate {
     appends: std::sync::RwLock<()>,
+    /// The same for sound, apart, so that a write of sound never holds up an append.
+    sounds: std::sync::RwLock<()>,
     generation: std::sync::atomic::AtomicU64,
 }
 impl Gate {
@@ -113,7 +119,11 @@ struct Segment {
     file: File,
     id: i64,
     path: PathBuf,
+    /// The path below the footage directory.
+    rel: PathBuf,
     wall: i64,
+    /// How far its pictures reach, by the camera's times (without `wall_offset`).
+    covered: i64,
     rtp: i64,
     bytes: u64,
     init: Arc<Vec<u8>>,
@@ -168,6 +178,18 @@ pub struct Store {
     /// Streams with an open segment, and a counter that moves whenever that set changes.
     pub(super) recording: HashSet<Arc<str>>,
     pub(super) footage_generation: u64,
+    /// The files of sound being written, below the footage directory.
+    sounding: HashSet<PathBuf>,
+    /// The fragments of sound written since the last commit.
+    pub(super) recent_sounds: Vec<RecentSound>,
+    /// The next fragment's row. Never used twice while the archive is open, so that a reader can tell what came later.
+    pub(super) next_sound: i64,
+    /// Sound recorded before these times goes, by camera.
+    sound_deleted: Arc<BTreeMap<String, i64>>,
+    /// The cameras that were removed.
+    sound_removed: Arc<std::collections::BTreeSet<String>>,
+    /// One of those changed, or a file of sound was set aside, and the worker hasn't looked yet.
+    sound_due: bool,
     /// The last startup or remount check failed and waits for its retry: the footage is not all listed.
     pub(super) check_failing: bool,
 }
@@ -242,7 +264,7 @@ impl Store {
                     .query_row("SELECT walk FROM recovery", [], |r| r.get::<_, bool>(0))?,
         ))
     }
-    pub(super) fn timeline_floor(&self, stream: &str) -> Result<Option<i64>> {
+    pub(crate) fn timeline_floor(&self, stream: &str) -> Result<Option<i64>> {
         Ok(self.db.query_row("SELECT end_us FROM segments WHERE stream=? AND end_us IS NOT NULL ORDER BY wall DESC,id DESC LIMIT 1",[stream],|r|r.get(0)).optional()?)
     }
     pub fn open(config: Arc<Config>) -> Result<Self> {
@@ -264,7 +286,17 @@ impl Store {
         db.execute_batch("DROP INDEX IF EXISTS stream_end")?;
         let total = runtime_limits::initialize(&db, &config)?;
         let quota_bytes = config.quota_bytes;
+        let next_sound =
+            db.query_row("SELECT coalesce(max(id),0)+1 FROM sound_blocks", [], |r| {
+                r.get(0)
+            })?;
         Ok(Self {
+            sounding: HashSet::new(),
+            recent_sounds: vec![],
+            next_sound,
+            sound_deleted: Default::default(),
+            sound_removed: Arc::new(config.removing.clone()),
+            sound_due: true,
             config,
             active: HashMap::new(),
             creating: HashSet::new(),
@@ -386,6 +418,8 @@ impl Store {
             self.gate.generation.fetch_add(1, SeqCst);
             self.reservations.clear();
             self.recent.clear();
+            self.recent_sounds.clear();
+            self.sounding.clear();
             self.dirty.extend(self.active.drain().map(|(_, path)| path));
             if !self.db.is_autocommit() {
                 self.db.execute_batch("ROLLBACK")?;
@@ -409,9 +443,11 @@ impl Store {
             }
             self.total = self
                 .db
-                .query_row("SELECT coalesce(sum(bytes),0) FROM segments", [], |r| {
-                    r.get::<_, i64>(0)
-                })?
+                .query_row(
+                    "SELECT (SELECT coalesce(sum(bytes),0) FROM segments)+(SELECT coalesce(sum(bytes),0) FROM sounds)",
+                    [],
+                    |r| r.get::<_, i64>(0),
+                )?
                 .try_into()?;
             self.dirty.clear();
             return Err(e.into());
@@ -428,6 +464,7 @@ impl Store {
             });
             !segments.is_empty()
         });
+        self.recent_sounds.clear();
         self.stats.index_batch_commits += u64::from(has_batch);
         self.dirty.clear();
         Ok(())

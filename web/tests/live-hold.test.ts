@@ -1,5 +1,6 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { BEHIND_AFTER_US, HOLD_CAP_US, HoldNeed, LiveHold, LOST_TRACK_US } from '../src/lib/sw/live-hold';
+import { BEHIND_AFTER_US, HOLD_CAP_US, HoldNeed, LiveHold, LOST_TRACK_US, PictureNeed } from '../src/lib/sw/live-hold';
 
 const MS = 1_000;
 const SEC = 1_000_000;
@@ -195,5 +196,73 @@ describe('the live hold', () => {
       expect(hold.behind(5_500 * MS, null)).toBeNull();
       expect(hold.behind(6 * SEC, null)).toBe(600 * MS);
     });
+  });
+});
+
+// The apps have the same rule, held to the same numbers (`SlowLineTests`). The pictures themselves are played in `live-engine.test.ts`.
+describe('the hold for a slow line', () => {
+  type Rule = { name: string; usual: number; late: [number, number][]; needed: [number, number][] };
+  const shared = JSON.parse(readFileSync(new URL('../../shared-fixtures/slow-line.json', import.meta.url), 'utf8')) as { rule: Rule[] };
+
+  it.each(shared.rule)('is what happened twice lately: $name', ({ usual, late, needed }) => {
+    const need = new PictureNeed();
+    const lates = new Map(late);
+    const asked = [...needed];
+    for (let now = 0; now <= needed.at(-1)![0]; now += 50) {
+      need.observe((lates.get(now) ?? usual) * MS, now * MS);
+      while (asked.length && asked[0][0] <= now) expect([now, need.needed]).toEqual([now, asked.shift()![1] * MS]);
+    }
+  });
+
+  /** One whose pictures come a second late every 4 s, with boxes or without. */
+  function slow(boxes: boolean, exact = true) {
+    const hold = new LiveHold(), pictures = new PictureNeed();
+    for (let now = 0; now <= 5_000; now += 50) pictures.observe((now % 4_000 === 1_000 ? 1_000 : 70) * MS, now * MS);
+    hold.follow(new HoldNeed(), 0, pictures);
+    hold.set(boxes, exact);
+    return { hold, pictures };
+  }
+
+  it('takes the delay of a late picture, where it stood still anyway, and goes back slowly, whatever decoded memory carries', () => {
+    const { hold, pictures } = slow(false);
+    hold.restart(0);
+    hold.room(200 * MS);
+    expect(hold.advance(10 * MS, 1_000 * MS)).toBe(1_000 * MS);
+    expect(hold.forLine).toBe(true);
+    hold.room(200 * MS);
+    expect(hold.advance(1 * SEC, 70 * MS)).toBe(1_100 * MS);
+    pictures.clear();
+    expect(hold.advance(2 * SEC)).toBe(950 * MS);
+    expect(hold.forLine).toBe(true);
+    expect(hold.advance(9 * SEC)).toBe(0);
+    hold.advance(9 * SEC);
+    expect(hold.forLine).toBe(false);
+  });
+
+  it('shows the first picture at once, goes no further than compressed memory carries, and is none with Picture soonest', () => {
+    const { hold } = slow(true);
+    hold.restart(0, 300 * MS);
+    expect(hold.value).toBe(300 * MS);
+    hold.advance(10 * MS, 1_000 * MS);
+    hold.lineRoom(600 * MS);
+    expect(hold.value).toBe(600 * MS);
+    const soonest = slow(true, false).hold;
+    soonest.restart(0, 1_000 * MS);
+    expect(soonest.advance(5 * SEC, 1_000 * MS)).toBe(0);
+  });
+
+  it('has the boxes late only past the picture that is shown', () => {
+    const { hold, pictures } = slow(true);
+    const need = new HoldNeed();
+    need.timing(100 * MS, 700 * MS);
+    hold.follow(need, 0, pictures);
+    hold.restart(0, 1_100 * MS);
+    hold.advance(0, 1_100 * MS);
+    hold.advance(1 * SEC);
+    expect(hold.value).toBe(1_100 * MS);
+    expect(hold.behind(3 * SEC, null)).toBeNull();
+    need.timing(100 * MS, 1_200 * MS);
+    hold.check(3 * SEC);
+    expect(hold.behind(3 * SEC + BEHIND_AFTER_US, null)).toBe(1_300 * MS);
   });
 });

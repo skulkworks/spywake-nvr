@@ -1,4 +1,4 @@
-//! Hearing a camera live across the socket, against a small camera with sound inside the test.
+//! Hearing a camera live and in its recording across the socket, against a small camera with sound inside the test.
 use super::Service;
 use super::api::Ws;
 use super::review1::{media_path, timeout};
@@ -308,17 +308,6 @@ fn only_a_lane_that_asks_and_may_hears_a_camera_and_its_picture_never_changes_fo
     assert!(back.blocks[0].1);
     unbroken(&[&again, &withdrawn, &after, &asked_again, &given, &back]);
 
-    // Recordings have none.
-    let mut recorded = lane(true);
-    recorded["source"] = json!({"kind":"recorded","range":{"start_us":1,"end_us":60_000_000}});
-    let instance = s.key();
-    let path = media_path(
-        &instance,
-        "archive",
-        &json!({"request":1,"lanes":[recorded]}),
-    );
-    assert!(s.try_socket(&path, &owner, "sw.media.v0").is_err());
-
     // A write that says nothing of it, as an older app's, leaves it on. Turned off on the camera's page, the camera is
     // connected to without it.
     let etag = put(&s, Some(&etag), None);
@@ -329,4 +318,182 @@ fn only_a_lane_that_asks_and_may_hears_a_camera_and_its_picture_never_changes_fo
         assert!(start.elapsed() < Duration::from_secs(20));
         std::thread::sleep(Duration::from_millis(20));
     }
+}
+
+/// A new camera is recorded with its sound: who may hear it back, for how long, and what deleting it leaves.
+#[test]
+fn a_recording_is_heard_by_who_may_and_its_sound_can_be_deleted() {
+    let (port, asked) = camera();
+    let mut s = Service::new();
+    let (_, owner) = s.owner();
+    let body = json!({"name":"Gate","enabled":true,"endpoints":{"main":format!("rtsp://127.0.0.1:{port}/main"),"sub":null},
+        "settings":{"main":[{"key":"mode","value":"continuous"}],"sub":[]}});
+    let created = s.request(
+        "PUT",
+        &format!("/v0/cameras/{ID}"),
+        &[("Authorization", &owner), ("If-None-Match", "*")],
+        Some(&body),
+    );
+    assert_eq!(created.status, 201, "{}", created.json);
+    assert_eq!(created.json["value"]["sound"], "recorded");
+    let person = |s: &mut Service, id: &str, sound: bool| {
+        let grants = json!([{"camera_id":ID,"live":true,"playback":true,"sound":sound}]);
+        let r = s.request(
+            "PUT",
+            &format!("/v0/users/{id}"),
+            &[("Authorization", &owner), ("If-None-Match", "*")],
+            Some(&json!({"name":"Person","role":"viewer","grants":grants})),
+        );
+        assert_eq!(r.status, 201, "{}", r.json);
+        let action = s.key();
+        let r = s.request(
+            "POST",
+            "/v0/keys",
+            &[("Authorization", &owner), ("Idempotency-Key", &action)],
+            Some(&json!({"user_id":id,"name":"Key","expires_us":null,"grants":grants})),
+        );
+        assert_eq!(r.status, 201, "{}", r.json);
+        format!("Bearer {}", r.json["token"].as_str().unwrap())
+    };
+    let watcher = person(&mut s, "00000000-0000-4000-8000-0000000000f1", false);
+    let listener = "00000000-0000-4000-8000-0000000000f2";
+    let hearing = person(&mut s, listener, true);
+
+    let now = || {
+        let since = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH);
+        since.unwrap().as_micros() as i64
+    };
+    let from = now() - 60_000_000;
+    let to = from + 3_600_000_000;
+    let range = format!("stream=main&start_us={from}&end_us={to}");
+    let covered = |s: &Service, what: &str, auth: &str| {
+        let path = format!("/v0/cameras/{ID}{what}?{range}");
+        s.request("GET", &path, &[("Authorization", auth)], None)
+    };
+    let until = |what: &str, done: &dyn Fn() -> bool| {
+        let start = Instant::now();
+        while !done() {
+            assert!(start.elapsed() < Duration::from_secs(30), "{what}");
+            std::thread::sleep(Duration::from_millis(100));
+        }
+    };
+    let stretch = |r: &Value| {
+        let at = |end: &str| r["ranges"][0][end].as_i64();
+        at("end_us")
+            .zip(at("start_us"))
+            .map_or(0, |(end, start)| end - start)
+    };
+    until("no sound was recorded", &|| {
+        stretch(&covered(&s, "/sound/coverage", &hearing).json) > 5_000_000
+    });
+    let found = covered(&s, "/sound/coverage", &hearing).json;
+    assert_eq!(
+        (
+            found["ranges"].as_array().unwrap().len(),
+            &found["truncated"]
+        ),
+        (1, &json!(false))
+    );
+    let refused = covered(&s, "/sound/coverage", &watcher);
+    assert_eq!(
+        (refused.status, &refused.json["code"]),
+        (403, &json!("forbidden"))
+    );
+    let long =
+        format!("/v0/cameras/{ID}/sound/coverage?stream=main&start_us=0&end_us=604800000001");
+    let long = s.request("GET", &long, &[("Authorization", &owner)], None);
+    assert_eq!(long.json["code"], "invalid_value");
+
+    let open = |s: &mut Service, auth: &str| {
+        let mut recorded = lane(true);
+        recorded["source"] = json!({"kind":"recorded","range":{"start_us":from,"end_us":now()}});
+        let instance = s.key();
+        let set = json!({"request":1,"lanes":[recorded]});
+        let w = s.try_socket(&media_path(&instance, "archive", &set), auth, "sw.media.v0")?;
+        timeout(&w, 10);
+        Ok::<_, u16>(w)
+    };
+    let command = |w: &mut Ws, request: u64, action: Value| {
+        let v = json!({"type":"playback","lane":1,"request":request,"action":action});
+        w.send(tungstenite::Message::text(v.to_string())).unwrap();
+    };
+    assert_eq!(open(&mut s, &watcher).err(), Some(403));
+    let mut w = open(&mut s, &hearing).unwrap();
+    let at = found["ranges"][0]["start_us"].as_i64().unwrap() + 1_000_000;
+    command(&mut w, 2, json!({"op":"play","at_us":at,"rate_quarters":4}));
+    command(
+        &mut w,
+        3,
+        json!({"op":"credit","for_request":2,"pictures":20}),
+    );
+    let played = listen(&mut w, |h| h.pictures.len() == 20);
+    assert!(played.blocks.len() >= 19, "{:?}", played.blocks);
+    assert!(played.blocks[0].1 && played.blocks[1..].iter().all(|b| !b.1));
+    assert!(played.blocks.windows(2).all(|b| b[0].0 + 1 == b[1].0));
+
+    // The right is taken back while it plays: one last word, and the pictures go on alone.
+    let r = s.request(
+        "GET",
+        &format!("/v0/users/{listener}"),
+        &[("Authorization", &owner)],
+        None,
+    );
+    let mut user = r.json["value"].clone();
+    user["grants"][0]["sound"] = json!(false);
+    let version = format!("\"{}\"", r.json["version"]);
+    let r = s.request(
+        "PUT",
+        &format!("/v0/users/{listener}"),
+        &[("Authorization", &owner), ("If-Match", &version)],
+        Some(&user),
+    );
+    assert_eq!(r.status, 200, "{}", r.json);
+    let withdrawn = listen(&mut w, |h| h.ends > 0);
+    command(
+        &mut w,
+        4,
+        json!({"op":"credit","for_request":2,"pictures":20}),
+    );
+    let after = listen(&mut w, |h| h.pictures.len() == 20);
+    assert!(withdrawn.blocks.is_empty() && after.blocks.is_empty());
+    unbroken(&[&played, &withdrawn, &after]);
+    assert_eq!(covered(&s, "/sound/coverage", &hearing).status, 403);
+
+    // No longer recorded: the camera isn't connected to anew for it, and what was recorded before can still be heard.
+    let connected = asked.lock().unwrap().len();
+    let mut live = body.clone();
+    live["sound"] = json!("live");
+    let version = format!("\"{}\"", created.json["version"]);
+    let r = s.request(
+        "PUT",
+        &format!("/v0/cameras/{ID}"),
+        &[("Authorization", &owner), ("If-Match", &version)],
+        Some(&live),
+    );
+    assert_eq!(r.status, 200, "{}", r.json);
+    std::thread::sleep(Duration::from_secs(4));
+    let ended = stretch(&covered(&s, "/sound/coverage", &owner).json);
+    std::thread::sleep(Duration::from_secs(2));
+    assert_eq!(stretch(&covered(&s, "/sound/coverage", &owner).json), ended);
+    assert!(ended > 5_000_000);
+    assert_eq!(asked.lock().unwrap().len(), connected);
+
+    // Deleted: only by an administrator, once for one key, and the video stays.
+    let path = format!("/v0/cameras/{ID}/sound/delete");
+    let action = s.key();
+    let delete = |s: &Service, auth: &str| {
+        let headers = [
+            ("Authorization", auth),
+            ("Idempotency-Key", action.as_str()),
+        ];
+        s.request("POST", &path, &headers, None).status
+    };
+    assert_eq!(delete(&s, &hearing), 403);
+    assert_eq!((delete(&s, &owner), delete(&s, &owner)), (202, 202));
+    until("the sound is still there", &|| {
+        covered(&s, "/sound/coverage", &owner).json["ranges"] == json!([])
+    });
+    let video = covered(&s, "/coverage", &owner).json;
+    let item = &video["items"][0];
+    assert!(item["end_us"].as_i64().unwrap() - item["start_us"].as_i64().unwrap() > 5_000_000);
 }

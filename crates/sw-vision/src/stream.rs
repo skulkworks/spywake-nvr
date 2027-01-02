@@ -51,6 +51,50 @@ pub(crate) fn stream_config(parameters: &Parameters) -> Result<StreamConfig<'_>,
     }
 }
 
+/// Builds an `avc1` or `hvc1` sample entry around a decoder configuration record, as an MP4 muxer would, with `more` whole boxes
+/// after it.
+#[cfg(target_os = "macos")]
+pub(crate) fn sample_entry(
+    codec: Codec,
+    width: u16,
+    height: u16,
+    record: &[u8],
+    more: &[u8],
+) -> Vec<u8> {
+    let (kind, config) = match codec {
+        Codec::H264 => (b"avc1", b"avcC"),
+        Codec::H265 => (b"hvc1", b"hvcC"),
+    };
+    let mut e = Vec::with_capacity(CHILDREN_AT + 8 + record.len() + more.len());
+    e.extend_from_slice(&((CHILDREN_AT + 8 + record.len() + more.len()) as u32).to_be_bytes());
+    e.extend_from_slice(kind);
+    e.extend_from_slice(&[0; 6]);
+    e.extend_from_slice(&1u16.to_be_bytes()); // data_reference_index
+    e.extend_from_slice(&[0; 16]);
+    e.extend_from_slice(&width.to_be_bytes());
+    e.extend_from_slice(&height.to_be_bytes());
+    e.extend_from_slice(&0x0048_0000u32.to_be_bytes());
+    e.extend_from_slice(&0x0048_0000u32.to_be_bytes());
+    e.extend_from_slice(&[0; 4]);
+    e.extend_from_slice(&1u16.to_be_bytes()); // frame_count
+    e.extend_from_slice(&[0; 32]); // compressorname
+    e.extend_from_slice(&0x0018u16.to_be_bytes());
+    e.extend_from_slice(&(-1i16).to_be_bytes());
+    debug_assert_eq!(e.len(), CHILDREN_AT);
+    e.extend_from_slice(&((8 + record.len()) as u32).to_be_bytes());
+    e.extend_from_slice(config);
+    e.extend_from_slice(record);
+    e.extend_from_slice(more);
+    e
+}
+
+/// The pixels' aspect (across, down) a sample entry's `pasp` box gives.
+#[cfg(target_os = "macos")]
+pub(crate) fn pixel_aspect(parameters: &Parameters) -> Option<(u32, u32)> {
+    let pasp = child(parameters.sample_entry.get(CHILDREN_AT..)?, b"pasp")?;
+    Some((be(pasp.get(..4)?), be(pasp.get(4..8)?)))
+}
+
 /// Returns the payload of the first child box of type `kind`.
 fn child<'a>(mut boxes: &'a [u8], kind: &[u8; 4]) -> Option<&'a [u8]> {
     while boxes.len() >= 8 {
@@ -112,6 +156,11 @@ fn nal_len(byte: u8) -> Result<usize, &'static str> {
 
 /// Returns every SPS (NAL type 33) in the arrays of an `hvcC` record, or `None` if the arrays run past its end.
 fn hevc_sps(record: &[u8]) -> Option<Vec<&[u8]>> {
+    hevc_nals(record, 33..=33)
+}
+
+/// Returns every NAL unit of these types in the arrays of an `hvcC` record, or `None` if the arrays run past its end.
+fn hevc_nals(record: &[u8], types: std::ops::RangeInclusive<u8>) -> Option<Vec<&[u8]>> {
     let count = *record.get(22)?;
     let mut at = 23usize;
     let mut all = Vec::new();
@@ -130,13 +179,42 @@ fn hevc_sps(record: &[u8]) -> Option<Vec<&[u8]>> {
             let start = at.checked_add(2)?;
             let end = start.checked_add(len)?;
             let nal = record.get(start..end)?;
-            if nal_type == 33 {
+            if types.contains(&nal_type) {
                 all.push(nal);
             }
             at = end;
         }
     }
     Some(all)
+}
+
+/// The parameter sets of an `avcC` or `hvcC` record that a picture's decoding starts from: H.264's first SPS and PPS, or HEVC's
+/// VPS, SPS and PPS. `None` when the record is cut short or has none.
+#[cfg(target_os = "macos")]
+pub(crate) fn parameter_sets(record: &[u8], codec: Codec) -> Option<Vec<&[u8]>> {
+    match codec {
+        Codec::H264 => {
+            let next = |at: usize| {
+                let len = be(record.get(at..at.checked_add(2)?)?) as usize;
+                record.get(at + 2..(at + 2).checked_add(len)?)
+            };
+            if record.get(5)? & 0x1f == 0 {
+                return None;
+            }
+            let sps = next(6)?;
+            // The other SPS, if any, then the number of PPS.
+            let mut at = 6;
+            for _ in 0..record.get(5)? & 0x1f {
+                at += 2 + next(at)?.len();
+            }
+            (*record.get(at)? > 0).then_some(())?;
+            Some(vec![sps, next(at + 1)?])
+        }
+        Codec::H265 => {
+            let all = hevc_nals(record, 32..=34)?;
+            (!all.is_empty()).then_some(all)
+        }
+    }
 }
 
 /// Reads `sps_max_num_reorder_pics` of an HEVC SPS NAL unit (H.265 7.3.2.2) and reports whether it is above 0 for

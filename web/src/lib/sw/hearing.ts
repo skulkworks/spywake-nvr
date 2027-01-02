@@ -14,6 +14,28 @@ export type Heard = { listen(ear: Ear | null): void };
 /** Why it ended without being turned off: another camera is heard, the system took the speaker, or it can't be heard. */
 export type SoundEnded = 'other' | 'interrupted' | { fault: SoundFault | { code: string } };
 
+/**
+ * One camera as it is heard: from whichever of its pictures is on the screen, live or recorded. Going from one to the other
+ * keeps the speaker; what is no longer on the screen is silent at once.
+ */
+export class HeardCamera implements Heard {
+  private ear: Ear | null = null;
+  private source: Heard | null = null;
+
+  listen(ear: Ear | null) {
+    this.ear = ear;
+    this.source?.listen(ear);
+  }
+
+  /** What is on the screen now, or null for nothing that may be heard. */
+  from(source: Heard | null) {
+    if (source === this.source) return;
+    this.source?.listen(null);
+    this.source = source;
+    if (this.ear) source?.listen(this.ear);
+  }
+}
+
 /** How often the page looks when what is rendered is heard, and over how many looks. */
 const LOOK_MS = 100;
 const LOOKS = 25;

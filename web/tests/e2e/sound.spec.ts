@@ -79,7 +79,7 @@ async function watch(page: Page) {
     let white = true;
     const look = (now: number) => {
       requestAnimationFrame(look);
-      const canvas = document.querySelector<HTMLCanvasElement>('[data-camera-screen] canvas');
+      const canvas = document.querySelector<HTMLCanvasElement>('[data-camera-screen] canvas.shown');
       if (!canvas) return;
       small.drawImage(canvas, 0, 0, 1, 1);
       const bright = small.getImageData(0, 0, 1, 1).data[1] > 128;
@@ -163,7 +163,8 @@ test('an admin turns the sound on and off on the camera’s page, what else is s
   await expect(settings.locator('[data-sound-warning]')).toHaveCount(0);
   await settings.goto(`${fixture.origin}/settings/cameras/${ids.aac}`);
   const choice = settings.locator('[data-camera-sound]');
-  await expect(choice).toHaveAttribute('data-camera-sound', 'live');
+  // A camera added now records its sound too.
+  await expect(choice).toHaveAttribute('data-camera-sound', 'recorded');
   await expect(settings.locator('[data-sound-warning]')).toBeVisible();
   await choice.getByRole('radio', { name: 'Off' }).click();
   await expect.poll(async () => (await kept()).sound).toBe('off');
@@ -214,6 +215,54 @@ test('an admin turns the sound on and off on the camera’s page, what else is s
   await Promise.all([camera.close(), settings.close()]);
   await sound('aac', 'live');
 });
+
+for (const kind of ['aac', 'ulaw', 'opus'] as const) {
+  test(`${kind}: a recording is heard with its picture, silent while paused, and saved with its sound`, async () => {
+    test.setTimeout(90_000);
+    const page = await context.newPage();
+    await open(page, kind);
+    const began = fixture.cameras.find((each) => each.name === kind)!.id;
+    const ranges = async () => {
+      const nowUs = Date.now() * 1000;
+      return (await fixture.api<{ ranges: { start_us: number; end_us: number }[] }>('GET', `/cameras/${began}/sound/coverage?stream=main&start_us=${nowUs - 600_000_000}&end_us=${nowUs}`)).value.ranges;
+    };
+    await expect.poll(async () => { const last = (await ranges()).at(-1); return last ? (last.end_us - last.start_us) / 1e6 : 0; }, { timeout: 45_000 }).toBeGreaterThan(24);
+    await watch(page);
+    await page.keyboard.press('ArrowLeft');
+    await page.keyboard.press('ArrowLeft');
+    await expect(page.getByText('Recorded', { exact: false }).first()).toBeVisible();
+    await expect(speaker(page)).toHaveAttribute('aria-pressed', 'false');
+    await page.keyboard.press('m');
+    await expect(speaker(page)).toHaveAttribute('aria-pressed', 'true');
+    await page.keyboard.press('Space');
+    await page.waitForTimeout(8_000);
+    const { flashes, heard } = await page.evaluate(async () => {
+      const { watching } = window as unknown as TestWindow;
+      return { flashes: [...watching.flashes], heard: (await watching.probe())! };
+    });
+    const offsets = heard.heardAtMs.filter((at) => at > flashes[0] - 500 && at < flashes.at(-1)! + 500)
+      .map((at) => at - flashes.reduce((a, b) => (Math.abs(b - at) < Math.abs(a - at) ? b : a)));
+    console.log(kind, 'recorded', JSON.stringify({ soundAfterPictureMs: spread(offsets), jumps: heard.probe.jumps }));
+    expect(offsets.length).toBeGreaterThan(3);
+    expect(Math.abs(spread(offsets).median)).toBeLessThan(150);
+    // Paused, no further tone begins.
+    await page.keyboard.press('Space');
+    await page.waitForTimeout(500);
+    const count = () => page.evaluate(async () => (await (window as unknown as TestWindow).watching.probe())!.probe.onsets.at(-1));
+    const last = await count();
+    await page.waitForTimeout(2_500);
+    expect(await count()).toBe(last);
+
+    const range = (await ranges()).at(-1)!;
+    const answer = await context.request.get(`${fixture.origin}/v0/cameras/${began}/export?stream=main&start_us=${range.start_us + 3_000_000}&end_us=${range.start_us + 11_000_000}&sound=1`);
+    expect(answer.status()).toBe(200);
+    expect(answer.headers()['x-sound']).toBe('included');
+    const body = await answer.body();
+    expect(body.length).toBe(Number(answer.headers()['content-length']));
+    if (process.env.SW_SOUND_OUT) await writeFile(`${process.env.SW_SOUND_OUT}.${kind}.mp4`, body);
+    await page.close();
+  });
+}
 
 const results: Record<string, unknown> = {};
 const seconds = Number(process.env.SW_SOUND_SECONDS ?? 10);

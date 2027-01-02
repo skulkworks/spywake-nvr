@@ -11,13 +11,13 @@ import type { BoxCounts, BoxProbe, DrawnBoxPlace } from './box-paint';
 import { Overlays, boxesAt, type DrawnBox } from './overlays';
 import { Backoff } from './retry';
 import { DEFAULT_GRID_DELAY_US, estimatePeriod, frameBytes, handoffFloor, holdRoomUs, LIVE_DELAY_BUDGET_US, liveDecodedPool, LiveReadyQueue, readyLimit } from './live-scheduler';
-import { HOLD_CAP_US, HoldNeed, LiveHold } from './live-hold';
+import { HOLD_CAP_US, HoldNeed, LiveHold, PictureNeed } from './live-hold';
 import { fontsComing } from './text-font';
 import { cameraText, liveRecording, type TextFrame } from './text-overlay-format';
 import { paintText, textFor, type TextInsets } from './text-overlays';
 import { anyBoxes, boxSettings, shownBoxes } from './box-settings';
 import { mergeRegionBoxes, regionBoxesAt, sameEventRegions, type EventRegion } from './event-regions';
-import { Arrivals, chooseStream, DecoderPressure } from './stream-choice';
+import { Arrivals, chooseStream, DecoderPressure, LINE } from './stream-choice';
 import type { DeviceSize, LinePressure, LineTile, SelectionReason } from './stream-choice';
 import { SoundFeed, type SoundFault } from './sound-feed';
 import type { Picture, SoundBlock, SoundEnd, WireRecord } from './wire';
@@ -30,6 +30,13 @@ const LATE_LIMIT_US = 10_000_000;
 const LAST_PICTURE_SIDE = 960;
 const HANDOFF_OVERLAP_US = 500_000;
 const HANDOFF_LIMIT_US = 3_000_000;
+/**
+ * While live is held for the line, its pictures wait for the decoder compressed: a 4K picture is 12 MB once it is decoded, and some
+ * KB before. Each is given to it this long before it is due, where the view's decoded memory has the room.
+ */
+const DECODE_LEAD_US = 150_000;
+/** The most of them a view keeps waiting. Two seconds of a line of 30 Mbit/s are 8 MB. */
+const WAITING_BYTES_MAX = LIVE_BYTES_MAX / 2;
 /** How long a main live lane waits for its first live keyframe before opening a temporary SD bridge alongside it. */
 const KEY_WAIT_MS = 1_500;
 
@@ -129,9 +136,10 @@ export type LiveStats = {
   /**
    * The live hold for boxes: the hold now, where it is going, what the boxes need (one period plus the
    * analysis delay, uncapped) and the most the view can hold now (0.4 s, or what its queue carries); and how far behind
-   * the boxes are, or null when they are not (17.4), all in µs.
+   * the boxes are, or null when they are not (17.4), all in µs. `lineUs`: what the pictures need to play evenly on a slow line,
+   * 0 once they need nothing more and the hold is on its way back, or null while live isn't held for that.
    */
-  boxHold: { us: number; targetUs: number; neededUs: number; capUs: number; behindUs: number | null; measured: boolean };
+  boxHold: { us: number; targetUs: number; neededUs: number; capUs: number; behindUs: number | null; measured: boolean; lineUs: number | null };
   phase: LivePhase;
   /**
    * What holds the view back, or null: a code from the server (`unavailable`, `rate_limited`, `not_found`,
@@ -326,6 +334,12 @@ class LiveLane {
   pictureBytes = 0;
   /** What this lane's boxes need held, from its own Timing and records: the view's hold follows it once it is shown. */
   readonly need = new HoldNeed();
+  /** How late its pictures come, and what that needs held. */
+  readonly lateness = new PictureNeed();
+  /** A picture waits for the decoder until it is nearly due (`feeds`). */
+  private waits = false;
+  /** When its first live picture was presented, on this device's clock. */
+  private shownAt?: number;
   /** A picture of this lane has been presented. */
   drawn = false;
   /** A refused SD addition is only tried again after main has received a live keyframe. */
@@ -356,13 +370,39 @@ class LiveLane {
       const admitted = this.ready.push(frame, info, this.first, readyLimit(this.playoutDelayUs, this.framePeriod), info.bitDepth, bytes);
       this.readyChanged(admitted ? info : undefined);
       slot.stats.workerMs += performance.now() - started;
-    }, fail, (ms) => { slot.stats.workerMs += ms; }, undefined, lane.allow_reorder, (info) => this.discard(info, true), true,
+    }, fail, (ms) => { slot.stats.workerMs += ms; }, (submitted, next) => this.feeds(submitted, next), lane.allow_reorder, (info) => this.discard(info, true), true,
       (leftOut) => {
         slot.stats.decoderRepairs++;
         // Lost to damage on the way here, not dropped for want of time.
         this.discard(leftOut, false);
       });
   }
+
+  /**
+   * Whether `next` goes to the decoder now: always, unless live is held for the line and it isn't due soon. Nothing is held
+   * before the view has a picture to show (it opened, resumed, or starts again after a damaged one).
+   */
+  private feeds(submitted: number, next: Picture) {
+    const { hold, memory, kept } = this.slot;
+    if (!hold.forLine || !this.clock || next.still || (this.first && !this.incoming)) return true;
+    const wait = this.alignedPts(next.ptsUs) + hold.value - this.clock.offsetUs - monotonicUs();
+    const decoded = this.ready.length + submitted;
+    // Always the next one, and more only where the view's decoded memory has the room.
+    const fits = !decoded || decoded + (kept ? 1 : 0) + 1 <= Math.floor(memory.room / Math.max(1, this.pictureBytes));
+    if (wait <= 0 || (wait <= DECODE_LEAD_US && fits)) return true;
+    this.waits = true;
+    return false;
+  }
+
+  /** Gives the decoder what waited for its time, or for the place of a picture that has now been drawn. */
+  feedWaiting() {
+    if (!this.waits) return;
+    this.waits = false;
+    this.decoder.resume();
+  }
+
+  /** It has just come on the screen, where it begins with a rush: that says nothing about the decoder. */
+  settling(now: number) { return this.shownAt === undefined || now - this.shownAt < LINE.settling * 1_000_000; }
 
   private get incoming() { return this.slot.current !== undefined && this.slot.current !== this.lane.lane; }
 
@@ -489,7 +529,7 @@ class LiveLane {
       this.format = undefined;
       this.need.timing(payload.periodUs, payload.delayUs);
       // The lane on screen moves the view's hold at once; an incoming one only when it takes over.
-      if (this.slot.current === this.lane.lane) this.slot.hold.follow(this.need, monotonicUs());
+      if (this.slot.current === this.lane.lane) this.slot.hold.follow(this.need, monotonicUs(), this.lateness);
       this.reset();
       return;
     }
@@ -527,6 +567,11 @@ class LiveLane {
     let picture = payload;
     const receipt = payload.still ? undefined : ++this.slot.stats.received;
     if (!payload.still) this.arrivals.add(payload.sequence, payload.arrivalUs, monotonicUs() / 1_000_000);
+    // Those since the last key that a stream begins with are old when they are sent.
+    if (payload.liveEdge && clock) {
+      const now = monotonicUs();
+      this.lateness.observe(now + clock.offsetUs - this.alignedPts(payload.ptsUs), now);
+    }
     this.slot.stats.receivedBytes += payload.data.byteLength + payload.config.byteLength;
     if (this.waiting) {
       const format = this.format;
@@ -588,8 +633,12 @@ class LiveLane {
       // What the queue can take now (less while others hold the pool), at the stream's measured interval.
       this.slot.hold.room(holdRoomUs(this.slot.memory.room, this.pictureBytes, this.observedInterval || this.framePeriod,
         this.slot.kept !== undefined || keep));
-      this.slot.hold.advance(now);
+      const late = (picture?: Pick<FrameInfo, 'ptsUs' | 'still'>) =>
+        picture && clock && !picture.still ? now + clock.offsetUs - this.alignedPts(picture.ptsUs) : undefined;
+      this.slot.hold.lineRoom((this.decoder.retainedBytes > WAITING_BYTES_MAX && late(this.decoder.staysWithin(WAITING_BYTES_MAX))) || Infinity);
+      this.slot.hold.advance(now, late(this.ready.nextPicture));
     }
+    this.feedWaiting();
     const hold = this.playoutDelayUs;
     if (!this.ready.length) return null;
     // Never cut over from a live outgoing stream (e.g. an SD bridge) onto a retained still picture.
@@ -612,8 +661,11 @@ class LiveLane {
       // Shown at once (a start, or a start again after a break in the pictures): the hold builds again from nothing,
       // so the pictures after it are never stopped while it does. A retained still leaves `first` true so the real
       // live keyframe later runs normal handoff.
-      if (this.first && !outgoing) this.slot.hold.restart(now);
-      if (!selected.info.still) this.first = false;
+      if (this.first && !outgoing) this.slot.hold.restart(now, clock && !selected.info.still ? now + clock.offsetUs - this.alignedPts(selected.info.ptsUs) : 0);
+      if (!selected.info.still) {
+        this.first = false;
+        this.shownAt ??= now;
+      }
       this.drawn = true;
       this.slot.undecodable.delete(this.lane.stream);
     }
@@ -676,7 +728,7 @@ export class LiveEngine {
         decoderErrors: 0, decoderRepairs: 0, decoderDiagnostics: [], workerMs: 0, latenessUs: 0, playoutDelayUs: 0, codec: null, width: 0, height: 0,
         profile: target.profile ?? 'main' as Profile, clock: null, connection: null, status: 'Connecting', received: 0, receivedBytes: 0, compressedBytes: 0, keptBytes: 0, decodedBytes: 0, canvasBytes: 0, reason: 'size' as SelectionReason,
         sampledAtMs: 0, decoderBytesSum: 0, decoderPicturesSum: 0, decoderSamples: 0, stepDowns: 0, excluded: 0,
-        boxes: { ...NO_BOXES, ptsUs: null, lastBoxPtsUs: null }, boxHold: { us: 0, targetUs: 0, neededUs: 0, capUs: HOLD_CAP_US, behindUs: null, measured: false },
+        boxes: { ...NO_BOXES, ptsUs: null, lastBoxPtsUs: null }, boxHold: { us: 0, targetUs: 0, neededUs: 0, capUs: HOLD_CAP_US, behindUs: null, measured: false, lineUs: null },
         phase: 'starting' as LivePhase, heldBy: null, retryAtMs: null, note: null as StreamNote | null, lastPtsUs: null as number | null,
       };
       const painter = new BoxPainter();
@@ -849,7 +901,8 @@ export class LiveEngine {
 
   /**
    * Whether the view draws boxes now (boxes on, a class chosen, a tier for its canvas, not a tile kept out of them),
-   * and so whether it holds its pictures for them ("Boxes exact"): its hold rises to its target or falls to none.
+   * and so whether it holds its pictures for them ("Boxes exact"): its hold rises to its target or falls to none. "Picture
+   * soonest" isn't held for a slow line either.
    */
   private updateHold(slot: Slot) {
     const settings = boxSettings();
@@ -1042,7 +1095,8 @@ export class LiveEngine {
     const newest = serverNow === null ? null : lane?.overlays.newestMovingUs(serverNow - LATE_LIMIT_US) ?? null;
     const lateUs = serverNow !== null && newest !== null ? serverNow - newest : null;
     const { hold } = slot;
-    return { us: hold.value, targetUs: hold.target, neededUs: hold.needed, capUs: hold.cap, behindUs: hold.behind(now, lateUs), measured: hold.measured };
+    return { us: hold.value, targetUs: hold.target, neededUs: hold.needed, capUs: hold.cap, behindUs: hold.behind(now, lateUs), measured: hold.measured,
+      lineUs: hold.forLine ? hold.line : null };
   }
 
   /**
@@ -1709,7 +1763,10 @@ export class LiveEngine {
     this.lastHealthy = this.healthySince = undefined;
     this.socket = this.session.open('live', initial, {
       realign: () => {
-        for (const lane of this.lanes.values()) lane.reset(true, true);
+        for (const lane of this.lanes.values()) {
+          lane.reset(true, true);
+          lane.lateness.clear();
+        }
         this.refreshDeadline();
       },
       reply: (reply, _receivedUs, lanes) => this.reply(reply, lanes),
@@ -1955,7 +2012,7 @@ export class LiveEngine {
       const current = this.lanes.get(slot.current ?? 0);
       if (this.visible && slot.active && slot.current !== undefined && slot.current === slot.wanted &&
           slot.pressureEligible) {
-        if (current?.ordinaryKeyWait || this.lineTroubled(slot)) {
+        if (current?.ordinaryKeyWait || (!slot.pressure.limited && current?.settling(now)) || this.lineTroubled(slot)) {
           slot.pressure.resetSample();
         } else if (!current?.waitingForKey && slot.pressure.observe(now / 1000, slot.stats.scoredDrawn + slot.stats.dropped, slot.stats.late + slot.stats.dropped - slot.excused +
             (__SW_TEST_HOOKS__ && testLate ? Math.round(testLate * (slot.stats.scoredDrawn + slot.stats.dropped)) : 0))) {
@@ -1980,7 +2037,7 @@ export class LiveEngine {
       if (next) {
         slot.current = slot.wanted;
         // The incoming lane takes over: the view's hold follows its Timing and lags from here.
-        slot.hold.follow(lane.need, now);
+        slot.hold.follow(lane.need, now, lane.lateness);
         slot.pressure.resetSample();
         if (currentAfter?.lane.stream === 'main' && lane.lane.stream === 'sub') slot.stats.stepDowns++;
         if (currentAfter && currentAfter !== incoming) currentAfter.clear(false);
@@ -2036,6 +2093,7 @@ export class LiveEngine {
           if (shown) this.releaseKept(slot);
         }
       }
+      lane.feedWaiting();
       const stats = slot.stats;
       const finishedUs = Math.round((performance.timeOrigin + painted) * 1000);
       const late = finishedUs - item.dueUs;

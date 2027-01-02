@@ -212,6 +212,10 @@ export const camerasChange = (cameras: readonly string[]): Change<BackupSettings
   fields: ['cameras'], apply: (value) => ({ ...value, cameras: [...cameras] }),
 });
 
+/** Whether copies have the cameras' sound: unless somebody said no. */
+export const copiesSound = (value: BackupSettings): boolean => value.sound !== false;
+export const copySoundChange = (on: boolean): Change<BackupSettings> => ({ fields: ['sound'], apply: (value) => ({ ...value, sound: on }) });
+
 /** "people, vehicles and animals", as the page says a value back after a change made elsewhere. */
 export function sayCopied(value: BackupSettings): string {
   const names = copiedChips(value).filter((chip) => chip.pressed).map((chip) => chip.label.toLowerCase());

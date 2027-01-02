@@ -51,7 +51,7 @@
       { "id": "camera.pan", "keys": ["Scroll", "⌘ drag"], "words": "Move the zoomed picture" },
       { "id": "camera.snapshot", "keys": ["S"], "words": "Snapshot of the picture on screen" },
       { "id": "camera.compare", "keys": ["O"], "words": "Switch between the enhanced picture and the original" },
-      { "id": "camera.save", "keys": ["E"], "words": "The Save clip menu, on its first entry (Save event when an event is selected); with the timeline down it comes up first" },
+      { "id": "camera.save", "keys": ["E"], "words": "The Save clip menu, on its first entry (Save event when an event is selected), in the timeline’s row or, with the timeline down, in the bar over the picture" },
       { "id": "camera.full-screen", "keys": ["F"], "words": "Full screen on or off (the timeline and the events go down for it)" },
       { "id": "camera.fit", "keys": ["W"], "words": "Fill the space with the picture, or show it whole (kept on this device)" },
       { "id": "camera.performance", "keys": ["I"], "words": "Performance figures on or off (kept on this device, the grid’s too)" },

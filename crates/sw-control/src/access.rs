@@ -332,6 +332,8 @@ fn token_session(
         .chain(ends)
         .chain(idle.map(|t| t + 7 * DAY))
         .min();
+    // A person's own device; an integration key never has it.
+    let may_send_links = kind != "key" && (user.may_send_links || matches!(user.role, Role::Admin));
     let (kind, role, grants) = if kind == "key" {
         let mut grants = metadata.grants.unwrap_or_default();
         if matches!(user.role, Role::Viewer) {
@@ -368,6 +370,7 @@ fn token_session(
             kind,
             role,
             grants,
+            may_send_links,
         },
         deadline,
         touch,
@@ -619,6 +622,7 @@ impl Control {
                     kind: PrincipalKind::Device,
                     role: Role::Admin,
                     grants: vec![],
+                    may_send_links: true,
                 },
                 None,
                 None,

@@ -97,7 +97,7 @@ describe('the camera screen’s one live view', () => {
     view.attach(canvas());
     clients[0].draw(1, 3840, 2160);
     expect(view.current).toEqual({ pictured: true, arriving: true, stream: '4K', size: { width: 3840, height: 2160 },
-      profile: null, boxesNeedUs: 0, boxesCapUs: 400_000, boxesBehindUs: null, boxesMeasured: false, note: null, unplayable: null });
+      profile: null, boxesNeedUs: 0, boxesCapUs: 400_000, boxesBehindUs: null, boxesMeasured: false, lineNeedUs: null, note: null, unplayable: null });
     for (let i = 0; i < 5; i++) {
       clients[0].draw(15);
       clock.advance(READ_EVERY_MS);
@@ -116,13 +116,13 @@ describe('the camera screen’s one live view', () => {
   it('says which stream is on screen and how far behind its boxes are, told only when that changes', () => {
     const { clock, clients, reports, view } = picture();
     view.attach(canvas());
-    clients[0].current = { profile: 'main', boxHold: { us: 0, targetUs: 220_000, neededUs: 220_000, capUs: 400_000, behindUs: null, measured: false } };
+    clients[0].current = { profile: 'main', boxHold: { us: 0, targetUs: 220_000, neededUs: 220_000, capUs: 400_000, behindUs: null, measured: false, lineUs: null } };
     clients[0].draw(1);
     expect(view.current).toMatchObject({ profile: 'main', boxesNeedUs: 220_000, boxesBehindUs: null });
     clients[0].draw(1);
     clock.advance(READ_EVERY_MS);
     expect(reports).toHaveLength(1);
-    clients[0].current = { ...clients[0].current, boxHold: { us: 200_000, targetUs: 200_000, neededUs: 550_000, capUs: 200_000, behindUs: 550_000, measured: false } };
+    clients[0].current = { ...clients[0].current, boxHold: { us: 200_000, targetUs: 200_000, neededUs: 550_000, capUs: 200_000, behindUs: 550_000, measured: false, lineUs: null } };
     clients[0].draw(1);
     clock.advance(READ_EVERY_MS);
     expect(view.current).toMatchObject({ boxesNeedUs: 550_000, boxesCapUs: 200_000, boxesBehindUs: 550_000 });
@@ -133,12 +133,12 @@ describe('the camera screen’s one live view', () => {
     const { clock, clients, view } = picture();
     view.attach(canvas());
     // Timing's estimate alone: the row keeps saying about 0.2 s.
-    clients[0].current = { profile: 'main', boxHold: { us: 0, targetUs: 300_000, neededUs: 300_000, capUs: 400_000, behindUs: null, measured: false } };
+    clients[0].current = { profile: 'main', boxHold: { us: 0, targetUs: 300_000, neededUs: 300_000, capUs: 400_000, behindUs: null, measured: false, lineUs: null } };
     clients[0].draw(1);
     clock.advance(READ_EVERY_MS);
     expect(holdHelp(get(measuredHold))).toContain(', about 0.2 s.');
     // Measured from arrivals, needing 0.35 s where the view can buffer 0.12 s: the row says what the view holds.
-    clients[0].current = { ...clients[0].current, boxHold: { us: 120_000, targetUs: 120_000, neededUs: 350_000, capUs: 120_000, behindUs: null, measured: true } };
+    clients[0].current = { ...clients[0].current, boxHold: { us: 120_000, targetUs: 120_000, neededUs: 350_000, capUs: 120_000, behindUs: null, measured: true, lineUs: null } };
     clients[0].draw(1);
     clock.advance(READ_EVERY_MS);
     expect(holdHelp(get(measuredHold))).toContain(', now 0.12 s.');

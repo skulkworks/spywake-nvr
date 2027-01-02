@@ -1026,18 +1026,18 @@ test.describe('the dock’s transport on the camera screen', () => {
     await policy('after the menus');
   });
 
-  test('E with the panel down brings it up and opens Save clip, its first length focused', async ({ context, page }) => {
+  test('E with the panel down opens Save in the bar over the picture, its first length focused, and leaves the panel down', async ({ context, page }) => {
     const policy = await open(context, page, ids[0]);
     await page.keyboard.press('t');
     await expect(screen(page)).toHaveAttribute('data-panel', 'down');
     await page.keyboard.press('e');
-    await expect(screen(page)).toHaveAttribute('data-panel', 'up');
     await expect(menu(page, 'save')).toBeVisible();
+    await expect(page.locator('[data-play-bar="shown"] [data-dock-menu="save"]')).toHaveCount(1);
     await expect(menu(page, 'save').locator('[data-save-length]:not(:disabled)').first()).toBeFocused();
     await page.keyboard.press('Escape');
     await expect(menu(page, 'save')).toHaveCount(0);
-    await expect(page.locator('[data-save]')).toBeFocused();
-    await expect(screen(page)).toHaveAttribute('data-panel', 'up');
+    await expect(page.locator('[data-play-bar] [data-save]')).toBeFocused();
+    await expect(screen(page)).toHaveAttribute('data-panel', 'down');
     await policy('after E');
   });
 

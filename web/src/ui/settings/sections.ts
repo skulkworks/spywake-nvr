@@ -6,6 +6,7 @@
 // - a section's rows for search: its `rows` below (title, help, and words people may search for);
 // - a section's page and its attention: `pages.ts`;
 // - a sub-page under a section (a camera's page, a preset): the section's page reads `segments` after its own.
+import { CLIP_LINKS_LIST_CAPABILITY } from '../clip-links';
 import { AWAY_HELP, AWAY_OFFERED, AWAY_TITLE } from './away';
 import { HOME_AND_AWAY, MODES_CAPABILITY } from '../house-mode';
 import { DEVICE_ROWS } from './device-rows';
@@ -22,7 +23,7 @@ export const PORT_SWITCH_TITLE = 'Open a port for browsers';
 export const PORT_SWITCH_HELP = 'For watching in a browser away from home. It opens a port on your router. The apps don’t need it.';
 
 export type SectionId =
-  | 'cameras' | 'recording' | 'detection' | 'notifications' | 'viewing' | 'storage' | 'backup' | 'people' | 'server' | 'plus'
+  | 'cameras' | 'recording' | 'detection' | 'notifications' | 'viewing' | 'storage' | 'backup' | 'people' | 'links' | 'server' | 'plus'
   | 'device' | 'account';
 
 /** A row search can find: its ID on its page (`data-settings-row`), title, help line, and other words for it. */
@@ -60,6 +61,7 @@ const ICONS = {
   drive: '<rect x="3" y="5" width="14" height="10" rx="2"/><path d="M3 11.5h14"/><circle cx="13.6" cy="13.3" r=".6" fill="currentColor"/>',
   backup: '<path d="M10 16V8.5M7 11.2l3-3 3 3"/><path d="M6 14.5a3.7 3.7 0 0 1-.6-7.3A5 5 0 0 1 15 8.3a3.2 3.2 0 0 1-.6 6.2"/>',
   people: '<circle cx="7.5" cy="7" r="2.5"/><path d="M3 16c0-2.8 2-4.6 4.5-4.6S12 13.2 12 16"/><circle cx="13.8" cy="7.6" r="2"/><path d="M13.3 11.5c2.2 0 3.7 1.6 3.7 4"/>',
+  links: '<path d="M8.3 11.7a3.2 3.2 0 0 0 4.6.1l2.7-2.7a3.25 3.25 0 0 0-4.6-4.6l-1.4 1.4M11.7 8.3a3.2 3.2 0 0 0-4.6-.1l-2.7 2.7a3.25 3.25 0 0 0 4.6 4.6l1.4-1.4"/>',
   server: '<rect x="3.5" y="3.5" width="13" height="5.5" rx="1.5"/><rect x="3.5" y="11" width="13" height="5.5" rx="1.5"/><circle cx="6.5" cy="6.2" r=".7" fill="currentColor"/><circle cx="6.5" cy="13.8" r=".7" fill="currentColor"/>',
   plus: '<circle cx="10" cy="10" r="7"/><path d="M10 6.8v6.4M6.8 10h6.4"/>',
   device: '<rect x="2.5" y="4" width="15" height="9.5" rx="1.5"/><path d="M1.5 16h17"/>',
@@ -78,7 +80,7 @@ export const SECTIONS: readonly Section[] = [
       { id: 'add', title: 'Add Cameras', help: 'Finds cameras on this network and adds them.', words: ['discover', 'find', 'onvif', 'new camera', 'scan'] },
       { id: 'camera-video', title: 'Camera video', help: 'Each camera’s codec, picture size, frame rate and bitrate, and changing them on the camera, on the camera’s own page.',
         words: ['codec', 'h.264', 'h.265', 'h264', 'h265', 'hevc', 'resolution', 'size', 'fps', 'frame rate', 'bitrate', 'cbr', 'vbr', 'quality', 'key picture', 'keyframe', 'gop', 'smart codec', 'clock', 'title', 'osd', 'ntp', 'time server', 'encoder', 'video plan'] },
-      { id: 'camera-sound', title: 'Microphone', help: 'Hearing a camera live, for each camera on its own page. On where a camera has one, until you turn it off.', words: ['sound', 'audio', 'mic', 'hear', 'listen', 'volume', 'mute'], capability: 'media.sound' },
+      { id: 'camera-sound', title: 'Microphone', help: 'Hearing a camera live and recording its sound, for each camera on its own page.', words: ['sound', 'record', 'delete sound', 'audio', 'mic', 'hear', 'listen', 'volume', 'mute'], capability: 'media.sound' },
       { id: 'camera-levels', title: 'Microphone and speaker volume', help: 'How loud a camera’s own microphone and speaker are, and how much noise it takes out, on the camera’s own page.', words: ['sound', 'audio', 'mic', 'gain', 'noise reduction', 'denoise', 'hiss', 'loud', 'speaker', 'talk'], capability: 'cameras.sound_levels' },
       { id: 'camera-speaker', title: 'Speaker', help: 'Talking through a camera that has a speaker, who can, and who did, on the camera’s own page.', words: ['talk', 'speak', 'voice', 'two-way', 'intercom', 'announce', 'speaker'], capability: 'camera.talk' },
     ],
@@ -178,6 +180,13 @@ export const SECTIONS: readonly Section[] = [
     ],
   },
   {
+    id: 'links', label: 'Shared links', part: 'server', audience: 'admin', icon: ICONS.links, capability: CLIP_LINKS_LIST_CAPABILITY,
+    description: 'Clips that were sent from this server with a link, and can still be watched.',
+    rows: [
+      { id: 'shared-links', title: 'Links that are out', help: 'Who made each, when it stops and how often it was opened, with Copy Link and End Link.', words: ['share', 'send', 'clip', 'url', 'revoke', 'stop'] },
+    ],
+  },
+  {
     id: 'server', label: 'Server', part: 'server', audience: 'admin', icon: ICONS.server,
     description: 'About this server, its health, and its settings file.',
     rows: [
@@ -204,7 +213,7 @@ export const SECTIONS: readonly Section[] = [
   },
   {
     id: 'plus', label: 'Spywake+', part: 'server', audience: 'admin', icon: ICONS.plus, capability: PLUS_OFFERED,
-    description: 'Alerts in the Spywake apps, watching from away and a name of your own, for this server and everyone who uses it.',
+    description: 'Alerts in the Spywake apps, watching from away, clips sent with a link and a name of your own, for this server and everyone who uses it.',
     rows: [
       { id: 'plus-key', title: 'Spywake+ key', help: 'The key from your subscription.', words: ['subscription', 'subscribe', 'licence', 'license', 'plus', 'pay', 'renew', 'expired'] },
       { id: 'down-watch', title: DOWN_WATCH_TITLE, help: DOWN_WATCH_HELP, words: ['offline', 'outage', 'power cut', 'notify', 'notification', 'monitor'], capability: DOWN_WATCH_OFFERED },

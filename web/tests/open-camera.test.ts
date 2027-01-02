@@ -2,12 +2,13 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { Health, StreamState } from '../src/lib/sw/api';
-import { boxesChip } from '../src/ui/boxes';
+import { boxesChip, holdWords } from '../src/ui/boxes';
 import { overlayChip } from '../src/ui/camera-dock';
 import { moreItems, type MoreMenu } from '../src/ui/camera-more';
 import { disabledPageText, EVENT_NOT_HERE, gonePageText, MAKE_ACTIVE, removedPageText, SEE_EVENTS } from '../src/ui/camera-page';
 import { playbackMessage, type PlaybackView } from '../src/ui/camera-playback';
 import { eventItemText, saveHeading, snapshotItems } from '../src/ui/camera-save';
+import { cameraReadoutLines } from '../src/ui/camera-readout';
 import { backTarget, keyAction, screenState, toggleName } from '../src/ui/camera-screen';
 import { holdMenu, holdStepLabel } from '../src/ui/camera-transport';
 import { streamChoices, streamNoteWords, streamShown, type ChipNote, type KeptNote } from '../src/ui/stream-note';
@@ -27,6 +28,7 @@ const shared = JSON.parse(readFileSync(new URL('../../shared-fixtures/open-camer
     left: { cases: { who: string; admin: boolean; grant: [boolean, boolean] | null; says: 'removed' | 'noAccess' }[] };
     eventLink: { headline: string; detail: string }; cameraLink: string;
   };
+  held: { who: string; held: number; boxes: number; cap: number; line: number | null; menu: string; figures: string }[];
   boxes: { who: string; paused: boolean; failed: boolean; unaligned: boolean; live: boolean; playing: boolean; speed: number; behind: number | null; text: string | null; title: string | null }[];
   stream: {
     choices: { main: string; sub: string; onMain: string; onSub: string };
@@ -142,4 +144,13 @@ describe('an open camera', () => {
     expect(/\n  \.back \{([^}]*)\}/.exec(screen)?.[1]).toMatch(/width: var\(--row-h\);[\s\S]*border-radius: var\(--sw-r-pill\);[\s\S]*background: var\(--sw-glass-strong\)/);
     expect(screen).toMatch(/recorded-day">[^\n]*<\/span>\{\/if\}<span data-ticks>/);
   });
+});
+
+it('says what live is held for, the boxes or a slow connection', () => {
+  const figures = { exact: '', profile: 'main', fallback: false, codec: '', fps: '', mbps: '', late: '', lateWarn: false, dropped: '', droppedWarn: false } as unknown as Parameters<typeof cameraReadoutLines>[0];
+  for (const { who, held, boxes, cap, line, menu, figures: words } of shared.held) {
+    expect(holdWords(boxes, cap, line), who).toBe(menu);
+    const [, , , last] = cameraReadoutLines(figures, { us: held, targetUs: held, neededUs: boxes, capUs: cap, lineUs: line });
+    expect(last.map(({ text }) => text).join(' · '), who).toBe(words);
+  }
 });

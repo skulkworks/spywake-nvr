@@ -653,6 +653,22 @@ describe('sound', () => {
     a.close(); b.close();
   });
 
+  it('of a recording is asked for before the view hears of its lane, ahead of the play it sends then', async () => {
+    const { session, callbacks, receive, sockets } = fixture();
+    const view = callbacks();
+    const a = session.open('archive', [lane('a')], view);
+    a.listen(1);
+    view.reply.mockImplementation((reply: { type: string }) => { if (reply.type === 'accepted') a.playback(1, { op: 'play', at_us: 0, rate_quarters: 4 }); });
+    await Promise.resolve();
+    receive(0, { type: 'accepted', request: 1 });
+    const orders = () => sockets[0].send.mock.calls.map(([text]: string[]) => JSON.parse(text) as { type: string; lanes?: Lane[] });
+    expect(orders().map(({ type, lanes }) => [type, lanes?.[0].sound])).toEqual([['subscribe', true], ['playback', undefined]]);
+    // Refused, the recording plays on without it.
+    receive(0, { type: 'rejected', request: 2, error: { code: 'forbidden', message: 'No' } });
+    expect(view.disconnected).not.toHaveBeenCalled();
+    a.close();
+  });
+
   it('refused, leaves the picture as it was, says so once and is not asked for again', async () => {
     const { session, callbacks, receive, sockets } = fixture();
     const view = { ...callbacks(), refusedSound: vi.fn() };

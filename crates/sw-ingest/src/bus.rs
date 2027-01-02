@@ -271,6 +271,11 @@ impl PacketBus {
             r.pop_oldest_group();
         }
     }
+    /// When the oldest picture kept was taken. None with none.
+    pub fn oldest_us(&self) -> Option<i64> {
+        let ring = self.ring.lock().unwrap_or_else(|e| e.into_inner());
+        ring.groups.front().map(|g| g.frames[0].wall_us)
+    }
     /// Whether the ring still contains the uninterrupted continuation of a saved sequence.
     pub fn can_continue(&self, sequence: u64) -> bool {
         let ring = self.ring.lock().unwrap_or_else(|e| e.into_inner());

@@ -23,12 +23,13 @@ pub(super) fn initialize(db: &Connection, config: &Config) -> Result<u64> {
 }
 
 /// The `limits` table the clean-up chooses by ([`super::select::next`]): one row for each stream the segments hold,
-/// with its bytes, kept by triggers as segments are written and deleted, and no limit until one is set.
+/// with its bytes and those of its sound, kept by triggers as segments are written and deleted, and no limit until one is set.
 pub(crate) fn create(db: &Connection) -> Result<()> {
     db.execute_batch("
         CREATE TEMP TABLE limits(stream TEXT PRIMARY KEY,age_us INTEGER,budget INTEGER,used INTEGER NOT NULL DEFAULT 0,
             removing INTEGER NOT NULL DEFAULT 0);
-        INSERT INTO limits(stream,used) SELECT stream,sum(bytes) FROM segments GROUP BY stream;
+        INSERT INTO limits(stream,used) SELECT stream,sum(bytes) FROM
+            (SELECT stream,bytes FROM segments UNION ALL SELECT stream,bytes FROM sounds) GROUP BY stream;
         CREATE TABLE IF NOT EXISTS main.stream_bytes(stream TEXT PRIMARY KEY,used INTEGER NOT NULL) WITHOUT ROWID;
         DELETE FROM main.stream_bytes;
         INSERT INTO main.stream_bytes(stream,used) SELECT stream,used FROM limits;
@@ -43,6 +44,18 @@ pub(crate) fn create(db: &Connection) -> Result<()> {
             UPDATE main.stream_bytes SET used=used+NEW.bytes-OLD.bytes WHERE stream=NEW.stream;
         END;
         CREATE TEMP TRIGGER limit_delete AFTER DELETE ON main.segments BEGIN
+            UPDATE limits SET used=used-OLD.bytes WHERE stream=OLD.stream;
+            UPDATE main.stream_bytes SET used=used-OLD.bytes WHERE stream=OLD.stream;
+        END;
+        CREATE TEMP TRIGGER limit_sound_insert AFTER INSERT ON main.sounds BEGIN
+            UPDATE limits SET used=used+NEW.bytes WHERE stream=NEW.stream;
+            UPDATE main.stream_bytes SET used=used+NEW.bytes WHERE stream=NEW.stream;
+        END;
+        CREATE TEMP TRIGGER limit_sound_update AFTER UPDATE OF bytes ON main.sounds BEGIN
+            UPDATE limits SET used=used+NEW.bytes-OLD.bytes WHERE stream=NEW.stream;
+            UPDATE main.stream_bytes SET used=used+NEW.bytes-OLD.bytes WHERE stream=NEW.stream;
+        END;
+        CREATE TEMP TRIGGER limit_sound_delete AFTER DELETE ON main.sounds BEGIN
             UPDATE limits SET used=used-OLD.bytes WHERE stream=OLD.stream;
             UPDATE main.stream_bytes SET used=used-OLD.bytes WHERE stream=OLD.stream;
         END;
@@ -90,7 +103,12 @@ impl Store {
         &mut self,
         names: &std::collections::BTreeSet<String>,
     ) -> Result<()> {
-        mark_removing(&self.db, names)
+        mark_removing(&self.db, names)?;
+        if !names.is_subset(&self.sound_removed) {
+            self.sound_removed = Arc::new(&*self.sound_removed | names);
+            self.sound_due = true;
+        }
+        Ok(())
     }
     pub(in crate::store) fn has_limits(&self) -> Result<bool> {
         Ok(self.db.query_row(

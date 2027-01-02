@@ -202,6 +202,11 @@ impl Plus {
         self.state().settings.key.is_some()
     }
 
+    /// Whether this server has Spywake+ now.
+    pub fn active(&self) -> bool {
+        self.state().settings.active()
+    }
+
     /// Whether alerts can go to the apps as far as Spywake+ is concerned.
     pub fn ready(&self) -> bool {
         let settings = &self.state().settings;

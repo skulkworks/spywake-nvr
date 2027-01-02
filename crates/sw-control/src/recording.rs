@@ -55,6 +55,8 @@ pub struct ProfilePlan {
     pub timed_stills_every_s: u32,
     /// Take the stream's sound beside its pictures.
     pub sound: bool,
+    /// And record it where the pictures are recorded.
+    pub record_sound: bool,
 }
 
 /// Location identity and index selected for a footage archive.
@@ -106,6 +108,8 @@ pub struct RecordingPlan {
     pub action: u64,
     /// Every removed camera's archive name: its streams are removing on every location, for good.
     pub removing: Vec<String>,
+    /// Until when each camera's recorded sound was deleted, by archive name.
+    pub sound_deleted: BTreeMap<String, i64>,
 }
 
 /// Where a camera's recent frame comes from ([`Authorized::frame_source`]).
@@ -347,6 +351,7 @@ impl Authorized<'_> {
         let mut profiles = vec![];
         for (id, camera) in &backup.cameras {
             let archive_name = self.archive_name(id)?;
+            let sound = sounds.get(id).copied().unwrap_or_default();
             let vault = self.vault_reference(camera)?;
             let effective = policy::resolve(
                 &backup,
@@ -382,7 +387,8 @@ impl Authorized<'_> {
                     max_age_us: 0,
                     max_bytes: 0,
                     timed_stills_every_s: 0,
-                    sound: sounds.get(id).copied().unwrap_or_default() != sw_api::SoundMode::Off,
+                    sound: sound != sw_api::SoundMode::Off,
+                    record_sound: sound == sw_api::SoundMode::Recorded,
                 };
                 for v in values {
                     match serde_json::from_value::<Setting>(serde_json::to_value(v.setting)?)? {
@@ -416,6 +422,7 @@ impl Authorized<'_> {
             profiles,
             locations,
             removing: self.removing_streams()?,
+            sound_deleted: self.deleted_sound()?,
         }))
     }
     /// Resolve the one footage location that the server's footage cap applies to, using the exact same

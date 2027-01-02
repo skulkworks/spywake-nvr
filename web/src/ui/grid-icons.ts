@@ -40,6 +40,8 @@ export const ICONS = {
   save: 'M7.6 6.8H6a2.5 2.5 0 0 0-2.5 2.5v5.6A2.5 2.5 0 0 0 6 17.4h8a2.5 2.5 0 0 0 2.5-2.5V9.3A2.5 2.5 0 0 0 14 6.8h-1.6M10 2.2V12M6.9 8.9 10 12l3.1-3.1',
   /** The same with the arrow up: Share. */
   share: 'M7.6 6.8H6a2.5 2.5 0 0 0-2.5 2.5v5.6A2.5 2.5 0 0 0 6 17.4h8a2.5 2.5 0 0 0 2.5-2.5V9.3A2.5 2.5 0 0 0 14 6.8h-1.6M10 12V2.2M6.9 5.3 10 2.2l3.1 3.1',
+  /** Two links of a chain: a clip sent with a link. */
+  link: 'M8.3 11.7a3.2 3.2 0 0 0 4.6.1l2.7-2.7a3.25 3.25 0 0 0-4.6-4.6l-1.4 1.4M11.7 8.3a3.2 3.2 0 0 0-4.6-.1l-2.7 2.7a3.25 3.25 0 0 0 4.6 4.6l1.4-1.4',
   back: 'M3.4 11A6.6 6.6 0 1 0 10 4.4H7.4M10.4 1.4l-3 3 3 3',
   forward: 'M16.6 11A6.6 6.6 0 1 1 10 4.4h2.6M9.6 1.4l3 3-3 3',
   /** The previous and next event: a bar and a triangle, filled as Play is. */

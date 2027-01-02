@@ -229,8 +229,9 @@ function playingArchive(holdTimestamp?: number, beforeOutput?: (timestamp: numbe
   const playback = vi.fn((_lane: number, _action: Extract<MediaCommand, { type: 'playback' }>['action']) => ++request);
   const open = vi.fn((_purpose, _lanes, next: typeof listener) => {
     listener = next;
-    return { subscribe, playback, close };
+    return { subscribe, playback, close, listen };
   });
+  const listen = vi.fn();
   const session = { ended: false, open } as unknown as MediaSession;
   const drawImage = vi.fn();
   const strokeRect = vi.fn();
@@ -275,7 +276,11 @@ function playingArchive(holdTimestamp?: number, beforeOutput?: (timestamp: numbe
   reply({ type: 'accepted', request: 1 });
   archive.play();
   position(2, 1, 1);
-  return { archive, frame, reply, position, pictures, timing, tracks, playback, subscribe, open, close, drawImage, strokeRect, fillText, frames, loadLive, finish, canvas,
+  /** One block of G.711 at 8 kHz from `ptsUs`, 50 ms of it. */
+  const sound = (ptsUs: number, reset = false, epoch = 1) => listener.record({ lane: 1, epoch, payload: {
+    kind: 'sound', end: false, sequence: 1, ptsUs, durationUs: 50_000, reset, codec: 'ulaw', channels: 1, rate: 8_000, config: new Uint8Array(), data: new Uint8Array(400),
+  } }, 0);
+  return { archive, frame, reply, position, pictures, timing, tracks, sound, listen, refuse: (code: string) => listener.refusedSound?.(code), playback, subscribe, open, close, drawImage, strokeRect, fillText, frames, loadLive, finish, canvas,
     peakBytes: () => peak, startMeasuringPeak: () => { peak = retained; } };
 }
 
@@ -1544,4 +1549,93 @@ it('near where a clip stops, a seek that play follows is for the picture alone: 
   other.archive.seek(5, 4);
   expect(other.commands[0]).toMatchObject({ action: { op: 'play', at_us: 5 } });
   other.archive.close();
+});
+
+describe('the sound of a recording', () => {
+  type Sent = { type: string; lagUs?: number | null; recorded?: boolean; pcm?: { startUs: number; follows: boolean } };
+  /** The archive, heard: what its feed sent to the speaker. */
+  function heard() {
+    const f = playingArchive(undefined, undefined, undefined, 1);
+    const sent: Sent[] = [];
+    const port = { postMessage: (message: Sent) => { sent.push(message); }, close: vi.fn() } as unknown as MessagePort;
+    const fault = vi.fn();
+    f.archive.hear(port, 0, fault);
+    return { ...f, sent, port, fault, blocks: () => sent.flatMap(({ pcm }) => (pcm ? [pcm.startUs] : [])), lag: () => sent.filter(({ type }) => type === 'lag').at(-1)?.lagUs };
+  }
+
+  it('is asked for only while it is heard, and goes with the clock its pictures are shown by', async () => {
+    const f = heard();
+    expect(f.listen.mock.calls).toEqual([[1]]);
+    f.sound(0, true);
+    f.sound(50_000);
+    await f.pictures(1, 4);
+    f.frame();
+    const nowUs = Math.round((performance.timeOrigin + performance.now()) * 1000);
+    expect(f.blocks()).toEqual([0, 50_000]);
+    expect(f.sent.find(({ type }) => type === 'lag')).toMatchObject({ recorded: true });
+    expect(Math.abs(f.lag()! + nowUs)).toBeLessThan(1_000);
+    // The picture a moment on: the same clock, so nothing new is said.
+    const said = f.sent.length;
+    f.frame(50);
+    expect(f.sent).toHaveLength(said);
+    f.archive.hear(null, 0, vi.fn());
+    expect(f.listen).toHaveBeenLastCalledWith(null);
+    expect(f.sent.at(-1)).toEqual({ type: 'clear' });
+    f.finish();
+  });
+
+  it('is silent from the moment of a pause or a hold, and another speed plays none', async () => {
+    const f = heard();
+    f.sound(0, true);
+    await f.pictures(1, 4);
+    f.frame();
+    expect(f.lag()).not.toBeNull();
+    f.archive.shortPause();
+    f.frame();
+    expect(f.lag()).toBeNull();
+    f.archive.play();
+    f.frame(50);
+    expect(f.lag()).not.toBeNull();
+    f.archive.pause();
+    f.frame();
+    expect(f.lag()).toBeNull();
+    f.reply({ type: 'accepted', request: f.playback.mock.results.at(-1)!.value });
+    f.archive.play(8);
+    f.position(f.playback.mock.results.at(-1)!.value, 2, 2);
+    await f.pictures(2, 6, 2);
+    f.frame();
+    expect(f.archive.status.phase).toBe('playing');
+    expect(f.lag()).toBeNull();
+    f.finish();
+  });
+
+  it('lets go of everything at a jump, and waits with what is far ahead', async () => {
+    const f = heard();
+    f.sound(0, true);
+    f.sound(1_900_000);
+    f.sound(2_500_000);
+    await f.pictures(1, 4);
+    f.frame();
+    expect(f.blocks()).toEqual([0, 1_900_000]);
+    f.archive.seek(900_000);
+    f.frame();
+    expect(f.lag()).toBeNull();
+    f.position(f.playback.mock.results.at(-1)!.value, 19, 2);
+    expect(f.sent.at(-1)).toEqual({ type: 'clear' });
+    f.frame(5_000);
+    expect(f.blocks()).toEqual([0, 1_900_000]);
+    f.finish();
+  });
+
+  it('stops alone when the server refuses it, and the picture plays on', async () => {
+    const f = heard();
+    await f.pictures(1, 4);
+    f.frame();
+    f.refuse('forbidden');
+    expect(f.fault.mock.calls).toEqual([[{ code: 'forbidden' }]]);
+    f.frame(50);
+    expect(f.archive.status.displayed?.ptsUs).toBe(50_000);
+    expect(f.close).not.toHaveBeenCalled();
+    f.finish();
+  });
 });

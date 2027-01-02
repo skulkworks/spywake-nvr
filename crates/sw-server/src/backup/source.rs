@@ -10,7 +10,7 @@ use sw_backup::{
 };
 use sw_control::{Authorized, ResourceKind};
 use sw_media::{StreamKey, StreamKind};
-use sw_store::{ArchiveReader, ExportLimits, ExportStream};
+use sw_store::{ArchiveReader, ExportLimits, ExportStream, SoundFit};
 use uuid::Uuid;
 
 /// Far beyond any event: the archive only refuses what can't be one.
@@ -34,6 +34,8 @@ pub struct Camera {
     pub archive: String,
     /// How long its main stream is kept, when by age.
     max_age_us: Option<i64>,
+    /// Whether its sound is recorded, as it is set now.
+    pub records_sound: bool,
 }
 
 /// What a copy needs of the configuration.
@@ -47,16 +49,16 @@ pub struct Home {
     zones: BTreeMap<String, String>,
     /// The IDs of every recordings disk in the settings, whether it is there or not.
     footage: Vec<String>,
+    /// Whether copies have the recorded sound.
+    pub sound: bool,
 }
 
 impl Home {
     pub fn read(data: &Path, zone: &TimeZone, a: &mut Authorized<'_>) -> sw_control::Result<Home> {
         let mut cameras = BTreeMap::new();
         for (id, archive) in a.footage_cameras()? {
-            let name = a.resource(ResourceKind::Catalog, &id)?.value["name"]
-                .as_str()
-                .unwrap_or_default()
-                .to_owned();
+            let entry = a.resource(ResourceKind::Catalog, &id)?.value;
+            let name = entry["name"].as_str().unwrap_or_default().to_owned();
             let mut max_age_us = None;
             for v in a.effective(&id)?.values.main {
                 if let Ok(Setting::MaxAgeUs(age)) =
@@ -71,6 +73,7 @@ impl Home {
                     name,
                     archive,
                     max_age_us,
+                    records_sound: entry["sound"] == "recorded",
                 },
             );
         }
@@ -99,6 +102,7 @@ impl Home {
             cameras,
             zones,
             footage,
+            sound: a.backup_settings()?.value.sound,
         })
     }
 
@@ -109,6 +113,7 @@ impl Home {
             name: "Gate".into(),
             archive: "gate".into(),
             max_age_us: None,
+            records_sound: true,
         };
         Home {
             store: store.into(),
@@ -117,6 +122,7 @@ impl Home {
             cameras: BTreeMap::from([("gate".into(), gate)]),
             zones: BTreeMap::new(),
             footage: vec![],
+            sound: true,
         }
     }
 
@@ -222,7 +228,7 @@ impl Reader<'_> {
             // The disk that has the most of it.
             let mut best: (i64, Vec<Piece>) = (0, vec![]);
             for archive in &archives {
-                let pieces = pieces(archive, &key, stream, event)?;
+                let pieces = pieces(archive, &key, stream, event, self.home.sound)?;
                 let spans = pieces
                     .iter()
                     .map(|p| (p.export.start_us, p.export.end_us, &*p.export.gaps));
@@ -314,13 +320,20 @@ fn pieces(
     key: &StreamKey,
     stream: StreamKind,
     event: &Event,
+    sound: bool,
 ) -> Result<Vec<Piece>, Fault> {
     let mut pieces = vec![];
     let (mut from, mut to) = (event.start_us, event.end_us);
     while pieces.len() < FORMATS && from < to {
-        let export = archive
-            .bind(key, from, to)
-            .and_then(|range| range.export_skipping_gaps(LIMITS));
+        let pictures = || {
+            let range = archive.bind(key, from, to)?;
+            range.export_skipping_gaps(LIMITS)
+        };
+        let export = pictures().and_then(|export| match sound {
+            // Whatever is wrong with the sound, the pictures are copied.
+            true => (export.with_sound(LIMITS, SoundFit::Whole)).or_else(|_| pictures()),
+            false => Ok(export),
+        });
         match export {
             Ok(export) => {
                 let file = match pieces.len() {

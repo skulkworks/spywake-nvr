@@ -1008,6 +1008,7 @@ mod tests {
                                 role: ApiRole::Admin,
                                 grants: vec![],
                                 can_switch_mode: None,
+                                may_send_links: None,
                             },
                         )?;
                         Ok(())
@@ -1088,6 +1089,7 @@ mod tests {
                                 role: ApiRole::Viewer,
                                 grants,
                                 can_switch_mode: None,
+                                may_send_links: None,
                             },
                         )
                     })
@@ -1114,6 +1116,7 @@ mod tests {
                                 role: ApiRole::Viewer,
                                 grants: grants.clone(),
                                 can_switch_mode: None,
+                                may_send_links: None,
                             },
                         )?;
                         let receipt = Receipt {

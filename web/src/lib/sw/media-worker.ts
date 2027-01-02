@@ -11,6 +11,7 @@ import { setTextSettings } from './text-overlay-format';
 import { setBoxSettings } from './box-settings';
 import { setStillTracks, setTrackClasses } from './overlays';
 import { PAINT_LOG } from './paint-log';
+import type { SoundFault } from './sound-feed';
 
 type Engine = LiveEngine | ArchiveEngine;
 const views = new Map<number, Engine>();
@@ -143,6 +144,13 @@ async function handle(message: WorkerRequest) {
     send({ type: 'probe', id: message.id, request: message.request, value });
     return;
   }
+  if (message.type === 'sound') {
+    const { id, index, port, baseUs } = message;
+    const fault = (why: SoundFault | { code: string }) => send({ type: 'sound-fault', id, index, fault: why });
+    if (engine instanceof LiveEngine) engine.hear(index, port, baseUs, fault);
+    else engine?.hear(port, baseUs, fault);
+    return;
+  }
   if (engine instanceof LiveEngine) {
     if (message.type === 'place') {
       // Every step of a zoom comes this way: the delays only follow a view laid out by it.
@@ -153,10 +161,6 @@ async function handle(message: WorkerRequest) {
     else if (message.type === 'focus') engine.setFocus(message.index, message.focus);
     else if (message.type === 'event-tracks') engine.setEventTracks(message.index, message.tracks);
     else if (message.type === 'event-regions') engine.setEventRegions(message.index, message.regions);
-    else if (message.type === 'sound') {
-      const { id, index } = message;
-      engine.hear(index, message.port, message.baseUs, (fault) => send({ type: 'sound-fault', id, index, fault }));
-    }
     else if (__SW_TEST_HOOKS__ && message.type === 'measure') send({ type: 'measurement', id: message.id, request: message.request, value: engine.measure() });
     else if (message.type === 'resize') {
       engine.resize(message.index, message.size);

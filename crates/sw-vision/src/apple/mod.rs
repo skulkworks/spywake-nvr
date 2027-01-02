@@ -9,13 +9,17 @@
 //! out at the coded size, and a pixel transfer session makes the 640-wide one from it: the same picture, for three
 //! times the CPU. Pictures keep their `CVPixelBuffer`; nothing is copied on the CPU on the way out of
 //! [`Decoder::decode`].
+//!
+//! [`make_playable`] makes a recording over into H.264 that every browser plays, with the hardware's decoder and encoder.
 
 mod coreml;
 mod enhance;
 mod gpu;
 mod group;
+mod playable;
 mod search;
 mod vt;
+mod vt_encode;
 
 #[cfg(test)]
 mod coreml_tests;
@@ -27,6 +31,8 @@ mod encode;
 mod group_tests;
 #[cfg(test)]
 mod letterbox_tests;
+#[cfg(test)]
+mod playable_tests;
 // Linux's letterbox, compiled here to be held against the kernel.
 #[cfg(test)]
 #[path = "../linux/detect/letterbox.rs"]
@@ -39,6 +45,7 @@ mod webp_tests;
 pub use coreml::{CoreMlDetector, has_neural_engine};
 pub use enhance::{EnhanceModel, Photo};
 pub use group::{decode_group, decode_group_until};
+pub use playable::{can_make_playable, make_playable};
 pub(crate) use search::{PictureModel, WordsModel};
 pub(crate) use vt::PixelBuffer;
 

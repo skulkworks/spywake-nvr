@@ -2752,3 +2752,82 @@ fn twenty_thousand_small_pictures_fit_paused_lane_queue() {
         (1, 20_001, 1, 20_001, 1)
     );
 }
+
+#[test]
+fn an_export_read_by_pictures_is_the_same_file_and_says_how_long_it_plays() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut a = Archive::open(setup(dir.path())).unwrap();
+    let key = StreamKey::new("gate", StreamKind::Main).unwrap();
+    let w = a.writer(&key, false).unwrap();
+    for seq in 0..40 {
+        w.push(unit(seq, seq % 20 == 0, params())).unwrap();
+    }
+    drop(w);
+    a.close_writer(&key).unwrap();
+    let export = || {
+        let limits = ExportLimits {
+            duration_us: 10_000_000,
+            bytes: 1 << 20,
+            gaps: 4,
+        };
+        let range = a.reader().bind(&key, 1_000_000, 3_000_000).unwrap();
+        range.export_skipping_gaps(limits).unwrap()
+    };
+    let mut whole = vec![];
+    let mut by_chunks = export();
+    while let Some(chunk) = by_chunks.next_chunk().unwrap() {
+        whole.extend_from_slice(&chunk);
+    }
+    let mut by_pictures = export();
+    let (init, parameters) = by_pictures.begin().unwrap().unwrap();
+    assert_eq!((parameters.codec, parameters.width), (Codec::H264, 640));
+    let (mut file, mut pictures) = (init.to_vec(), vec![]);
+    while let Some((fragment, part)) = by_pictures.next_part(&parameters).unwrap() {
+        let ExportPart::Picture { unit: picture, .. } = part else {
+            panic!("there is no sound")
+        };
+        assert!(fragment.ends_with(&picture.data));
+        file.extend_from_slice(&fragment);
+        pictures.push((picture.key, picture.sequence, picture.wall_us));
+    }
+    assert!(file == whole, "the same bytes");
+    assert_eq!(pictures.len(), 40);
+    assert_eq!(pictures[20], (true, 21, unit(20, true, params()).wall_us));
+    assert_eq!(by_pictures.played_us(), 2_000_000);
+    a.shutdown().unwrap();
+}
+
+#[test]
+fn files_beside_the_footage_are_private_and_leave_nothing_behind() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = tempfile::tempdir().unwrap();
+    let cfg = setup(dir.path());
+    let a = Archive::open(cfg.clone()).unwrap();
+    let reader = a.reader();
+    assert!(reader.names_beside().unwrap().is_empty());
+    std::io::Write::write_all(&mut reader.create_beside("one.play").unwrap(), b"locked").unwrap();
+    let folder = cfg.root.join(".sw-sending");
+    let mode = |path: &Path| fs::metadata(path).unwrap().permissions().mode() & 0o777;
+    assert_eq!(
+        (mode(&folder), mode(&folder.join("one.play"))),
+        (0o700, 0o600)
+    );
+    assert_eq!(reader.names_beside().unwrap(), ["one.play"]);
+    let mut text = String::new();
+    std::io::Read::read_to_string(&mut reader.open_beside("one.play").unwrap(), &mut text).unwrap();
+    assert_eq!(text, "locked");
+    let above = format!("..{}one", std::path::MAIN_SEPARATOR);
+    for bad in [above.as_str(), "", ".sw-volume", "a/b"] {
+        assert!(reader.create_beside(bad).is_err(), "{bad}");
+    }
+    assert!(reader.free_bytes().unwrap() > 0);
+    reader.remove_beside("one.play").unwrap();
+    reader.remove_beside("one.play").unwrap();
+    assert!(!folder.exists());
+    // Another drive in its place, or none: nothing is written there.
+    let marker = format!(".sw-volume-{}", cfg.volume.as_ref().unwrap().as_str());
+    fs::remove_file(cfg.root.join(marker)).unwrap();
+    assert!(reader.create_beside("one.play").is_err());
+    assert!(reader.names_beside().is_err());
+    assert!(!folder.exists());
+}

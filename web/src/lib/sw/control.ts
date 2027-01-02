@@ -10,7 +10,7 @@ export const errorCodes = [
   'account_email_missing', 'account_email_unavailable', 'account_email_failed',
   'camera_disabled', 'use_remove_action', 'archive_unmapped', 'removal_in_progress', 'stale_preview',
   'camera_unavailable', 'camera_refused',
-  'plus_in_use', 'plus_off', 'needs_plus', 'down_watch_not_offered',
+  'plus_in_use', 'plus_off', 'needs_plus', 'down_watch_not_offered', 'links_not_offered', 'share_limit',
 ] as const;
 
 export type ErrorCode = typeof errorCodes[number];
@@ -18,7 +18,9 @@ export type ErrorCode = typeof errorCodes[number];
 export const FULL_SIGN_IN = 'full_sign_in_required';
 export type Result<T> =
   | { ok: true; value: T; headers: Headers; status: number }
-  | { ok: false; kind: 'api'; code: ErrorCode | 'unknown'; error: Api.ApiError; status: number; retryAfter?: number }
+  | { ok: false; kind: 'api'; code: ErrorCode | 'unknown'; error: Api.ApiError; status: number; retryAfter?: number;
+    /** With `format_change`: where the camera's video format changes. */
+    changeUs?: number }
   | { ok: false; kind: 'network'; message: string }
   /** A reply this client cannot read. For an error reply (not 2xx) its HTTP status and Retry-After (in seconds) are kept. */
   | { ok: false; kind: 'protocol'; message: string; status?: number; retryAfter?: number };
@@ -83,8 +85,9 @@ export class Control {
       if (response.ok) return { ok: true, value: await read(response), headers: response.headers, status: response.status };
       const error: Api.ApiError = await response.json();
       if (typeof error.code !== 'string' || typeof error.message !== 'string') throw new Error();
+      const change = Number(response.headers.get('X-Format-Change-Us'));
       return { ok: false, kind: 'api', code: parseApiError(error), error, status: response.status,
-        retryAfter };
+        retryAfter, ...(change > 0 && Number.isSafeInteger(change) ? { changeUs: change } : {}) };
     } catch {
       if (response.status === 429) return { ok: false, kind: 'api', code: 'rate_limited',
         error: { code: 'rate_limited', message: 'The server limited the request rate.' }, status: 429, retryAfter };
@@ -141,6 +144,14 @@ export class Control {
   downWatch(signal?: AbortSignal) { return this.request<Api.DownWatch>('/down-watch', { signal }); }
   putDownWatch(input: Api.PutDownWatch, version: number, signal?: AbortSignal) {
     return this.put<Api.DownWatch>('/down-watch', input, { match: `"${version}"` }, signal);
+  }
+  /** Clips sent with a link: one's own, for an administrator everybody's (capability server.clip_links.list.v1). */
+  clipLinks(signal?: AbortSignal) { return this.request<Api.ClipLinks>('/clip-links', { signal }); }
+  /** Makes a link for a clip (capability server.clip_links.v1). The same key again answers the same link. */
+  sendClip(input: Api.NewClipLink, key: string, signal?: AbortSignal) { return this.post<Api.ClipLink>('/clip-links', input, key, signal); }
+  /** Ends a link, or stops making it. */
+  endClipLink(id: Api.Id, signal?: AbortSignal) {
+    return this.request<void>('/clip-links/' + segment(id), { method: 'DELETE', signal }, async () => undefined);
   }
   ownName(signal?: AbortSignal) { return this.request<Api.OwnName>('/own-name', { signal }); }
   /** Whether a name can be had. Changes nothing. */
@@ -301,6 +312,14 @@ export class Control {
     return this.request<Api.SoundLevels>(`/cameras/${segment(id)}/sound-levels`, {
       method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(change),
     });
+  }
+  /** Where a stream has recorded sound, at most seven days at a time (capability media.sound.recorded, the rights to play the camera back and to hear it). */
+  soundCoverage(id: Api.Id, range: Api.SoundCoverageQuery, signal?: AbortSignal) {
+    return this.request<Api.SoundCoverage>(query(`/cameras/${segment(id)}/sound/coverage`, range), { signal });
+  }
+  /** Deletes the sound recorded so far, of both streams, and keeps the video (admin). Answered before it is done. */
+  deleteSound(id: Api.Id, key: string) {
+    return this.request<void>(`/cameras/${segment(id)}/sound/delete`, { method: 'POST', headers: { 'Idempotency-Key': key } }, async () => {});
   }
   /** Who has talked through a camera in the last 90 days, newest first (admin, capability camera.talk). */
   talks(id: Api.Id, page: Api.PageQuery = {}, signal?: AbortSignal) {

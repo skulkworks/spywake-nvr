@@ -47,22 +47,27 @@ export class SoundFeed {
   private fed = 0;
   private fresh = true;
   private failures = 0;
-  private lagUs: number | null = null;
+  private lagUs: number | null | undefined;
+  /** Blocks that wait while the decoder gives out what came before a fresh start: closed at once, it would swallow that. */
+  private waiting: SoundBlock[] | null = null;
 
   /** `baseUs`: the moment every time sent on counts from. */
   constructor(private readonly port: Pick<MessagePort, 'postMessage' | 'close'>, private readonly baseUs: number,
     private readonly fault: (fault: SoundFault) => void) {}
 
-  /** The server time of the picture shown now less the time now (`monotonicUs`). */
-  lag(us: number) {
-    if (this.lagUs !== null && Math.abs(us - this.lagUs) < LAG_STEP_US) return;
+  /** The server time of the picture shown now less the time now (`monotonicUs`); null while a recording (`recorded`) stands still. */
+  lag(us: number | null, recorded = false) {
+    const last = this.lagUs;
+    if (us === last || (us !== null && last != null && Math.abs(us - last) < LAG_STEP_US)) return;
     this.lagUs = us;
-    this.send({ type: 'lag', lagUs: us });
+    this.send({ type: 'lag', lagUs: us, recorded });
   }
 
   receive(record: SoundBlock | SoundEnd) {
     if (record.end) return;
+    if (this.waiting) { this.waiting.push(record); return; }
     if (record.reset) {
+      if (this.decoder) { this.finish(this.decoder, record); return; }
       this.drop();
       this.format = record;
       this.fresh = true;
@@ -85,16 +90,34 @@ export class SoundFeed {
     }
   }
 
+  /** The decoder gives out what it still has, then `next` starts afresh, and what came meanwhile follows it. */
+  private finish(decoder: AudioDecoder, next: SoundBlock) {
+    const waiting = this.waiting = [next];
+    const go = () => {
+      if (this.waiting !== waiting) return;
+      this.waiting = null;
+      this.drop();
+      for (const record of waiting) this.receive(record);
+    };
+    void Promise.resolve().then(() => decoder.flush()).then(go, go);
+  }
+
+  /** A jump: nothing that came before is heard any more, and what comes next starts afresh. */
+  clear() {
+    this.end();
+    this.send({ type: 'clear' });
+  }
+
   /** Nothing more comes from the lane it listened to: what was sent plays out, and what comes next starts afresh. */
   end() {
+    this.waiting = null;
     this.drop();
     this.format = null;
     this.fresh = true;
   }
 
   close() {
-    this.end();
-    this.send({ type: 'clear' });
+    this.clear();
     this.port.close();
   }
 

@@ -66,3 +66,24 @@ it('knows G.711', () => {
   expect([...expand('alaw', Uint8Array.of(0x2a, 0xaa, 0xd5, 0x55), 1)].map((v) => v * 32768)).toEqual([-32256, 32256, 8, -8]);
   expect(expand('ulaw', Uint8Array.of(0x00, 0x80, 0xff, 0xff), 2)).toEqual(new Float32Array([0, 0]));
 });
+
+it('lets the decoder give out what came before a fresh start, and takes what follows after it', async () => {
+  const { sent, feed: it } = feed();
+  let give = () => {};
+  Object.assign(FakeDecoder.prototype, { flush: () => new Promise<void>((done) => { give = done; }) });
+  it.receive(block(0));
+  const late = FakeDecoder.made[0].init.output;
+  it.receive(block(30, { reset: true }));
+  it.receive(block(31));
+  await Promise.resolve();
+  late({ timestamp: 64_000, numberOfFrames: 1024, numberOfChannels: 1, sampleRate: 16_000, copyTo: () => {}, close: vi.fn() });
+  give();
+  await new Promise((done) => setTimeout(done));
+  expect(sent.map(({ pcm }) => [pcm!.startUs, pcm!.follows])).toEqual([[0, false], [64_000, true], [1_920_000, false], [1_984_000, true]]);
+  // A jump meanwhile: nothing of it is played.
+  it.receive(block(60, { reset: true }));
+  it.clear();
+  give();
+  await new Promise((done) => setTimeout(done));
+  expect(sent.at(-1)).toEqual({ type: 'clear' });
+});

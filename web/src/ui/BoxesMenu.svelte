@@ -13,11 +13,13 @@
   import { useSession } from './session-context';
   import ToolPanel from './ToolPanel.svelte';
 
-  let { neededUs, capUs, onopenchange, trigger = 'under', fit = false, gridPictures = null, boxes }: {
+  let { neededUs, capUs, lineUs = null, onopenchange, trigger = 'under', fit = false, gridPictures = null, boxes }: {
     /** The hold the boxes of the view on screen need (µs), for the menu's words on the live hold; 0 before it knows. */
     neededUs: number;
     /** The most the view can hold now (µs): 0.4 s, or what its queue carries. The words state the hold within it. */
     capUs: number;
+    /** What an open camera's pictures need to play evenly on a slow connection (µs), while live is held for that. */
+    lineUs?: number | null;
     onopenchange?: (open: boolean) => void;
     /** Where it opens: under the control given to `openMenu`, or in the middle for a phone's ⋯. */
     trigger?: 'external' | 'under';
@@ -117,7 +119,7 @@
         <input type="radio" name="{menuId}-live" checked={settings.liveHold === 'exact'} onchange={() => set('liveHold', 'exact')} data-boxes-setting="liveHold" value="exact" />
         <span class="text">
           <span class="title">Boxes exact</span>
-          <span class="hint" data-boxes-hold-words>{holdWords(neededUs, capUs)}</span>
+          <span class="hint" data-boxes-hold-words>{holdWords(neededUs, capUs, lineUs)}</span>
         </span>
       </label>
       <label class="option">

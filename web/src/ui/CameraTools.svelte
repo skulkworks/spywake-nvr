@@ -17,7 +17,7 @@
   import { TALK } from './talk';
 
   let {
-    shown, place, gear, sound = null, onsound, levels = null, onlevels, talk = null, ontalk, area = null, onarea, boxes = null, onboxes, performance = null, performanceOff = false, fullScreen = true, timeline = null, events = null, onperformance, ontimeline, onevents,
+    shown, place, gear, sound = null, onsound, soundKey = true, levels = null, onlevels, talk = null, ontalk, area = null, onarea, boxes = null, onboxes, performance = null, performanceOff = false, fullScreen = true, timeline = null, events = null, onperformance, ontimeline, onevents,
     timelineButton = $bindable(), eventsButton = $bindable(),
   }: {
     /** The overlay is shown: hidden, no button takes the Tab. */
@@ -29,6 +29,8 @@
     /** The camera's sound, right after the settings; null without a button, `room` for its empty place. */
     sound?: SoundButton | 'room' | null;
     onsound?: () => void;
+    /** M turns it on and off here: not in the Events player, where it is plain motion's. */
+    soundKey?: boolean;
     /** The arrow beside it, for as long as there is one: its panel open. */
     levels?: { readonly open: boolean } | null;
     onlevels?: (button: HTMLElement) => void;
@@ -91,7 +93,7 @@
           <span class={[kind, 'room']} aria-hidden="true" data-sound-room></span>
         {:else if sound}
           <!-- Greyed it can still be pressed: it says why there is no sound, which a phone has no other way to show. -->
-          <button type="button" class={[kind, { silent: sound.why }]} aria-label={sound.why ? `Sound. ${sound.why}` : 'Sound'} aria-pressed={sound.why ? undefined : sound.on} aria-disabled={sound.why ? 'true' : undefined} title={sound.why ?? 'Sound (M)'} tabindex={tab} onclick={onsound} data-sound-button>
+          <button type="button" class={[kind, { silent: sound.why }]} aria-label={sound.why ? `Sound. ${sound.why}` : 'Sound'} aria-pressed={sound.why ? undefined : sound.on} aria-disabled={sound.why ? 'true' : undefined} title={sound.why ?? (soundKey ? 'Sound (M)' : 'Sound')} tabindex={tab} onclick={onsound} data-sound-button>
             <svg class="ic" viewBox="0 0 20 20" aria-hidden="true"><path d={sound.on ? ICONS.sound : ICONS.soundOff} /></svg>
           </button>
         {/if}

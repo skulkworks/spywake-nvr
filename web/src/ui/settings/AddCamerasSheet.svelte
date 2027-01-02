@@ -6,6 +6,7 @@
   import { onDestroy } from 'svelte';
   import { derived, get } from 'svelte/store';
   import Discovery from '../../Discovery.svelte';
+  import { addingLine, RECORDED_SOUND_CAPABILITY } from '../recorded-sound';
   import { useSession } from '../session-context';
   import SettingsDialog from '../SettingsDialog.svelte';
   import { useSettings } from './context';
@@ -15,6 +16,9 @@
 
   const session = useSession();
   const { connection } = useSettings();
+  const { recorder } = session;
+  // A search of the network doesn't say whether a camera has a microphone.
+  const sound = $derived(addingLine($recorder?.info.capabilities.includes(RECORDED_SOUND_CAPABILITY) ?? false));
 
   // Discovery's poll reads only while the connection is up and access isn't being checked, and
   // knows how many outages there have been, so a read answered across one is no answer.
@@ -51,6 +55,7 @@
 <SettingsDialog title="Add Cameras" name="add-cameras" {onclose}>
   {#if $connection.down}<SheetOffline />{/if}
   <p class="lead">Looks for ONVIF cameras on this server’s network. A camera added here joins the end of the list.</p>
+  {#if sound}<p class="lead" data-adding-sound>{sound}</p>{/if}
   <div class="flow" inert={$connection.down} data-discovery>
     <Discovery client={session.client} gate={{ ready, eligible: () => get(eligible), outages: () => outages }}
       cameraHref={(id) => `/settings/cameras/${id}`} onopen={onclose} />

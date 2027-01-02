@@ -81,6 +81,8 @@ impl Access<'_> {
                 file: opened.ok_or(Error::State("missing segment handle"))?,
                 id: core.db.last_insert_rowid(),
                 path,
+                rel,
+                covered: frame.wall,
                 wall,
                 wall_offset: wall - frame.wall,
                 rtp: frame.pts,
@@ -134,6 +136,7 @@ impl Access<'_> {
                     self.close(&mut s)?;
                 }
             }
+            // The stream's queue does it ([`Lane::run`]): no segment has anything to do with it.
             Event::Maintenance => {
                 if let Some(s) = current
                     && s.pending_since.elapsed() >= Duration::from_secs(2)
@@ -230,6 +233,8 @@ impl Access<'_> {
                     *current = Some(seg);
                 }
                 let s = current.as_mut().ok_or(Error::State("missing segment"))?;
+                let lasts = i64::from(frame.nominal) * 1_000_000 / i64::from(RATE);
+                s.covered = s.covered.max(frame.wall + lasts);
                 frame.wall += s.wall_offset;
                 frame.sequence = frame
                     .sequence

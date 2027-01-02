@@ -1,6 +1,11 @@
 //! Encoded video shared by ingest, recording and live consumers.
 #![deny(missing_docs)]
 
+mod sound;
+pub use sound::{SoundCodec, SoundFormat, SoundUnit};
+mod sound_track;
+pub use sound_track::{Recorded, SoundRun, SoundSample, SoundTrack};
+
 use bytes::Bytes;
 use serde::{Deserialize, Serialize};
 use std::{fmt, sync::Arc};

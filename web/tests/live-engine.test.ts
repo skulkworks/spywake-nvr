@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { asCrop } from './crop';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import info from '../../crates/sw-api/fixtures/info.json';
@@ -398,7 +399,7 @@ it('does not step up when a pressure-limited view spends fifteen seconds hidden'
   f.timing(main);
   await f.picture(main);
   f.frame();
-  for (let i = 0; i < 4; i++) f.advance(1_000);
+  for (let i = 0; i < 9; i++) f.advance(1_000);
   const sub = f.edits.at(-1)!.lanes.find(({ stream }) => stream === 'sub')!;
   expect(sub).toBeDefined();
   f.accept();
@@ -450,7 +451,8 @@ it.each([5_000, 40_000, 70_000, null])('keeps true delay after a forced sub-to-m
   f.accept();
   f.clock.mockReturnValue(estimate);
   const pressure = vi.spyOn(DecoderPressure.prototype, 'observe');
-  vi.advanceTimersByTime(100);
+  // The first five seconds on the screen don't count.
+  vi.advanceTimersByTime(5_000);
   await f.picture(main, 3, { pts: monotonicUs() + estimate.offsetUs - 10_000 });
   vi.advanceTimersByTime(20);
   f.frame();
@@ -2860,11 +2862,13 @@ describe('a zoomed picture', () => {
 // or a stream this browser cannot play with its codec and size. Try 4K again goes back to main; Keep SD pins sub.
 describe('why the view shows the stream it shows', () => {
   const large = { width: 1920, height: 1080 };
-  /** One picture on main, then four seconds with none drawn: every picture late, so the view steps down. */
+  /** One picture on main, then none drawn: after the first five seconds, which don't count, four more step the view down. */
   async function pressed(f: Fixture) {
     const main = laneOf(f, 'main');
     await play(f, main);
-    for (let i = 0; i < 4; i++) f.advance(1_000);
+    for (let i = 0; i < 8; i++) f.advance(1_000);
+    expect(f.engine.stats()[0]).toMatchObject({ reason: 'size', note: null });
+    f.advance(1_000);
   }
 
   it('steps down to sub with the share of pictures late, goes back to main on Try 4K again, and keeps sub when pinned', async () => {
@@ -2887,7 +2891,7 @@ describe('why the view shows the stream it shows', () => {
       expect(f.engine.stats()[0]).toMatchObject({ profile: 'main', note: null });
       // Behind again: down again, and Keep SD pins sub with no note.
       acceptLast(f);
-      for (let i = 0; i < 4; i++) f.advance(1_000);
+      for (let i = 0; i < 9; i++) f.advance(1_000);
       acceptLast(f);
       await play(f, laneOf(f, 'sub'));
       expect(f.engine.stats()[0].note).toMatchObject({ kind: 'stepped-down' });
@@ -3237,7 +3241,7 @@ describe('live view with long keyframe gaps', () => {
     const main = laneOf(f, 'main');
     f.timing(main);
     // Less late than a repair holds a picture up: that excuses only the ones it held.
-    await run(main, 8, 10, 150);
+    await run(main, 13, 10, 150);
     expect(f.engine.stats()[0].decoderRepairs).toBeGreaterThanOrEqual(4);
     expect(lastAsk(f)).toContain('sub');
     expect(f.engine.stats()[0].reason).toBe('decoder-pressure');
@@ -3250,7 +3254,7 @@ describe('live view with long keyframe gaps', () => {
       f.clock.mockReturnValue({ offsetUs: 0, rttUs, uncertaintyUs: 1 });
       const main = laneOf(f, 'main');
       f.timing(main);
-      await run(main, 8, 0, lateMs);
+      await run(main, 13, 0, lateMs);
       expect(f.engine.stats()[0].late).toBeGreaterThan(50);
       return lastAsk(f);
     };
@@ -3322,9 +3326,10 @@ describe('live view with long keyframe gaps', () => {
     // Too slow for the stream and the repairs: pictures wait outside the decoder through more than one.
     ['falls behind between repairs', { takes: 30, holds: 0 }, 25, 8, 5],
   ] as const)('steps down when a decoder %s and is late by itself, however often a picture is damaged (LIVESTALL)', async (_what, decoder, fps, keyEvery, damageEvery) => {
-    const { steppedAt, stats } = await slowStream(decoder, fps, keyEvery, damageEvery, 6, 50);
+    const { steppedAt, stats } = await slowStream(decoder, fps, keyEvery, damageEvery, 11, 50);
     expect(steppedAt).not.toBeNull();
-    expect(steppedAt!).toBeLessThan(5_000);
+    // The first five seconds don't count.
+    expect(steppedAt!).toBeLessThan(10_000);
     expect(stats.decoderRepairs).toBeGreaterThan(20);
     expect(stats.decoderErrors).toBe(0);
   });
@@ -3367,7 +3372,7 @@ describe('live view with long keyframe gaps', () => {
     const { f, run } = await damagedStream();
     const main = laneOf(f, 'main');
     f.timing(main);
-    await run(main, 8, 0, 300);
+    await run(main, 13, 0, 300);
     expect(lastAsk(f)).toContain('sub');
     acceptLast(f);
     const sub = laneOf(f, 'sub');
@@ -3504,8 +3509,8 @@ describe('live view with long keyframe gaps', () => {
     try {
       const main = laneOf(f, 'main');
       await play(f, main);
-      // Step down to sub under real decoder pressure (live stream stopped sending for 4 s).
-      for (let i = 0; i < 4; i++) f.advance(1_000);
+      // Step down to sub under real decoder pressure (live stream stopped sending for 4 s, after the first 5 s).
+      for (let i = 0; i < 9; i++) f.advance(1_000);
       expect(lastAsk(f)).toContain('sub');
       acceptLast(f);
       await play(f, laneOf(f, 'sub'));
@@ -3835,5 +3840,129 @@ describe('a line that does not carry the grid', () => {
     f.engine.updateHealth(0, health('live'));
     expect(f.edits).toEqual([]);
     f.engine.close();
+  });
+});
+
+// A large key picture takes a second to come on a long line, and all that follows it waits behind it. The apps have the same
+// rule, held to the same numbers (`SlowLineTests`).
+describe('a line on which every large key picture comes late', () => {
+  type Line = { name: string; way: number; spacing: number[]; keyEvery: number; keyBytes: number; bytes: number; keyLate: number[]; hold: number; gap: number };
+  const { lines } = JSON.parse(readFileSync(new URL('../../shared-fixtures/slow-line.json', import.meta.url), 'utf8')) as { lines: Line[] };
+  const DECODED = 3840 * 2160 * 1.5;
+
+  /** Plays `seconds` of `line`, with a look every 16 ms: when each picture was drawn, and the most that was held. */
+  async function play(line: Line, seconds: number, options: Parameters<typeof fixture>[3] = { keepPicture: true }) {
+    const f = track(fixture(undefined, true, undefined, options));
+    f.clock.mockReturnValue({ offsetUs: 0, rttUs: 2 * line.way * 1000, uncertaintyUs: 1 });
+    const lane = f.opened[0].lanes[0], start = monotonicUs();
+    const key = new Uint8Array(line.keyBytes), delta = new Uint8Array(line.bytes);
+    f.timing(lane);
+    const coming: { at: number; sequence: number; sent: number; key: boolean }[] = [];
+    for (let sent = 0, last = 0, nextKey = 0, keys = 0, sequence = 1; sent < seconds * 1000; sequence++) {
+      const isKey = sent >= nextKey;
+      last = Math.max(last + 3, sent + (isKey ? line.keyLate[keys++ % line.keyLate.length] : line.way));
+      if (isKey) nextKey += line.keyEvery;
+      coming.push({ at: last, sequence, sent, key: isKey });
+      sent += line.spacing[sequence % line.spacing.length];
+    }
+    const drawn: number[] = [], most = { us: 0, decoded: 0, waiting: 0, chunks: 0 };
+    let now = 0, count = 0;
+    const look = () => {
+      const [stats] = f.engine.stats();
+      if (stats.drawn > count) drawn.push(now);
+      count = stats.drawn;
+      if (stats.boxHold.lineUs !== null) most.us = Math.max(most.us, stats.boxHold.us);
+      most.decoded = Math.max(most.decoded, stats.decodedBytes);
+      most.waiting = Math.max(most.waiting, stats.compressedBytes);
+    };
+    const to = (at: number) => { vi.advanceTimersByTime(at - now); now = at; };
+    for (let tick = 0; tick < seconds * 1000; tick += 16) {
+      while (coming[0]?.at <= tick) {
+        const next = coming.shift()!;
+        to(next.at);
+        await f.picture(lane, next.sequence, { key: next.key, pts: start + next.sent * 1000, data: next.key ? key : delta, bytes: DECODED });
+        look();
+      }
+      to(tick);
+      f.frame();
+      look();
+    }
+    /** The longest the picture stood still from `from` s on. */
+    const gap = (from: number) => drawn.reduce((longest, at, index) => index && drawn[index - 1] >= from * 1000 ? Math.max(longest, at - drawn[index - 1]) : longest, 0);
+    return { f, gap, most, stats: f.engine.stats()[0], drawn };
+  }
+
+  it.each(lines)('plays evenly once it is known, and a good line as it always did: $name', async (line) => {
+    const { f, gap, most, stats, drawn } = await play(line, 60);
+    expect(gap(line.hold ? 30 : 0)).toBeLessThanOrEqual(line.gap);
+    expect(most.us).toBe(line.hold * 1000);
+    expect(drawn.filter((at) => at >= 30_000).length).toBeGreaterThanOrEqual(590);
+    expect(most.decoded).toBeLessThanOrEqual(8 * DECODED);
+    expect(most.waiting).toBeLessThan(4_000_000);
+    expect(stats.reason).toBe('size');
+    f.engine.close();
+  });
+
+  /** Goes on from `play` with a fresh key on `lane` that came at once, then a picture every 50 ms: after how long the first was drawn. */
+  async function firstAfter(f: Fixture, lane: Lane, from: number, epoch: number) {
+    const before = f.engine.stats()[0].drawn;
+    for (let n = 0; n < 40; n++) {
+      await f.picture(lane, from + n, { key: n === 0, reset: n === 0 && from === 1, epoch, pts: monotonicUs() - 70_000, bytes: DECODED });
+      f.advance(16);
+      if (f.engine.stats()[0].drawn > before) return n * 50;
+      f.advance(34);
+    }
+    return Infinity;
+  }
+
+  it('shows the first picture at once when it resumes, though live was held', async () => {
+    const { f, most } = await play(lines[0], 20);
+    expect(most.us).toBeGreaterThan(1_000_000);
+    f.engine.pause(0);
+    acceptLast(f);
+    f.engine.resume(0);
+    const lane = f.edits.at(-1)!.lanes[0];
+    acceptLast(f);
+    f.timing(lane);
+    expect(await firstAfter(f, lane, 1, 1)).toBe(0);
+    f.engine.close();
+  });
+
+  it('shows the next key at once after a picture that could not be decoded, though live was held', async () => {
+    let fail = false;
+    const { f } = await play(lines[0], 20, { keepPicture: true, failDecode: () => fail });
+    const lane = f.opened[0].lanes[0];
+    fail = true;
+    for (let n = 0; n < 4 && !f.engine.stats()[0].decoderErrors; n++) {
+      // Keys alone, each too old to wait, so that none can be left out.
+      await f.picture(lane, 900 + n, { key: true, pts: monotonicUs() - 3_000_000 });
+      f.advance(16);
+    }
+    expect(f.engine.stats()[0].decoderErrors).toBe(1);
+    fail = false;
+    expect(await firstAfter(f, lane, 950, 1)).toBe(0);
+    f.engine.close();
+  });
+
+  it('is never held with "Picture soonest"', async () => {
+    setBoxSettings({ ...DEFAULT_BOX_SETTINGS, live: 'soonest' });
+    try {
+      const { f, gap, most } = await play(lines[0], 30);
+      expect(most.us).toBe(0);
+      expect(gap(20)).toBeGreaterThan(800);
+      f.engine.close();
+    } finally { setBoxSettings(DEFAULT_BOX_SETTINGS); }
+  });
+
+  // Of twenty, each has room for two decoded pictures.
+  it.each([12, 20])('keeps %s 4K tiles within their decoded memory, and drops none of their pictures', async (tiles) => {
+    const others = Array.from({ length: tiles - 1 }, () => { const lane = liveDecodedPool.lane(); lane.show(true); lane.pictureSize(DECODED); return lane; });
+    try {
+      const size = { width: 960, height: 540 };
+      const { f, gap, most, stats } = await play(lines[0], 40, { tile: { size, view: null, picture: { width: 3840, height: 2160 } }, decoder: { takes: 25, holds: 0 } });
+      expect(gap(30)).toBeLessThanOrEqual(lines[0].gap);
+      expect(most.decoded).toBeLessThanOrEqual(3 * DECODED);
+      f.engine.close();
+    } finally { for (const lane of others) lane.show(false); }
   });
 });

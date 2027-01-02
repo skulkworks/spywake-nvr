@@ -45,6 +45,8 @@ export type PictureReport = {
   readonly boxesBehindUs: number | null;
   /** `boxesNeedUs` was measured from arrivals, not only Timing's estimate. */
   readonly boxesMeasured: boolean;
+  /** What the pictures need held to play evenly on a slow connection (µs), or null while live isn't held for that. */
+  readonly lineNeedUs: number | null;
   /**
    * Why the view shows the stream on screen when it is not the one it would choose: stepped down to sub, Slow,
    * or a stream this browser cannot play; null otherwise. The same object while it holds.
@@ -86,7 +88,7 @@ export type CameraPictureReadout = {
 };
 
 /** Before the first picture. */
-export const NO_PICTURE: PictureReport = { pictured: false, arriving: false, stream: null, size: null, profile: null, boxesNeedUs: 0, boxesCapUs: HOLD_CAP_US, boxesBehindUs: null, boxesMeasured: false, note: null, unplayable: null };
+export const NO_PICTURE: PictureReport = { pictured: false, arriving: false, stream: null, size: null, profile: null, boxesNeedUs: 0, boxesCapUs: HOLD_CAP_US, boxesBehindUs: null, boxesMeasured: false, lineNeedUs: null, note: null, unplayable: null };
 
 export class CameraPicture implements Heard {
   private client?: PictureClient;
@@ -403,7 +405,7 @@ export class CameraPicture implements Heard {
       pictured: true, arriving, stream: known ? streamLabel(width, height) : this.report.stream, size,
       profile: stats?.profile ?? this.report.profile, boxesNeedUs: stats?.boxHold?.neededUs ?? 0,
       boxesCapUs: stats?.boxHold?.capUs ?? HOLD_CAP_US, boxesBehindUs: stats?.boxHold?.behindUs ?? null,
-      boxesMeasured: stats?.boxHold?.measured ?? false,
+      boxesMeasured: stats?.boxHold?.measured ?? false, lineNeedUs: stats?.boxHold?.lineUs ?? null,
       note: sameNote(this.report.note, stats?.note ?? null),
       unplayable: this.report.unplayable,
     };

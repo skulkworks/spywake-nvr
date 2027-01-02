@@ -147,6 +147,36 @@ test.describe('the camera screen’s bars and panels', () => {
     await context.close();
   });
 
+  test('with the timeline off Snapshot and Save are in the bar over the picture, live and recorded, and an open Save menu keeps it there', async ({ browser }) => {
+    const { context, page } = await open(browser, `/camera/${id}?events=1`);
+    const bar = page.locator('[data-play-bar]');
+    const buttons = () => bar.locator('button:not([role])').evaluateAll((all) => all.map((each) => each.getAttribute('aria-label')));
+    await expect(bar).toHaveAttribute('data-play-bar', 'hidden');
+    await page.mouse.move(600, 300);
+    await page.mouse.move(620, 310);
+    await expect(bar).toHaveAttribute('data-play-bar', 'shown');
+    expect(await buttons()).toEqual(['Snapshot', 'Save']);
+    await page.mouse.down();
+    await expect(bar).toHaveAttribute('data-play-bar', 'hidden');
+    await page.mouse.up();
+    await page.locator('[data-event-row]').first().click();
+    await expect(screen(page)).toHaveAttribute('data-timeline', 'recorded');
+    await page.mouse.move(600, 300);
+    await page.mouse.move(620, 310);
+    await expect(bar.locator('[data-bar-line]')).toBeVisible();
+    expect((await buttons()).map((each) => each?.replace(/^Go live.*/, 'Go live'))).toEqual([expect.stringMatching(/^(Play|Pause)$/), 'Snapshot', 'Save', 'Go live']);
+    await bar.locator('[data-save]').click();
+    await expect(bar.locator('[data-save-event]')).toBeFocused();
+    // Away from the picture the bar would go at once.
+    await page.mouse.move(1430, 890);
+    await page.waitForTimeout(400);
+    await expect(bar).toHaveAttribute('data-play-bar', 'shown');
+    await page.keyboard.press('Escape');
+    await expect(bar.locator('[role="menu"]')).toHaveCount(0);
+    await expect(page.locator('[data-camera-dock]')).toHaveCount(0);
+    await context.close();
+  });
+
   test('on a phone held upright a camera opens with the timeline and the events under it, and one switched to keeps them as they were', async ({ browser }) => {
     const { context, page } = await open(browser, `/camera/${id}`, { width: 390, height: 844 }, true);
     await expect(page.locator('[data-camera-dock]')).toBeVisible();

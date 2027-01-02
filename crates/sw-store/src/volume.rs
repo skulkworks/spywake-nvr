@@ -263,7 +263,8 @@ impl crate::Config {
         let Some(std::path::Component::Normal(name)) = parts.next_back() else {
             return Err(std::io::ErrorKind::InvalidInput.into());
         };
-        if parts.clone().count() != 3 || Path::new(name).extension().is_none_or(|x| x != "mp4") {
+        let ours = |x: &OsStr| x == "mp4" || x == "m4a";
+        if parts.clone().count() != 3 || !Path::new(name).extension().is_some_and(ours) {
             return Err(std::io::ErrorKind::InvalidInput.into());
         }
         if quarantine {
@@ -347,12 +348,74 @@ impl crate::Config {
                 rustix::fs::RenameFlags::NOREPLACE,
             ) {
                 Err(rustix::io::Errno::EXIST) => {
-                    target = Path::new(&name).with_extension(format!("{suffix}.mp4"));
+                    let kind = relative.extension().and_then(OsStr::to_str);
+                    let kind = kind.unwrap_or("mp4");
+                    target = Path::new(&name).with_extension(format!("{suffix}.{kind}"));
                 }
                 result => return Ok(result?),
             }
         }
         Err(std::io::Error::other("quarantine name space exhausted"))
+    }
+
+    /// Whether a file of this name was set aside as damaged.
+    pub(crate) fn is_quarantined(&self, relative: &Path) -> std::io::Result<bool> {
+        let there = self
+            .segment_parent(relative, None, true)
+            .and_then(|(dir, name)| regular_file(&dir, name.to_str().unwrap_or_default()));
+        match there {
+            Ok(_) => Ok(true),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(false),
+            Err(e) => Err(e),
+        }
+    }
+
+    /// Deletes a camera's damaged files of sound from before a time.
+    pub(crate) fn delete_quarantined_sound(
+        &self,
+        camera: &str,
+        before: i64,
+        deleted: &AtomicBool,
+    ) -> std::io::Result<()> {
+        use rustix::fs::{AtFlags, Dir, unlinkat};
+        let open = |parent: &OwnedFd, name: &OsStr| match child_directory(parent, name, None) {
+            Ok(dir) => Ok(Some(dir)),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+            Err(e) if e.kind() == std::io::ErrorKind::NotADirectory => Ok(None),
+            Err(e) => Err(e),
+        };
+        let names = |dir: &OwnedFd| -> std::io::Result<Vec<String>> {
+            let mut names = vec![];
+            for entry in Dir::read_from(dir)? {
+                names.extend(entry?.file_name().to_str().map(str::to_owned));
+            }
+            Ok(names)
+        };
+        let root = self.verified_root()?;
+        let Some(quarantine) = open(&root, OsStr::new("quarantine"))? else {
+            return Ok(());
+        };
+        let Some(camera) = open(&quarantine, OsStr::new(camera))? else {
+            return Ok(());
+        };
+        for kind in ["main", "sub"] {
+            let Some(kind) = open(&camera, OsStr::new(kind))? else {
+                continue;
+            };
+            for day in names(&kind)?.iter().filter(|n| !n.starts_with('.')) {
+                let Some(day) = open(&kind, OsStr::new(day))? else {
+                    continue;
+                };
+                for name in names(&day)?.iter().filter(|n| n.ends_with(".m4a")) {
+                    let wall = name.split('_').next().and_then(|w| w.parse::<i64>().ok());
+                    if wall.is_some_and(|wall| wall < before) {
+                        refuse_if_deleted(deleted)?;
+                        unlinkat(&day, name.as_str(), AtFlags::empty())?;
+                    }
+                }
+            }
+        }
+        Ok(())
     }
 
     pub(crate) fn remove_segment(

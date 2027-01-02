@@ -1,27 +1,33 @@
 <!--
-  Settings → a camera → Recording → "Microphone": Off or Live only, for this camera alone,
+  Settings → a camera → Recording → "Microphone": Off, Live only or Live and recorded, for this camera alone,
   never from a preset, a copy or "all cameras"; the warning that stands beside the choice, with What to Know; and who can
-  hear it. A camera without one says so, with nothing to choose.
+  hear it. A camera without one says so, with nothing to choose. While there is recorded sound it can be deleted, and
+  turning the recording off asks whether to.
 -->
 <script lang="ts">
+  import './notifications.css';
+  import { onDestroy } from 'svelte';
   import { get } from 'svelte/store';
   import type { Camera, SoundMode } from '../../lib/sw/api';
+  import { describe } from '../../lib/sw/control';
   import { itemIn } from '../mirror-items';
+  import { anySound, asksToDelete, DELETE_SOUND, deleteSound, RECORDED_SOUND_CAPABILITY } from '../recorded-sound';
   import { useSession } from '../session-context';
   import SettingsDialog from '../SettingsDialog.svelte';
   import { cameraAdapter, soundChange } from './camera-writes';
   import { useSettings } from './context';
-  import { ItemWriter, type EngineContext, type Item, type Outcome } from './engine';
+  import ConfirmSheet from './ConfirmSheet.svelte';
+  import { isForbidden, ItemWriter, type EngineContext, type Item, type Outcome } from './engine';
   import { outcomeLine, SAVING, type RowLine } from './lines';
   import { allowedNames } from './people';
   import Segmented from './Segmented.svelte';
   import SettingsRow from './SettingsRow.svelte';
-  import { NO_MICROPHONE, SOUND_CHOICES, SOUND_FACTS, SOUND_HELP, SOUND_OFF_OFFERED, SOUND_WARNING, soundLabel, soundMode, soundTrouble, withoutMicrophone } from './sound';
+  import { NO_MICROPHONE, soundChoices, SOUND_FACTS, SOUND_HELP, SOUND_OFF_OFFERED, SOUND_WARNING, soundLabel, soundMode, soundTrouble, withoutMicrophone } from './sound';
 
   let { cameraId, context }: { cameraId: string; context: EngineContext } = $props();
 
   const session = useSession();
-  const { entries, health } = session;
+  const { entries, footage, health, recorder } = session;
   const { connection } = useSettings();
 
   // svelte-ignore state_referenced_locally
@@ -55,6 +61,7 @@
   async function save(next: SoundMode, baseline = writer.begin()) {
     if (disabled || !shown) return;
     const turn = ++gen;
+    const from = mode;
     saving = true;
     pending = null;
     line = { tone: 'info', text: SAVING };
@@ -65,10 +72,59 @@
     shown = writer.shown;
     if (outcome.kind === 'saved') {
       line = null;
+      if (from === 'recorded' && mode !== 'recorded') {
+        if (!some) some = await look() === true;
+        if (!here.signal.aborted) asking = asksToDelete(from, mode, some);
+      }
       return;
     }
     if (outcome.kind === 'conflict' || outcome.kind === 'refused') pending = { mode: next, outcome };
     line = outcomeLine(outcome, { say: (value) => soundLabel(value.sound), shown: writer.shown?.value ?? fallback, words: {} });
+  }
+
+  // What was recorded so far. It is looked for when the page opens, and once a minute while sound is recorded and there is none yet.
+  const records = $derived($recorder?.info.capabilities.includes(RECORDED_SOUND_CAPABILITY) ?? false);
+  const LOOK_MS = 60_000, GONE_MS = 2_000, GONE_LOOKS = 60;
+  let some = $state(false);
+  let asking = $state(false);
+  let deleting = $state(false);
+  let deleteLine = $state.raw<RowLine | null>(null);
+  const here = new AbortController();
+  onDestroy(() => here.abort());
+  const oldest = () => {
+    const held = get(footage)?.get(id);
+    return { main: held?.main?.earliest_us ?? null, sub: held?.sub?.earliest_us ?? null };
+  };
+  const look = (untilUs = session.serverNowUs()) => anySound(session.client, id, oldest(), untilUs, here.signal);
+  const known = $derived($footage !== null);
+  $effect(() => {
+    if (!records || !known || $connection.down || some) return;
+    const again = async () => { if (await look()) some = true; };
+    void again();
+    if (mode !== 'recorded') return;
+    const timer = setInterval(() => void again(), LOOK_MS);
+    return () => clearInterval(timer);
+  });
+  async function removeSound() {
+    if (deleting) return;
+    deleting = true;
+    deleteLine = null;
+    const askedUs = session.serverNowUs();
+    const result = await deleteSound(session.client, id);
+    asking = false;
+    if (!result.ok) {
+      deleting = false;
+      if (isForbidden(result)) void session.checkAccess();
+      else deleteLine = { tone: 'bad', text: result.kind === 'network' ? 'The server could not be reached, so nothing was deleted. Try again.' : describe(result) };
+      return;
+    }
+    deleteLine = { tone: 'info', text: DELETE_SOUND.deleting };
+    // It goes on in the background: looked for until what there was is gone. What is recorded from now on stays.
+    for (let looks = 0; looks < GONE_LOOKS && !here.signal.aborted && await look(askedUs) !== false; looks++) await new Promise((done) => setTimeout(done, GONE_MS));
+    if (here.signal.aborted) return;
+    some = await look() === true;
+    deleteLine = null;
+    deleting = false;
   }
 
   function onLineAction(kind: NonNullable<RowLine['action']>['kind']) {
@@ -86,7 +142,7 @@
   {#snippet control()}
     <span id="camera-sound-name" hidden>Microphone</span>
     <fieldset disabled={disabled || saving} data-camera-sound={mode}>
-      <Segmented name="camera-sound-{id}" labelledby="camera-sound-name" options={SOUND_CHOICES} value={mode} onchange={(next) => void save(next)} />
+      <Segmented name="camera-sound-{id}" labelledby="camera-sound-name" options={soundChoices(records)} value={mode} onchange={(next) => void save(next)} />
     </fieldset>
   {/snippet}
   {#snippet detail()}
@@ -102,6 +158,18 @@
     {#snippet control()}<span class="val" data-camera-hearers>{hearers}</span>{/snippet}
   </SettingsRow>
 {/if}
+{/if}
+{#if records && some}
+  <SettingsRow id="camera-recorded-sound" title={DELETE_SOUND.title} help={DELETE_SOUND.help} line={deleteLine}>
+    {#snippet control()}<button type="button" class="nf-btn nf-small" disabled={$connection.down || deleting} aria-busy={deleting} data-delete-sound onclick={() => { asking = true; }}>{DELETE_SOUND.button}</button>{/snippet}
+  </SettingsRow>
+{/if}
+
+{#if asking}
+  <ConfirmSheet name="delete-sound" title={DELETE_SOUND.question} confirm={DELETE_SOUND.confirm} cancel={DELETE_SOUND.keep} danger busy={deleting}
+    onconfirm={() => void removeSound()} oncancel={() => { asking = false; }}>
+    <p>{DELETE_SOUND.text}</p>
+  </ConfirmSheet>
 {/if}
 
 {#if telling}

@@ -206,6 +206,53 @@ fn the_settings_file_carries_the_copies_and_keeps_what_it_leaves_out() {
 }
 
 #[test]
+fn copies_have_sound_unless_somebody_said_no_and_an_older_server_reads_the_settings() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut c = Control::open(dir.path()).unwrap();
+    let sound = |c: &mut Control| owner(c, |a| Ok(a.backup_settings()?.value.sound)).unwrap();
+    let stored = |c: &Control| -> String {
+        let sql = "SELECT value FROM control_items WHERE kind='backup'";
+        c.db.query_row(sql, [], |r| r.get(0)).unwrap()
+    };
+    let send = |c: &mut Control, version, sent: serde_json::Value| {
+        owner(c, |a| {
+            let settings = a.sent_backup_settings(sent)?;
+            a.put_backup_settings(Condition::Match(version), settings)
+        })
+    };
+    assert!(sound(&mut c) && !stored(&c).contains("sound"));
+
+    let mut sent = serde_json::to_value(BackupSettings::default()).unwrap();
+    sent["sound"] = false.into();
+    let item = send(&mut c, 1, sent.clone()).unwrap();
+    assert_eq!((u64::from(item.version), item.value.sound), (2, false));
+    // Nothing of it where an older server looks, and a client that doesn't know of it changes nothing.
+    assert!(!sound(&mut c) && !stored(&c).contains("sound"));
+    sent.as_object_mut().unwrap().remove("sound");
+    sent["motion"] = true.into();
+    assert!(!send(&mut c, 2, sent.clone()).unwrap().value.sound);
+    sent["sound"] = "yes".into();
+    assert_eq!(code(send(&mut c, 3, sent).unwrap_err()).0, "malformed");
+
+    // A settings file brings it along, and one from before keeps what the server has.
+    let file = owner(&mut c, |a| a.export_config_schema(2)).unwrap().1;
+    let mut file: toml::Table = toml::from_str(&file).unwrap();
+    let mut import = |said: Option<bool>| {
+        let settings = file["backup"].as_table_mut().unwrap();
+        settings.remove("sound");
+        settings.extend(said.map(|said| ("sound".into(), said.into())));
+        let text = toml::to_string(&file).unwrap();
+        owner(&mut c, |a| {
+            let version = a.config_version()?;
+            a.import_config(Condition::Match(version), &text)?;
+            Ok(a.backup_settings()?.value.sound)
+        })
+        .unwrap()
+    };
+    assert!(!import(None) && import(Some(true)) && import(None) && !import(Some(false)));
+}
+
+#[test]
 fn a_folder_is_opened_as_the_drive_takes_its_name_and_never_through_a_link() {
     let dir = tempfile::tempdir().unwrap();
     let base = dir.path().canonicalize().unwrap();

@@ -6,7 +6,7 @@ use anyhow::{Result, ensure};
 use std::time::{Duration, Instant};
 use sw_analysis::runtime::CueState;
 use sw_ingest::{Event, PacketBus};
-use sw_media::{AccessUnit, UnitSink};
+use sw_media::{AccessUnit, SoundUnit, UnitSink};
 use sw_store::Writer;
 use tokio::sync::watch;
 
@@ -69,6 +69,10 @@ pub struct Recording {
     /// An end armed when a `Start` came (its clock deadline and window end): the next `End` arms no earlier, so a
     /// successor never cuts short what an earlier incident was promised.
     floor: Option<(Instant, Option<i64>)>,
+    /// When sound that waits for an event was last looked through.
+    sound_looked: i64,
+    /// Its sound is recorded too.
+    with_sound: bool,
     pub observations: crate::telemetry::Observations,
 }
 impl Recording {
@@ -111,6 +115,8 @@ impl Recording {
             cues: None,
             handoff: None,
             floor: None,
+            sound_looked: 0,
+            with_sound: false,
             observations: Default::default(),
         }
     }
@@ -344,6 +350,33 @@ impl Recording {
         self.last_saved = sequence;
         self.waiting_key = false;
         Ok(())
+    }
+    /// The camera's next block of sound, for a stream that records it. The writer keeps it where it writes pictures,
+    /// whichever of the two comes first. Between events it waits as long as the pictures of its moment do, since an event
+    /// may still reach back to them.
+    pub fn sound(&mut self, unit: SoundUnit) {
+        let Some(writer) = self.writer.as_ref().filter(|_| self.with_sound) else {
+            return;
+        };
+        if self.mode == Mode::Off && !self.active {
+            return;
+        }
+        let now = unit.wall_us;
+        writer.sound(unit);
+        let waits = self.mode == Mode::IncidentsOnly && !self.active;
+        if waits && now.abs_diff(self.sound_looked) >= 1_000_000 {
+            self.sound_looked = now;
+            let oldest = self.bus.oldest_us().or(self.last_wall).unwrap_or(now);
+            writer.forget_sound(oldest.min(now));
+        }
+    }
+    /// Whether the stream's sound is recorded from now on. Turned off, no block is taken any more, whoever still holds one,
+    /// and what waits for an event is let go.
+    pub fn keep_sound(&mut self, on: bool) {
+        self.with_sound = on;
+        if let Some(writer) = self.writer.as_ref().filter(|_| !on) {
+            writer.forget_sound(i64::MAX);
+        }
     }
     pub fn tick(&mut self) -> Result<()> {
         if self.finish.is_some_and(|t| Instant::now() >= t) {
@@ -1241,6 +1274,84 @@ mod tests {
             rig.segments(),
             [(false, 1, 40, true, false), (true, 41, 75, true, false)]
         );
+    }
+
+    /// The sound of a picture's moment.
+    fn sound_of(seq: u64) -> SoundUnit {
+        SoundUnit {
+            data: vec![seq as u8; 800].into(),
+            format: Arc::new(sw_media::SoundFormat {
+                codec: sw_media::SoundCodec::Ulaw,
+                rate: 8000,
+                channels: 1,
+                config: Default::default(),
+            }),
+            wall_us: Rig::wall(seq),
+            duration_us: 100_000,
+            sequence: seq,
+        }
+    }
+    /// Feeds pictures with the sound of their moment, which comes half a second behind them.
+    fn feed_with_sound(rig: &Rig, r: &mut Recording, seqs: std::ops::RangeInclusive<u64>) {
+        for seq in seqs {
+            r.event(rig.picture(seq)).unwrap();
+            if let Some(heard) = seq.checked_sub(5) {
+                r.sound(sound_of(heard));
+            }
+        }
+    }
+    /// Which pictures' moments have sound.
+    fn heard(rig: &Rig) -> Vec<u64> {
+        let range = rig.archive.reader().bind(&rig.key, 0, i64::MAX).unwrap();
+        let mut sounds = range.sounds(0, i64::MAX).unwrap();
+        std::iter::from_fn(|| sounds.next_piece().unwrap())
+            .map(|piece| piece.wall_us as u64 / 100_000)
+            .collect()
+    }
+
+    /// Sound is recorded where pictures are: from the key before an event's start, to its end, and nowhere between two.
+    #[test]
+    fn an_event_is_recorded_with_the_sound_of_the_seconds_before_it() {
+        let mut rig = Rig::new();
+        let writer = Some(rig.writer(true));
+        let mut r = Recording::configured(writer, Mode::IncidentsOnly, 2 * SEC, 0, 2 * SEC);
+        r.keep_sound(true);
+        feed_with_sound(&rig, &mut r, 1..=200);
+        r.cue(Trigger::Start, Some(Rig::wall(175))).unwrap();
+        feed_with_sound(&rig, &mut r, 201..=230);
+        r.cue(Trigger::End, Some(Rig::wall(240))).unwrap();
+        feed_with_sound(&rig, &mut r, 231..=600);
+        r.cue(Trigger::Start, Some(Rig::wall(595))).unwrap();
+        feed_with_sound(&rig, &mut r, 601..=620);
+        r.cue(Trigger::End, Some(Rig::wall(615))).unwrap();
+        rig.archive.shutdown().unwrap();
+        assert_eq!(
+            heard(&rig),
+            (171..=240).chain(591..=615).collect::<Vec<_>>()
+        );
+        // The second end was asked for when its last pictures were written, before their sound came.
+        assert_eq!(rig.rows(), (171..=240).chain(591..=620).collect::<Vec<_>>());
+    }
+
+    /// From recorded to live: what has pictures by then stays, and nothing of what waited is written.
+    #[test]
+    fn sound_that_is_not_recorded_any_more_leaves_what_was_and_adds_nothing() {
+        let mut rig = Rig::new();
+        let writer = Some(rig.writer(true));
+        let mut r = Recording::configured(writer, Mode::IncidentsOnly, 2 * SEC, 0, 2 * SEC);
+        r.keep_sound(true);
+        r.cue(Trigger::Start, None).unwrap();
+        feed_with_sound(&rig, &mut r, 1..=50);
+        r.cue(Trigger::End, Some(Rig::wall(50))).unwrap();
+        feed_with_sound(&rig, &mut r, 51..=90);
+        r.keep_sound(false);
+        // One that was on its way when it was turned off.
+        r.sound(sound_of(88));
+        r.cue(Trigger::Start, Some(Rig::wall(60))).unwrap();
+        rig.feed(&mut r, 91..=120);
+        rig.archive.shutdown().unwrap();
+        assert_eq!(heard(&rig), (1..=50).collect::<Vec<_>>());
+        assert!(rig.rows().len() > 100);
     }
 
     /// A recording edit in place, to continuous with nothing recording: the recording starts from the last key at or

@@ -11,20 +11,22 @@
   import ActionMenu, { type MenuItem } from './ActionMenu.svelte';
   import { snapshotFileName } from './camera-save';
   import { decodeBitmap, snapshotFetcher } from './events/thumbs';
-  import { rowEntries, sharedWidth } from './event-row-menu';
+  import { rowEntries, rowRuns, sharedWidth } from './event-row-menu';
   import { sharePicture, sharesPictures } from './share-picture';
   import { ICONS } from './grid-icons';
   import { useSession } from './session-context';
 
-  let { menu, row, cameraName, timeZone, saves, onopen, onsave, onfailed, onclose }: {
+  let { menu, row, cameraName, timeZone, saves, onopen, onsave, onsend, onfailed, onclose }: {
     menu: OpenRowMenu;
     row: EventRow;
     cameraName: string;
     /** The server's, for the picture's name. */
     timeZone: string;
     saves: boolean;
-    onopen: () => void;
-    onsave: () => void;
+    onopen: (row: EventRow) => void;
+    onsave: (row: EventRow) => void;
+    /** Opens the sheet that sends it with a link; missing where this person can't. */
+    onsend?: (row: EventRow) => void;
     /** The picture couldn't be shared, in words. */
     onfailed: (text: string) => void;
     onclose: () => void;
@@ -57,9 +59,10 @@
     if (!file || !await sharePicture(file.blob, file.name)) failed('The picture could not be shared. Try again.');
   }
 
-  const items = $derived(rowEntries({ saves, shares }).map((entry): MenuItem => ({
-    ...entry, icon: ICONS[entry.id], run: { open: onopen, save: onsave, share: () => void share() }[entry.id],
-  })));
+  const items = $derived.by(() => {
+    const runs = rowRuns(row, { open: onopen, save: onsave, link: onsend, share: () => void share() });
+    return rowEntries({ saves, shares, sends: onsend !== undefined }).map((entry): MenuItem => ({ ...entry, icon: ICONS[entry.id], run: runs[entry.id] }));
+  });
 </script>
 
 <ActionMenu label={row.headline} {items} at={menu.at} opener={menu.opener} {onclose} data-event-menu={row.id} />

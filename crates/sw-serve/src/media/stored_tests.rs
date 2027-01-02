@@ -14,6 +14,8 @@ use sw_media::{StreamKind, UnitSink};
 use sw_wire::{LaneOptions, Payload, Record, Track, TrackOp};
 use uuid::Uuid;
 
+mod sound;
+
 const CAMERA: &str = "11111111-0000-4000-8000-000000000001";
 const S: i64 = 1_000_000;
 const MS: i64 = 1_000;
@@ -36,6 +38,10 @@ enum W {
     Tracks(u32, i64, Vec<(u128, char)>),
     /// A Gap notice: start, end.
     Gap(i64, i64),
+    /// A block of sound: epoch, time, reset, rate.
+    Sound(u32, i64, bool, u32),
+    /// No sound from this time on: epoch, time.
+    Silence(u32, i64),
     /// The lane closed as ended.
     Closed,
 }
@@ -67,6 +73,17 @@ fn record_with(
     times: &[i64],
     wide: Option<i64>,
 ) -> sw_store::Archive {
+    record_heard(dir, base, times, wide, &[])
+}
+
+/// As `record_with`, with blocks of sound at these times.
+fn record_heard(
+    dir: &std::path::Path,
+    base: i64,
+    times: &[i64],
+    wide: Option<i64>,
+    heard: &[(i64, Arc<sw_media::SoundFormat>)],
+) -> sw_store::Archive {
     // The width is in the avc1 sample entry (after its 8-byte header and 24 bytes of fixed fields), as in the record.
     let mut entry = parameters().sample_entry.to_vec();
     entry[32..34].copy_from_slice(&1280u16.to_be_bytes());
@@ -89,6 +106,9 @@ fn record_with(
     .unwrap();
     let key = StreamKey::new("gate", StreamKind::Main).unwrap();
     let w = archive.writer(&key, false).unwrap();
+    for (at, format) in heard {
+        w.sound(sound::block(base + at, format));
+    }
     for (i, &at) in times.iter().enumerate() {
         let gap = i > 0 && times[i - 1] + S < at;
         if gap {
@@ -304,6 +324,7 @@ impl Fixture {
             avc: true,
             tracks: true,
             still: true,
+            sound: true,
             ..Default::default()
         };
         let record = Record::decode_for(bytes, options).unwrap();
@@ -315,7 +336,17 @@ impl Fixture {
                 assert_eq!(analysis_delay_us, 0, "recorded Timing has no delay");
                 W::Timing(record.epoch, detector_period_us)
             }
-            Payload::Sound(_) => panic!("no lane here asked for sound"),
+            Payload::Sound(sw_wire::Sound::Block(s)) => {
+                assert_eq!(
+                    s.reset,
+                    !s.config.is_empty(),
+                    "the format goes with a reset"
+                );
+                W::Sound(record.epoch, s.pts_us - self.base, s.reset, s.rate)
+            }
+            Payload::Sound(sw_wire::Sound::End { pts_us, .. }) => {
+                W::Silence(record.epoch, pts_us - self.base)
+            }
             Payload::Picture(p) => W::Picture(record.epoch, p.pts_us - self.base, p.reset),
             Payload::Tracks { sample_us, entries } => W::Tracks(
                 record.epoch,
@@ -383,7 +414,7 @@ impl Fixture {
                 .unwrap()
                 .unwrap()
             {
-                out.push(self.read(m));
+                out.push(self.read(m.record));
             }
         }
         if ended {
@@ -501,7 +532,7 @@ fn assert_ordered(out: &[W]) {
                 assert!(last.is_none_or(|l| l <= at), "times went back at {w:?}");
                 last = Some(at);
             }
-            W::Gap(..) => {}
+            W::Gap(..) | W::Sound(..) | W::Silence(..) => {}
             W::Closed => assert_eq!(Some(w), out.last(), "nothing follows Closed: {out:?}"),
         }
     }
@@ -538,7 +569,7 @@ fn assert_held_order(out: &[W]) {
                     "a record before its picture: {w:?}"
                 );
             }
-            W::Gap(..) => {}
+            W::Gap(..) | W::Sound(..) | W::Silence(..) => {}
             W::Closed => assert_eq!(Some(w), out.last(), "nothing follows Closed: {out:?}"),
         }
     }

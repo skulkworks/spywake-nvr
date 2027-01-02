@@ -292,8 +292,8 @@ test.describe('Save event', () => {
     await page.locator('[data-save]').click();
     const menu = page.locator('[data-dock-menu="save"]');
     await expect(menu.locator('[data-save-event]')).toHaveText(`Event ${(await zoned(page, second.start_us)).time}–${(await zoned(page, second.end_us!)).time}`);
-    // First in the menu, before the head and the lengths, which stay.
-    await expect(menu.locator('button').first()).toHaveAttribute('data-save-event', '');
+    // First of the clips, after the snapshots and before the head and the lengths, which stay.
+    await expect(menu.locator('button:not([data-save-snapshot])').first()).toHaveAttribute('data-save-event', '');
     await expect(menu.locator('[data-save-length]')).toHaveText(['30 s', '2 min', '10 min']);
     await page.keyboard.press('Escape');
     await expect(menu).toHaveCount(0);

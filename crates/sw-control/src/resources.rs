@@ -930,11 +930,9 @@ impl Authorized<'_> {
                     let mut modes = self.camera_events_modes()?;
                     modes.insert(id.clone(), mode);
                     super::camera_events::check_unique_endpoints(&backup, &modes)?;
-                    let sound = requested_sound.unwrap_or_else(|| {
-                        previous_item
-                            .as_ref()
-                            .and_then(|item| super::sound::stored(&item.value))
-                            .unwrap_or_default()
+                    let sound = requested_sound.unwrap_or_else(|| match &previous_item {
+                        Some(item) => super::sound::stored(&item.value).unwrap_or_default(),
+                        None => sw_api::SoundMode::Recorded,
                     });
                     super::sound::set(&mut value, sound);
                     let speaker = requested_speaker.unwrap_or_else(|| {
@@ -1306,7 +1304,8 @@ impl Authorized<'_> {
         }
         let before_backup = self.backup()?;
         // Omission keeps: what the file leaves out takes the server's value before deserialization fills a default.
-        let raw_table = keep_omitted(raw_table, &before_backup)?;
+        let mut raw_table = keep_omitted(raw_table, &before_backup)?;
+        self.keep_copied_sound(&mut raw_table)?;
         let (mut next, requested, requested_events) = super::states::parse_table(raw_table)?;
         // Resolve the same Viewing defaults for preview and application.
         let current_viewing = self.viewing()?;

@@ -24,6 +24,8 @@ use tokio::{
     task::JoinSet,
 };
 
+/// The longest file this takes.
+pub const LARGEST: usize = LONGEST;
 /// How long a copy is locked, from its upload on.
 pub const LOCK_DAYS: i64 = 30;
 /// The folder of the events in the bucket: the owner's rule there deletes what is in it by age.
@@ -35,11 +37,13 @@ const PAGE_NAME: &str = "Open a backup.html";
 /// The page itself, made by `page/build.sh`.
 pub const PAGE: &str = include_str!("../page/open-a-backup.html");
 const READ_ME_NAME: &str = "Read me.txt";
+/// How many of each there are at most.
+const PAGES: u32 = 20;
 const READ_ME: &str = "These are copies of events from security cameras, locked with their owner's backup key.
 
 To open them:
 
-1. Download \"Open a backup.html\" and the folder of the day you want, which is in \"events\".
+1. Download \"Open a backup.html\" (if there are several, the one with the highest number) and the folder of the day you want, which is in \"events\".
 2. Open the page in a browser on a computer. It needs no internet and sends nothing anywhere.
 3. Choose the folder and type the backup key. It starts with AGE-SECRET-KEY-PQ-1.
 
@@ -278,16 +282,33 @@ impl Sender {
         Err(Fault::Refused("ObjectLocked".into()))
     }
 
-    /// Puts the page and the note beside the copies, unless they are there.
+    /// Puts the page and the note beside the copies, unless they are there. Where the bucket's lock holds on to an older
+    /// one, the new one gets a number behind its name. The one with the highest number is always the newest.
     async fn leave_page(&self) -> Result<(), Fault> {
+        let numbered = |name: &str, n: u32| match name.rsplit_once('.') {
+            Some((name, kind)) if n > 1 => format!("{name} {n}.{kind}"),
+            _ => name.to_owned(),
+        };
         for (name, text) in [(PAGE_NAME, PAGE), (READ_ME_NAME, READ_ME)] {
-            let there = self.store.head(name).await?;
+            let mut n = 1;
+            let mut there = self.store.head(name).await?;
+            while there.ok() && n < PAGES {
+                let next = self.store.head(&numbered(name, n + 1)).await?;
+                if !next.ok() {
+                    break;
+                }
+                (n, there) = (n + 1, next);
+            }
             let size = there.header("content-length").and_then(|l| l.parse().ok());
-            if !there.ok() || size != Some(text.len() as u64) {
-                let body = Bytes::from_static(text.as_bytes());
-                let answer = self.send(name, &body, None, true).await?;
+            if there.ok() && size == Some(text.len() as u64) {
+                continue;
+            }
+            let body = Bytes::from_static(text.as_bytes());
+            for n in n..=PAGES {
+                let answer = self.send(&numbered(name, n), &body, None, true).await?;
                 if !held(&answer) {
                     answer.or_fault()?;
+                    break;
                 }
             }
         }

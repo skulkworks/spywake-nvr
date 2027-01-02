@@ -39,6 +39,8 @@ export type DeviceSettings = {
   readonly snapshotCameraText: boolean;
   /** How loud a camera is heard, 0 to 1. Whether one is heard at all is never kept: every camera opens silent. */
   readonly soundVolume: number;
+  /** Clips are saved with their sound, where there is some. */
+  readonly saveSound: boolean;
   /** How a single camera's picture fits its space, for every camera, apart from the grid's own setting (CAMFILL). */
   readonly cameraFit: PictureFit;
   /** The Events screen's class filter, as the address writes it (`person`, `deer`), kept between visits. The days are not kept: the screen opens on today. */
@@ -67,6 +69,7 @@ const FIELDS: { readonly [K in keyof DeviceSettings]: Field<DeviceSettings[K]> }
   showCameraText: on,
   snapshotCameraText: on,
   soundVolume: { fallback: 1, check: (value): value is number => typeof value === 'number' && value >= 0 && value <= 1 },
+  saveSound: on,
   cameraFit: { fallback: 'fill', check: oneOf('fill', 'whole') },
   eventsClasses: { fallback: noStrings, check: isStrings },
   eventsCameras: { fallback: noStrings, check: isStrings },

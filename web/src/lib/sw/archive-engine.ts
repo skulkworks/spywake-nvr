@@ -15,7 +15,9 @@ import { mergeRegionBoxes, sameEventRegions, type EventRegion } from './event-re
 import { ARCHIVE_BYTES_MAX, PlaybackState } from './playback';
 import type { PlaybackStatus } from './playback';
 import { PAINT_LOG } from './paint-log';
-import type { WireRecord } from './wire';
+import { monotonicUs } from './clock';
+import { SoundFeed, type SoundFault } from './sound-feed';
+import type { SoundBlock, WireRecord } from './wire';
 import { fontsComing } from './text-font';
 import { cameraText, type TextFrame } from './text-overlay-format';
 import { paintText, textFor, type TextInsets } from './text-overlays';
@@ -35,6 +37,10 @@ type Epoch = { number: number; overlays: Overlays; tracks: number; group: number
  */
 type Shown = { textFrame: TextFrame; frame: VideoFrame; info: FrameInfo; epoch: Epoch; tracks: number; playing: boolean; bytes: number; drawn: readonly LaidBox[] };
 const WAIT_FOR_DECODED_SPACE_MS = 1_000;
+/** How far ahead of the picture its sound is decoded. The rest waits as it came, however far the server is ahead. */
+const SOUND_AHEAD_US = 2_000_000;
+/** The most of it that waits, far above what comes with the pictures a lane is ever granted. */
+const SOUND_BYTES_MAX = 8 * 1024 * 1024;
 
 const pictureStorageFormat = ({ codec, width, height }: Pick<FrameInfo, 'codec' | 'width' | 'height'>, bitDepth: number) =>
   `${codec}:${width}:${height}:${bitDepth}`;
@@ -157,6 +163,11 @@ export class ArchiveEngine {
   private retry?: ReturnType<typeof setTimeout>;
   private continuation?: { at: number; rate: number; sparse?: boolean; ask: number };
   private stepRequest?: { request: number; direction: Direction };
+  /** Where its sound goes while it is heard, the blocks still to be decoded, and the recording's time that is heard. */
+  private ear?: { readonly feed: SoundFeed; readonly fault: (fault: SoundFault | { code: string }) => void };
+  private sounds: SoundBlock[] = [];
+  private soundBytes = 0;
+  private soundUs?: number;
   /**
    * With analysis, the lanes ask for the tracks and for operation 6: whether a recorded track is not moving comes from it
    * alone (parked replay), never from the mirror, which says what is true now.
@@ -250,6 +261,46 @@ export class ArchiveEngine {
     this.openingAction = undefined;
     this.state.shortPause();
   }
+  /**
+   * Hear it: its sound goes to `port`, by the clock its pictures are shown by. The server sends it with the pictures of a
+   * play at 1× only. Null: no more, and none is asked for.
+   */
+  hear(port: MessagePort | null, baseUs: number, fault: (fault: SoundFault | { code: string }) => void) {
+    if (this.disposed) { port?.close(); return; }
+    this.ear?.feed.close();
+    this.dropSounds();
+    this.ear = port ? { feed: new SoundFeed(port, baseUs, fault), fault } : undefined;
+    this.socket?.listen(port ? this.replacing?.lane ?? this.lane : null);
+  }
+
+  private dropSounds() {
+    this.sounds = [];
+    this.soundBytes = 0;
+    this.soundUs = undefined;
+  }
+
+  /** The picture never waits for a block: what can't be kept is left out. */
+  private takeSound(block: SoundBlock) {
+    if (!this.ear || this.soundBytes + block.data.length > SOUND_BYTES_MAX) return;
+    this.sounds.push(block);
+    this.soundBytes += block.data.length;
+    this.soundUs ??= block.ptsUs;
+  }
+
+  /** Keeps the sound at the picture: silent unless it plays at 1×, and also while it waits for its next picture. */
+  private playSound(now: number) {
+    const { ear } = this;
+    if (!ear) return;
+    const clock = this.visible && this.state.sounds ? this.currentAnchor : undefined;
+    ear.feed.lag(clock ? clock.pts - Math.round((performance.timeOrigin + clock.local) * 1000) : null, true);
+    if (clock) this.soundUs = clock.pts + (now - clock.local) * 1000;
+    while (this.sounds.length && this.soundUs !== undefined && this.sounds[0].ptsUs < this.soundUs + SOUND_AHEAD_US) {
+      const block = this.sounds.shift()!;
+      this.soundBytes -= block.data.length;
+      ear.feed.receive(block);
+    }
+  }
+
   step(direction: Direction) {
     const ask = ++this.asks;
     this.run(() => this.state.answer(ask, () => this.state.step(direction)));
@@ -494,6 +545,7 @@ export class ArchiveEngine {
       // the slot): shown again, it plays on.
       this.wasPlaying = (!!this.state.isPlay && !this.state.onHold) || (this.openingAction !== undefined && this.openingPlays);
       this.pause(false);
+      this.playSound(performance.now());
       // A hidden tab keeps the picture on screen, and its frame, for a zoom or a new size when it shows again.
       this.barrier();
       this.hiddenRelease = setTimeout(() => {
@@ -531,6 +583,8 @@ export class ArchiveEngine {
   /** `keep`: the page keeps the still on the canvas on screen (`keepForPage`). */
   close(keep = false) {
     this.disposed = true;
+    this.ear?.feed.close();
+    this.ear = undefined;
     clearTimeout(this.hiddenRelease);
     this.cancelRetry();
     cancelAnimationFrame(this.frame);
@@ -563,8 +617,10 @@ export class ArchiveEngine {
       do { this.nextLane = this.nextLane % 65535 + 1; } while (this.nextLane === this.lane);
       const lane = this.nextLane;
       const request = this.socket?.subscribe([this.subscription(lane, range)]);
-      if (request != null) this.replacing = { request, lane, range };
-      else this.open(range);
+      if (request != null) {
+        this.replacing = { request, lane, range };
+        if (this.ear) this.socket?.listen(lane);
+      } else this.open(range);
       return;
     }
     action();
@@ -611,6 +667,7 @@ export class ArchiveEngine {
             this.completeBinding(replacement.range);
           } else {
             this.state.status.error = reply.error.message;
+            if (this.ear) this.socket?.listen(this.lane);
             const queued = this.openingAction;
             this.openingAction = undefined;
             if (reply.error.code === 'unavailable' && queued) this.retry = setTimeout(() => {
@@ -649,7 +706,13 @@ export class ArchiveEngine {
           }
         }
       },
+      refusedSound: (code) => this.ear?.fault({ code }),
       record: (record) => {
+        // Past the pictures' queue, which waits for the decoder: a block is there before its picture is shown.
+        if (record.payload.kind === 'sound') {
+          if (this.visible && !this.refill && !record.payload.end) this.takeSound(record.payload);
+          return;
+        }
         this.wireEpoch = record.epoch;
         if (record.payload.kind === 'tracks' && !this.epoch && this.pausedEpoch?.number === record.epoch) this.afterPause();
         if (record.payload.kind === 'picture') {
@@ -677,6 +740,7 @@ export class ArchiveEngine {
         replace?.();
       },
     });
+    if (this.ear) this.socket.listen(this.lane);
   }
 
   private setPictureBytes(bytes: number) {
@@ -759,6 +823,8 @@ export class ArchiveEngine {
    * keeps the epoch the server was sending for its Tracks records, those still to be taken in included.
    */
   private barrier(paused = false) {
+    this.dropSounds();
+    this.ear?.feed.clear();
     const number = paused ? this.wireEpoch : undefined;
     const kept = number === undefined ? undefined : [this.epoch, this.pausedEpoch].find((epoch) => epoch?.number === number) ??
       { number, overlays: new Overlays({ stillOps: this.analysis }), tracks: 0, group: 0, periodUs: 0 };
@@ -870,7 +936,7 @@ export class ArchiveEngine {
           this.epoch.tracks++;
           continue;
         }
-        // A recorded lane is never asked for sound yet.
+        // Taken as it came (`takeSound`).
         if (payload.kind === 'sound') continue;
         this.inboxBytes -= payload.data.buffer.byteLength;
         if (this.epoch.sequence === undefined && (!payload.key || !payload.config.length || !payload.reset)) {
@@ -1020,6 +1086,7 @@ export class ArchiveEngine {
       }
     }
     this.topUp(now);
+    this.playSound(now);
     this.frame = requestAnimationFrame(this.render);
   };
 }

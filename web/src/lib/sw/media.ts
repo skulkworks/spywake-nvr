@@ -629,6 +629,7 @@ class PurposeSocket {
           for (const number of this.ended) if (!change.bindings.has(number)) this.ended.delete(number);
           this.bindings = change.bindings;
           this.hearing = change.sound ?? null;
+          if (this.purpose === 'archive' && this.listening) this.hearFirst(change);
         } else if (change.sound != null && change.sound !== this.hearing && message.error.code !== 'unavailable') {
           // Only the sound was asked for, and refused: every lane goes on as it was.
           const refused = this.listening?.view;
@@ -686,6 +687,19 @@ class PurposeSocket {
       if (message.type === 'accepted' && action.op === 'pause') this.positions.delete(binding.number);
       binding.view.listener.reply({ ...message, request: localRequest }, at);
     }
+  }
+
+  /**
+   * A recording that is heard got a new lane: its sound is asked for before the view hears of the lane, so ahead of the play
+   * it sends then. Asked after it, the first second would come without. It is still a change of its own, refused alone.
+   */
+  private hearFirst({ edits }: SetChange) {
+    for (const [view, edit] of edits) {
+      if (view.closed) continue;
+      view.accepted = edit.lanes;
+      view.edit = undefined;
+    }
+    this.sync();
   }
 
   private retryOmission() {

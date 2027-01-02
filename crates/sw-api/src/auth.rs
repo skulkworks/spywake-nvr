@@ -122,6 +122,10 @@ pub struct User {
     /// May switch between Home and Away (capability modes.v1). Administrators may whatever this says. Absent means no.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub can_switch_mode: bool,
+    /// May send a clip with a link (capability server.clip_links.v1), of cameras the person may play back. Administrators
+    /// may whatever this says. Absent means no.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub may_send_links: bool,
 }
 
 /// Admin authorizes a device invitation.
@@ -267,6 +271,10 @@ pub struct PutUser {
     /// May switch between Home and Away (capability modes.v1). Omit or send null to keep what is there; no for a new person.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub can_switch_mode: Option<bool>,
+    /// May send a clip with a link (capability server.clip_links.v1). Omit or send null to keep what is there; no for a new
+    /// person.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub may_send_links: Option<bool>,
 }
 
 /// Strict vault metadata input for a configuration backup.
@@ -294,6 +302,10 @@ pub struct Session {
     pub role: Role,
     /// Intersected camera permissions; empty for an unrestricted admin device.
     pub grants: Vec<Grant>,
+    /// Whether the caller may send a clip with a link (capability server.clip_links.v1), of the cameras they may play back.
+    /// Absent means no.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub may_send_links: bool,
 }
 
 /// Kind of authenticated principal.

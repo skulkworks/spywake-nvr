@@ -7,7 +7,7 @@
   "maxWidth": 760,
   "minLine": 80,
   "keyStep": 1,
-  "words": { "play": "Play", "pause": "Pause", "again": "Play again", "line": "Clip position", "live": "Go live" },
+  "words": { "play": "Play", "pause": "Pause", "again": "Play again", "line": "Clip position", "live": "Go live", "snapshot": "Snapshot", "save": "Save", "link": "Send a link" },
   "times": [[0, "0:00"], [6.4, "0:06"], [59.99, "0:59"], [60, "1:00"], [605, "10:05"], [3661, "1:01:01"]],
   "positions": [
     { "at": -1.5, "length": 16, "elapsed": 0, "fraction": 0, "value": "0:00 of 0:16" },
@@ -17,8 +17,19 @@
   "shown": [
     { "recorded": true, "timeline": false, "still": false, "bar": true },
     { "recorded": true, "timeline": true, "still": false, "bar": false },
-    { "recorded": false, "timeline": false, "still": false, "bar": false },
+    { "recorded": false, "timeline": false, "still": false, "bar": true },
     { "recorded": true, "timeline": false, "still": true, "bar": false }
+  ],
+  "buttons": [
+    { "why": "a clip", "recorded": true, "timeline": false, "playable": true, "clip": true, "snapshot": true, "save": true, "bar": ["play", "time", "line", "length", "snapshot", "save", "live"] },
+    { "why": "a clip, for somebody who may send links", "recorded": true, "timeline": false, "playable": true, "clip": true, "snapshot": true, "save": true, "link": true, "bar": ["play", "time", "line", "length", "snapshot", "save", "link", "live"] },
+    { "why": "live, for somebody who may send links", "recorded": false, "timeline": false, "playable": true, "clip": false, "snapshot": true, "save": true, "link": true, "bar": ["snapshot", "save", "link"] },
+    { "why": "recorded without a clip", "recorded": true, "timeline": false, "playable": true, "clip": false, "snapshot": true, "save": true, "bar": ["play", "snapshot", "save", "live"] },
+    { "why": "live", "recorded": false, "timeline": false, "playable": true, "clip": false, "snapshot": true, "save": true, "bar": ["snapshot", "save"] },
+    { "why": "live, for somebody who may not play recordings back", "recorded": false, "timeline": false, "playable": true, "clip": false, "snapshot": true, "save": false, "bar": ["snapshot"] },
+    { "why": "nothing to play here", "recorded": true, "timeline": false, "playable": false, "clip": false, "snapshot": false, "save": false, "bar": ["live"] },
+    { "why": "the timeline has them", "recorded": true, "timeline": true, "playable": true, "clip": true, "snapshot": true, "save": true, "bar": [] },
+    { "why": "live with the timeline on", "recorded": false, "timeline": true, "playable": true, "clip": false, "snapshot": true, "save": true, "bar": [] }
   ],
   "stops": [
     { "why": "the camera view with the timeline off", "events": false, "timeline": false, "at": 16, "length": 16, "stop": true },

@@ -1,0 +1,102 @@
+{
+  "about": "A clip sent with a link (docs/api.md, A clip sent with a link): what the sheet and the list of links say, and when. Read by web/tests/clip-links.test.ts and the apps' KitTests/ClipLinkTests.swift. Times are seconds from now, which is Friday 1 January 2027, 14:07:30 UTC, in a server in UTC with a 24-hour clock.",
+  "now_us": 1798812450000000,
+  "words": {
+    "item": "Send a link…",
+    "title": "Send a link",
+    "what": "What to send",
+    "worksFor": "Works for",
+    "note": "Anyone with the link can watch this clip until then. It is locked on your server first, so we can’t watch it.",
+    "make": "Make Link",
+    "preparing": "Preparing the video…",
+    "meanwhile": "You can close this. It goes on by itself, and the link will be here under Your links.",
+    "notEverywhere": "May not play in every browser.",
+    "noCopy": "You can’t copy it, because you can’t see this camera’s recordings at the moment.",
+    "notMade": "The link wasn’t made.",
+    "copy": "Copy Link",
+    "copied": "Copied",
+    "share": "Share…",
+    "again": "Try Again",
+    "own": "Your links",
+    "endTitle": "End this link?",
+    "endText": "The link stops at once. Whoever has saved the video keeps it.",
+    "end": "End Link"
+  },
+  "days": [{ "days": 1, "label": "1 day" }, { "days": 7, "label": "7 days" }, { "days": 30, "label": "30 days" }],
+  "offered": [
+    { "capabilities": ["server.clip_links.v1", "server.clip_links.list.v1"], "may": true, "sends": true },
+    { "capabilities": ["server.clip_links.v1"], "may": false, "sends": false },
+    { "capabilities": ["server.clip_links.v1"], "may": null, "sends": false },
+    { "capabilities": ["server.clip_links.list.v1"], "may": true, "sends": false },
+    { "capabilities": [], "may": true, "sends": false }
+  ],
+  "choices": {
+    "about": "What can be sent. at: what the lengths are cut around. event: its start and end, null while it goes on. oldest: of the main stream. skipGaps false: an older server, which saves `longest` seconds at most. first: which one is chosen at first. Each choice has its range, or why it is off.",
+    "cases": [
+      { "at": -60, "event": [-100, -60], "oldest": -9000, "skipGaps": true, "first": "The event", "choices": [
+        { "label": "The event", "range": [-103, -57] }, { "label": "30 s", "range": [-75, -45] }, { "label": "2 min", "range": [-120, 0] }, { "label": "10 min", "range": [-600, 0] }] },
+      { "at": -60, "event": [-2000, -60], "oldest": -9000, "skipGaps": true, "first": "30 s", "choices": [
+        { "label": "The event", "off": "Longer than the 10 minutes a link can hold" }, { "label": "30 s", "range": [-75, -45] }, { "label": "2 min", "range": [-120, 0] }, { "label": "10 min", "range": [-600, 0] }] },
+      { "at": -20, "event": [-20, null], "oldest": -9000, "skipGaps": true, "first": "The event", "choices": [
+        { "label": "The event", "range": [-23, 0] }, { "label": "30 s", "range": [-35, -5] }, { "label": "2 min", "range": [-120, 0] }, { "label": "10 min", "range": [-600, 0] }] },
+      { "at": -9000, "event": [-9100, -9050], "oldest": -9000, "skipGaps": false, "longest": 120, "first": "30 s", "choices": [
+        { "label": "The event", "off": "This event’s footage is no longer kept" }, { "label": "30 s", "range": [-9000, -8970] }, { "label": "2 min", "range": [-9000, -8880] }, { "label": "10 min", "off": "Longer than this server saves in one clip" }] },
+      { "at": -60, "event": null, "oldest": 1, "skipGaps": true, "first": "30 s", "choices": [
+        { "label": "30 s", "off": "This footage is no longer kept" }, { "label": "2 min", "off": "This footage is no longer kept" }, { "label": "10 min", "off": "This footage is no longer kept" }] }
+    ]
+  },
+  "spans": [
+    { "range": [-103, -57], "says": "Driveway, 14:05:47–14:06:33" },
+    { "range": [-86400, -86370], "says": "Driveway, Yesterday 14:07:30–14:08:00" },
+    { "range": [-432000, -431970], "says": "Driveway, Sun 27 Dec 14:07:30–14:08:00" }
+  ],
+  "titles": [
+    { "start": -150, "end": -30, "says": "Driveway, Today 14:05, 2 min" },
+    { "start": -86550, "end": -86485, "says": "Driveway, Yesterday 14:05, 1 min 5 s" },
+    { "start": -432000, "end": -431962, "says": "Driveway, Sun 27 Dec 14:07, 38 s" }
+  ],
+  "sent": [
+    { "sent": 34400000, "total": 60124432, "says": "34 of 60 MB" }, { "sent": 300000, "total": 4200000, "says": "0.3 of 4.2 MB" }, { "sent": 400000000, "total": 1200000000, "says": "0.4 of 1.2 GB" }
+  ],
+  "ready": [
+    { "stops": 604650, "says": "Your link is ready. It stops on Fri 8 Jan at 14:05." }, { "stops": 3600, "says": "Your link is ready. It stops today at 15:07." }, { "stops": null, "says": "Your link is ready." }
+  ],
+  "links": {
+    "about": "How a link stands, in the list: what it says under its title, the line about what is wrong with its tone, and its last button. What isn't given is as in `usual`.",
+    "usual": { "state": "ready", "stops": 604650, "sent_bytes": 34400000, "total_bytes": 60124432, "original_ready": true, "plays_everywhere": true, "opened": 0 },
+    "cases": [
+      { "link": {}, "says": "Stops in 7 days. Not opened yet.", "button": "End Link…", "again": 15 },
+      { "link": { "stops": 172799 }, "says": "Stops in 2 days. Not opened yet.", "button": "End Link…", "again": 15 },
+      { "link": { "stops": 86400, "opened": 1, "last_opened": -60 }, "says": "Stops in 24 hours. Opened once, today at 14:06.", "button": "End Link…", "again": 15 },
+      { "link": { "stops": 3600, "opened": 2, "last_opened": -86400 }, "says": "Stops in 1 hour. Opened 2 times, last yesterday at 14:07.", "button": "End Link…", "again": 15 },
+      { "link": { "stops": 60, "opened": 3, "last_opened": -172800, "plays_everywhere": false }, "says": "Stops in 1 minute. Opened 3 times, last on Wed 30 Dec at 14:07. May not play in every browser.", "button": "End Link…", "again": 15 },
+      { "link": { "original_ready": false }, "says": "Stops in 7 days. Not opened yet.", "button": "End Link…", "again": 5 },
+      { "link": { "original_ready": false, "problem": ["unreachable", "Our service can’t be reached. It is tried again by itself."] }, "says": "Stops in 7 days. Not opened yet.", "line": ["slow", "Our service can’t be reached. It is tried again by itself."], "button": "End Link…", "again": 15 },
+      { "link": { "state": "preparing", "total_bytes": 0, "sent_bytes": 0 }, "says": "Preparing the video…", "button": "Stop", "again": 1 },
+      { "link": { "state": "uploading" }, "says": "Uploading, 34 of 60 MB", "button": "Stop", "again": 1 },
+      { "link": { "state": "uploading", "problem": ["no_drive", "The drive with the recordings can’t be read. Sending goes on once it is back."] }, "says": "Uploading, 34 of 60 MB", "line": ["slow", "The drive with the recordings can’t be read. Sending goes on once it is back."], "button": "Stop", "again": 1 },
+      { "link": { "state": "failed", "problem": ["no_space", "There isn’t enough free space on the drive with the recordings."] }, "says": "This link wasn’t made.", "line": ["bad", "There isn’t enough free space on the drive with the recordings."], "button": "Remove", "again": 15 }
+    ]
+  },
+  "refused": {
+    "about": "What a refusal of the POST says, for the camera Driveway and a clip from -100 to 0. change: X-Format-Change-Us. offer: the part that can be sent.",
+    "cases": [
+      { "status": 409, "code": "format_change", "change": -40, "says": "The camera’s video format changes during this clip, so it can’t be sent as one.", "offer": [-100, -40] },
+      { "status": 409, "code": "format_change", "change": -100, "says": "The camera’s video format changes during this clip, so it can’t be sent as one." },
+      { "status": 409, "code": "range_gap", "says": "Nothing was recorded in this time." },
+      { "status": 410, "code": "expired", "says": "This recording is no longer kept." },
+      { "status": 403, "code": "forbidden", "says": "You can no longer send clips from this server." },
+      { "status": 404, "code": "not_found", "says": "Driveway was removed, or you can no longer see its recordings." },
+      { "status": 409, "code": "camera_disabled", "says": "Driveway was disabled, so this clip can’t be sent." },
+      { "status": 503, "code": "unavailable", "says": "The server is busy. Try again in a moment." },
+      { "status": 409, "code": "share_limit", "message": "There are 50 links already. End one, or wait until one stops.", "says": "There are 50 links already. End one, or wait until one stops." }
+    ],
+    "unreachable": "The server could not be reached. Try again.",
+    "notEnded": "The server could not be reached, so nothing was changed. Try again."
+  },
+  "apps": {
+    "about": "Only the apps: they never say what costs money, so these codes, of a refusal or a link's problem, have words of their own there.",
+    "codes": ["needs_plus", "not_offered", "links_not_offered"],
+    "says": "Links aren’t available for this server right now."
+  }
+}

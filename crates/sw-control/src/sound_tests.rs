@@ -1,5 +1,6 @@
-//! A camera's sound: on until its own write turns it off, and only those allowed to hear it may.
-use super::*;
+//! A camera's sound: recorded for one that is added, live for one from before that, as its own write says otherwise, and
+//! only those allowed to hear it may.
+use super::{sound::SOUND_COVERAGE_US, *};
 use serde_json::{Value, json};
 use sw_api::{CopySettings, IssueKey, IssuedToken, PutGrant, PutTarget, PutUser, Role, Section};
 
@@ -47,8 +48,9 @@ fn settings() -> recorder::Settings {
         defaults: recorder::Policy::default(),
     }
 }
-/// What the catalog, the recorder's plan and the stored item say of a camera's sound.
-fn sound_of(c: &mut Control, id: &Id) -> (Option<String>, bool, Option<String>) {
+/// What the catalog, the recorder's plan (taken, recorded) and the stored item say of a camera's sound.
+type Said = (Option<String>, (bool, bool), Option<String>);
+fn sound_of(c: &mut Control, id: &Id) -> Said {
     owner(c, |a| {
         let snapshot = serde_json::to_value(a.snapshot(200, None)?)?;
         let catalog = snapshot["items"]
@@ -60,11 +62,11 @@ fn sound_of(c: &mut Control, id: &Id) -> (Option<String>, bool, Option<String>) 
             .as_str()
             .map(str::to_owned);
         let plan = a.recording_plan(None, &settings())?.unwrap();
-        let taken: Vec<bool> = plan
+        let taken: Vec<_> = plan
             .profiles
             .iter()
             .filter(|p| p.camera == *id)
-            .map(|p| p.sound)
+            .map(|p| (p.sound, p.record_sound))
             .collect();
         assert_eq!(taken.len(), 2);
         assert_eq!(taken[0], taken[1]);
@@ -77,10 +79,15 @@ fn sound_of(c: &mut Control, id: &Id) -> (Option<String>, bool, Option<String>) 
     })
     .unwrap()
 }
-const LIVE: fn() -> (Option<String>, bool, Option<String>) =
-    || (Some("live".into()), true, Some("live".into()));
-const OFF: fn() -> (Option<String>, bool, Option<String>) =
-    || (Some("off".into()), false, Some("off".into()));
+const RECORDED: fn() -> Said = || {
+    (
+        Some("recorded".into()),
+        (true, true),
+        Some("recorded".into()),
+    )
+};
+const LIVE: fn() -> Said = || (Some("live".into()), (true, false), Some("live".into()));
+const OFF: fn() -> Said = || (Some("off".into()), (false, false), Some("off".into()));
 /// How many cameras something was said about.
 fn said(c: &Control) -> i64 {
     c.db.query_row("SELECT count(*) FROM control_camera_sound", [], |r| {
@@ -90,15 +97,38 @@ fn said(c: &Control) -> i64 {
 }
 
 #[test]
-fn sound_is_on_until_the_cameras_own_write_turns_it_off_and_nothing_else_changes_it() {
+fn a_camera_keeps_its_sound_until_its_own_write_and_nothing_else_changes_it() {
     let dir = tempfile::tempdir().unwrap();
     let mut c = Control::open(dir.path()).unwrap();
     let (front, back) = (id().unwrap(), id().unwrap());
-    // A camera nobody has said anything about, as every camera from before this existed.
+    // A camera that is added is recorded with its sound, unless whoever adds it says otherwise.
     let created = put(&mut c, &front, None, body("Front", None)).unwrap();
+    assert_eq!(sound_of(&mut c, &front), RECORDED());
+    assert_eq!(said(&c), 1);
+    let quiet = id().unwrap();
+    put(&mut c, &quiet, None, {
+        let mut quiet = body("Quiet", Some("live"));
+        quiet["endpoints"] = json!({ "main": "rtsp://127.0.0.1/quiet" });
+        quiet
+    })
+    .unwrap();
+    assert_eq!(said(&c), 1);
+    // One nobody has said anything about, as every camera from before this existed, is heard live only, and stays so when
+    // it is written by a client that says nothing of it.
+    c.db.execute("DELETE FROM control_camera_sound", [])
+        .unwrap();
+    assert_eq!(sound_of(&mut c, &front), LIVE());
+    let created = put(&mut c, &front, Some(created.version), body("Entry", None)).unwrap();
     assert_eq!(sound_of(&mut c, &front), LIVE());
     assert_eq!(said(&c), 0);
-    for wrong in ["recorded", "on", ""] {
+    // What this server doesn't know is off.
+    c.db.execute(
+        "INSERT INTO control_camera_sound VALUES(?,'loud')",
+        [front.as_str()],
+    )
+    .unwrap();
+    assert_eq!(sound_of(&mut c, &front), OFF());
+    for wrong in ["loud", "on", ""] {
         let refused = put(
             &mut c,
             &front,
@@ -120,7 +150,7 @@ fn sound_is_on_until_the_cameras_own_write_turns_it_off_and_nothing_else_changes
     assert_eq!(sound_of(&mut c, &front), OFF());
 
     // Copying everything there is to copy leaves the other camera's on, and the other way round leaves it off.
-    let second = put(&mut c, &back, None, body("Back", None)).unwrap();
+    let second = put(&mut c, &back, None, body("Back", Some("live"))).unwrap();
     let every = || {
         vec![
             Section::Recording,
@@ -157,7 +187,8 @@ fn sound_is_on_until_the_cameras_own_write_turns_it_off_and_nothing_else_changes
 
     // A settings file neither says so nor may ask for it, and reading one back changes no camera's.
     let (_, text) = owner(&mut c, |a| a.export_config_schema(2)).unwrap();
-    assert!(!text.contains("sound"), "{text}");
+    let said_of_cameras = toml::from_str::<toml::Table>(&text).unwrap()["cameras"].to_string();
+    assert!(!said_of_cameras.contains("sound"), "{text}");
     let import = |c: &mut Control, text: &str| {
         owner(c, |a| {
             let version = a.config_version()?;
@@ -212,6 +243,7 @@ fn hearing_is_a_permission_of_its_own() {
             Condition::Create,
             PutUser {
                 can_switch_mode: None,
+                may_send_links: None,
                 name: "Admin".into(),
                 email: None,
                 role: Role::Admin,
@@ -228,6 +260,7 @@ fn hearing_is_a_permission_of_its_own() {
                 Condition::Create,
                 PutUser {
                     can_switch_mode: None,
+                    may_send_links: None,
                     name: "Viewer".into(),
                     email: None,
                     role: Role::Viewer,
@@ -298,6 +331,146 @@ fn hearing_is_a_permission_of_its_own() {
 }
 
 #[test]
+fn what_was_recorded_is_heard_with_playback_and_what_is_live_with_live() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut c = Control::open(dir.path()).unwrap();
+    let camera = id().unwrap();
+    let made = put(&mut c, &camera, None, body("Hall", None)).unwrap();
+    let admin = id().unwrap();
+    owner(&mut c, |a| {
+        a.put_user(
+            &admin,
+            Condition::Create,
+            PutUser {
+                can_switch_mode: None,
+                may_send_links: None,
+                name: "Admin".into(),
+                email: None,
+                role: Role::Admin,
+                grants: vec![],
+            },
+        )
+    })
+    .unwrap();
+    // Its sound is off by now: what was recorded before is still there to hear.
+    put(
+        &mut c,
+        &camera,
+        Some(made.version),
+        body("Hall", Some("off")),
+    )
+    .unwrap();
+    let mut asks = |live, playback, sound| {
+        let (user, action) = (id().unwrap(), id().unwrap());
+        let grants = vec![PutGrant {
+            camera_id: camera.clone(),
+            live,
+            playback,
+            sound,
+            talk: false,
+        }];
+        owner(&mut c, |a| {
+            a.put_user(
+                &user,
+                Condition::Create,
+                PutUser {
+                    can_switch_mode: None,
+                    may_send_links: None,
+                    name: "Viewer".into(),
+                    email: None,
+                    role: Role::Viewer,
+                    grants: grants.clone(),
+                },
+            )
+        })
+        .unwrap();
+        let key = owner(&mut c, |a| {
+            a.key(
+                IssueKey {
+                    user_id: user.clone(),
+                    name: "Key".into(),
+                    expires_us: None,
+                    grants,
+                },
+                receipt(&action),
+            )
+        })
+        .unwrap();
+        let token = key.token.as_ref().unwrap().expose().to_owned();
+        let by = Credential::Token {
+            value: &token,
+            cookie: false,
+        };
+        c.read(by, "test", |a| {
+            let week = SOUND_COVERAGE_US;
+            let looks = |span| a.sound_coverage(&camera, 0, span).map(|_| ());
+            let code = |r: Result<()>| r.err().and_then(|e| e.code().map(str::to_owned));
+            Ok((
+                code(a.recorded_sound(&camera)),
+                code(looks(week)),
+                code(looks(week + 1)),
+            ))
+        })
+        .unwrap()
+    };
+    let code = |c: &str| Some(c.to_owned());
+    assert_eq!(asks(false, true, true), (None, None, code("invalid_value")));
+    let forbidden = || (code("forbidden"), code("forbidden"), code("forbidden"));
+    assert_eq!(asks(true, true, false), forbidden());
+    // Somebody who may not play back learns nothing of it.
+    let hidden = || (code("forbidden"), code("not_found"), code("not_found"));
+    assert_eq!(asks(true, false, true), hidden());
+    let admin = owner(&mut c, |a| a.recorded_sound(&camera));
+    assert!(admin.is_ok());
+}
+
+#[test]
+fn deleting_recorded_sound_is_kept_for_the_recorder_and_done_once_for_one_key() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut c = Control::open(dir.path()).unwrap();
+    let (camera, action) = (id().unwrap(), id().unwrap());
+    put(&mut c, &camera, None, body("Hall", None)).unwrap();
+    let before = |c: &mut Control| {
+        owner(c, |a| {
+            let plan = a.recording_plan(None, &settings())?.unwrap();
+            let name = plan.profiles[0].archive_name.clone();
+            Ok((plan.version, plan.sound_deleted.get(&name).copied()))
+        })
+        .unwrap()
+    };
+    let (version, none) = before(&mut c);
+    assert_eq!(none, None);
+    let asked = now_us().unwrap();
+    owner(&mut c, |a| {
+        a.delete_recorded_sound(&camera, None, &receipt(&action))
+    })
+    .unwrap();
+    let mut c = {
+        drop(c);
+        Control::open(dir.path()).unwrap()
+    };
+    let (later, until) = before(&mut c);
+    assert!(later > version && until.unwrap() >= asked);
+    owner(&mut c, |a| {
+        a.delete_recorded_sound(&camera, None, &receipt(&action))
+    })
+    .unwrap();
+    assert_eq!(before(&mut c), (later, until));
+    let unknown = owner(&mut c, |a| {
+        a.delete_recorded_sound(&id()?, None, &receipt(&id()?))
+    });
+    assert_eq!(unknown.unwrap_err().code(), Some("not_found"));
+    // The clock was put back an hour: what is recorded already, later than now, goes too.
+    let ahead = now_us().unwrap() + 3_600_000_000;
+    let action = id().unwrap();
+    owner(&mut c, |a| {
+        a.delete_recorded_sound(&camera, Some(ahead), &receipt(&action))
+    })
+    .unwrap();
+    assert!(before(&mut c).1.unwrap() > ahead);
+}
+
+#[test]
 fn a_grant_from_before_the_permission_existed_reads_as_not_hearing() {
     let old = json!({"camera_id": "aaaaaaaa-0000-4000-8000-00000000000a", "live": true, "playback": true});
     let grant: sw_api::Grant = serde_json::from_value(old.clone()).unwrap();
@@ -316,11 +489,14 @@ fn kept(c: &Control) -> String {
         .collect::<rusqlite::Result<_>>()
         .unwrap();
     rows.extend(
-        c.db.prepare("SELECT changes FROM control_journal")
-            .unwrap()
-            .query_map([], |r| r.get::<_, String>(0))
-            .unwrap()
-            .map(|r| r.unwrap()),
+        // The backup has a setting of its own by that name.
+        c.db.prepare(
+            "SELECT changes FROM control_journal WHERE changes NOT LIKE '%\"kind\":\"backup\"%'",
+        )
+        .unwrap()
+        .query_map([], |r| r.get::<_, String>(0))
+        .unwrap()
+        .map(|r| r.unwrap()),
     );
     rows.join("\n")
 }
@@ -348,6 +524,7 @@ fn an_older_server_finds_nothing_it_does_not_know_and_what_it_saves_keeps_the_so
                 condition,
                 PutUser {
                     can_switch_mode: None,
+                    may_send_links: None,
                     name: "Person".into(),
                     email: None,
                     role,
@@ -403,7 +580,8 @@ fn an_older_server_finds_nothing_it_does_not_know_and_what_it_saves_keeps_the_so
         })
         .unwrap()
     };
-    assert_eq!(told(&mut c), (6, 4));
+    // And the backup's own setting.
+    assert_eq!(told(&mut c), (6 + 1, 4));
     let hears = |c: &mut Control| {
         owner(c, |a| {
             Ok(a.user(&viewer)?
@@ -456,8 +634,9 @@ fn an_older_server_finds_nothing_it_does_not_know_and_what_it_saves_keeps_the_so
     .unwrap();
     let left: i64 =
         c.db.query_row(
-            "SELECT (SELECT count(*) FROM control_camera_sound)+(SELECT count(*) FROM control_hearing)",
-            [],
+            "SELECT (SELECT count(*) FROM control_camera_sound WHERE camera=?1)
+                +(SELECT count(*) FROM control_hearing WHERE camera=?1)",
+            [camera.as_str()],
             |r| r.get(0),
         )
         .unwrap();

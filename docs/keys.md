@@ -76,7 +76,7 @@ Not while typing in a field, with a modifier held (but ⌘ where shown), for a k
 | Scroll ⌘ drag | Move the zoomed picture | — |
 | S | Snapshot of the picture on screen | — |
 | O | Switch between the enhanced picture and the original | Without an enhanced picture |
-| E | The Save clip menu, on its first entry (Save event when an event is selected); with the timeline down it comes up first | For a camera that has never recorded |
+| E | The Save clip menu, on its first entry (Save event when an event is selected), in the timeline’s row or, with the timeline down, in the bar over the picture | For a camera that has never recorded |
 | F | Full screen on or off (the timeline and the events go down for it) | Where the browser has no full screen (iPhone) |
 | W | Fill the space with the picture, or show it whole (kept on this device) | On a phone or tablet held upright (always whole) |
 | I | Performance figures on or off (kept on this device, the grid’s too) | Away from live (they are the live picture’s) |

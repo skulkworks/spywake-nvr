@@ -1,6 +1,8 @@
-//! Sound on one live lane that asked for it: its place on its stream's sound bus. As with tracks the lane keeps no queue.
+//! Sound on a lane that asked for it. A recorded lane's is read beside its pictures (archive.rs) and numbered here. A live
+//! lane has a place on its stream's sound bus. As with tracks the lane keeps no queue.
 //! It reads one block when it is the socket's turn for one and writes it at once; a lane that fell behind loses blocks and
 //! starts afresh. A lane without sound has none of this.
+use super::archive::Heard;
 use std::{
     sync::Arc,
     task::{Context, Poll},
@@ -8,6 +10,97 @@ use std::{
 use sw_ingest::{SoundBus, SoundCodec, SoundFormat, SoundItem, SoundSubscription};
 use sw_wire::{Sound, SoundBlock};
 use tokio_util::sync::ReusableBoxFuture;
+
+/// A break longer than this between two recorded blocks makes the second start afresh. What is shorter is a block lost on the
+/// way from the camera, or its clock being followed.
+const BREAK_US: i64 = 150_000;
+
+fn block(
+    sequence: u64,
+    reset: bool,
+    format: &SoundFormat,
+    (pts_us, duration_us): (i64, u32),
+    data: axum::body::Bytes,
+) -> Sound {
+    Sound::Block(SoundBlock {
+        sequence,
+        pts_us,
+        duration_us,
+        reset,
+        codec: match format.codec {
+            SoundCodec::Aac => sw_wire::SoundCodec::Aac,
+            SoundCodec::Ulaw => sw_wire::SoundCodec::Ulaw,
+            SoundCodec::Alaw => sw_wire::SoundCodec::Alaw,
+            SoundCodec::Opus => sw_wire::SoundCodec::Opus,
+        },
+        channels: format.channels,
+        rate: format.rate,
+        config: if reset {
+            format.config.clone()
+        } else {
+            Default::default()
+        },
+        data,
+    })
+}
+
+/// What a recorded lane has sent of its sound.
+pub(super) struct RecordedSound {
+    /// The epoch and the format of the last block. The next one starts afresh without them, or when its own differ.
+    going: Option<(u32, Arc<SoundFormat>)>,
+    sequence: u64,
+    until_us: i64,
+}
+impl RecordedSound {
+    /// Sound that goes on counting where the lane's sound stopped before.
+    pub fn after(sequence: u64) -> Self {
+        Self {
+            going: None,
+            sequence,
+            until_us: 0,
+        }
+    }
+    pub fn sequence(&self) -> u64 {
+        self.sequence
+    }
+    /// The record for what was read, in the lane's epoch.
+    pub fn record(&mut self, epoch: u32, heard: Heard) -> Sound {
+        self.sequence += 1;
+        match heard {
+            Heard::Block(piece, data) => {
+                let follows = |(e, format): &(u32, Arc<SoundFormat>)| {
+                    *e == epoch
+                        && *format == piece.format
+                        && piece.wall_us - self.until_us <= BREAK_US
+                };
+                let reset = !self.going.as_ref().is_some_and(follows);
+                self.until_us = piece.wall_us + i64::from(piece.duration_us);
+                self.going = Some((epoch, piece.format.clone()));
+                let time = (piece.wall_us, piece.duration_us);
+                block(self.sequence, reset, &piece.format, time, data)
+            }
+            Heard::End(at) => {
+                self.going = None;
+                self.until_us = at;
+                Sound::End {
+                    sequence: self.sequence,
+                    pts_us: at,
+                }
+            }
+        }
+    }
+    /// The next block starts afresh: one was left out, or another play begins.
+    pub fn skip(&mut self) {
+        self.going = None;
+    }
+    /// Word that there is no more.
+    pub fn end(&self) -> Sound {
+        Sound::End {
+            sequence: self.sequence,
+            pts_us: self.until_us,
+        }
+    }
+}
 
 /// One wait for the next item, owning the subscription and handing it back (as `live::Receive`).
 type Receive = ReusableBoxFuture<'static, (Option<SoundItem>, SoundSubscription)>;
@@ -79,26 +172,8 @@ impl LaneSound {
                     }
                     self.sequence = unit.sequence;
                     self.until_us = unit.wall_us + i64::from(unit.duration_us);
-                    return Poll::Ready(Sound::Block(SoundBlock {
-                        sequence: unit.sequence,
-                        pts_us: unit.wall_us,
-                        duration_us: unit.duration_us,
-                        reset,
-                        codec: match unit.format.codec {
-                            SoundCodec::Aac => sw_wire::SoundCodec::Aac,
-                            SoundCodec::Ulaw => sw_wire::SoundCodec::Ulaw,
-                            SoundCodec::Alaw => sw_wire::SoundCodec::Alaw,
-                            SoundCodec::Opus => sw_wire::SoundCodec::Opus,
-                        },
-                        channels: unit.format.channels,
-                        rate: unit.format.rate,
-                        config: if reset {
-                            unit.format.config.clone()
-                        } else {
-                            Default::default()
-                        },
-                        data: unit.data,
-                    }));
+                    let time = (unit.wall_us, unit.duration_us);
+                    return Poll::Ready(block(unit.sequence, reset, &unit.format, time, unit.data));
                 }
                 SoundItem::End => self.end_due = true,
                 SoundItem::Lagged => self.skip(),

@@ -31,6 +31,9 @@ describe('what the web and the apps share', () => {
   it.each(shared.shown as { recorded: boolean; timeline: boolean; still: boolean; bar: boolean }[])('recorded $recorded, timeline $timeline, still $still: $bar', (on) => {
     expect(bar.barHere(on)).toBe(on.bar);
   });
+  it.each(shared.buttons as (Parameters<typeof bar.barParts>[0] & { why: string; bar: string[] })[])('has in it, $why: $bar', (on) => {
+    expect(bar.barParts(on)).toEqual(on.bar);
+  });
   it.each(shared.stops as { why: string; events: boolean; timeline: boolean; at: number; length: number | null; stop: boolean }[])('stops, $why: $stop', (on) => {
     expect(bar.clipStops(on)).toBe(on.stop);
   });
@@ -144,6 +147,60 @@ describe('when it shows', () => {
     expect(b.shown).toBe(false);
   });
 
+  it('on a live picture goes 4 s after the mouse rests, and a click or a drag takes it away', () => {
+    const clock = new FakeClock(), b = new bar.BarShowing(clock, () => {}, () => false);
+    b.set({ playing: true, here: true, live: true, buttons: null });
+    expect(b.shown).toBe(false);
+    b.move(10, 10);
+    expect(b.shown).toBe(true);
+    b.tell('press');
+    b.tell('release');
+    expect(b.shown).toBe(false);
+    b.move(11, 10);
+    clock.advance(bar.BAR_IDLE_MS);
+    expect(b.shown).toBe(false);
+  });
+
+  it('on a live picture under a finger comes and goes with the buttons, but not while the finger is down', () => {
+    const clock = new FakeClock(), b = new bar.BarShowing(clock, () => {}, () => false);
+    const live = (buttons: boolean) => b.set({ playing: true, here: true, live: true, buttons, touch: true });
+    live(true);
+    clock.advance(60_000);
+    expect(b.shown).toBe(true);
+    b.tell('press');
+    expect(b.shown).toBe(false);
+    b.tell('release');
+    expect(b.shown).toBe(true);
+    live(false);
+    expect(b.shown).toBe(false);
+    // An event opened from there shows it by itself, as from anywhere.
+    b.set({ playing: true, here: true, live: false, buttons: null, touch: true });
+    expect(b.shown).toBe(true);
+    clock.advance(bar.BAR_IDLE_MS);
+    expect(b.shown).toBe(false);
+  });
+
+  it('stays while what it saved is said, but a message never brings it up', () => {
+    const { clock, it: b } = showing(true);
+    b.tell('message');
+    expect(b.shown).toBe(false);
+    b.move(10, 10);
+    b.tell('message');
+    b.tell('leave');
+    clock.advance(bar.BAR_IDLE_MS);
+    expect(b.shown).toBe(true);
+    b.tell('message-over');
+    expect(b.shown).toBe(false);
+  });
+
+  it('a key that pauses the live picture still shows it', () => {
+    const clock = new FakeClock(), b = new bar.BarShowing(clock, () => {}, () => false);
+    b.set({ playing: true, here: true, live: true });
+    b.tell('key');
+    b.set({ playing: false, here: true, live: false });
+    expect(b.shown).toBe(true);
+  });
+
   it('the buttons go with it on a tap, paused too, and come back on any activity or as play stops', () => {
     const clock = new FakeClock();
     const idle = new OverlayIdle(() => {}, false, clock);
@@ -180,10 +237,15 @@ describe('the clip', () => {
     expect(bar.clipWith(open, { startUs: 100 * S, endUs: 130 * S }).endUs).toBe(130 * S);
     expect(bar.clipWith(clip, { startUs: 100 * S, endUs: 116 * S })).toBe(clip);
   });
-  it('has the colour of its mark, and Go live gives up its words before the line is too short', () => {
+  it('gives up Go live’s words, then Send a link, then Snapshot, and last the clip’s length, before the line is too short', () => {
+    const room = { words: 50, link: 46, snapshot: 46, length: 30 };
+    expect([80, 79, 30, 29, -16, -17, -62, -63, -300].map((line) => bar.barGivesUp(line, room))).toEqual([0, 1, 1, 2, 2, 3, 3, 4, 4]);
+    // Nobody who may send: Snapshot is next after the words.
+    expect(bar.barGivesUp(29, { ...room, link: 0 })).toBe(3);
+  });
+  it('has the colour of its mark', () => {
     expect(bar.clipColour(['vehicle', 'person'])).toBe('var(--sw-person)');
     expect(bar.clipColour(['left_object'])).toBe('var(--sw-left-object)');
-    expect([bar.liveWordsFit(80, 50, true), bar.liveWordsFit(79, 50, true), bar.liveWordsFit(129, 50, false), bar.liveWordsFit(130, 50, false)]).toEqual([true, false, false, true]);
   });
   it('moves on between two reports, waits when none comes, and doesn’t step back for a late one', () => {
     const from = { heardUs: 10 * S, heardMs: 0, rate: 1, drawnUs: 10 * S };

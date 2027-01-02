@@ -7,6 +7,7 @@
 //!   its data, pictures and small video. Full video and older events wait, unless their footage is soon deleted here.
 //! - **After a break:** a file is listed in `backup.sqlite` before it is sent. What the store never confirmed is made again,
 //!   the same stretch under the same name.
+//! - **Sound** reaches the archive a moment after its pictures, so while a camera gives any, a part ends where there is sound.
 //! - **A copy counts** once the store has confirmed every file of it, the data with the event's end last.
 use super::{
     helper::{Helper, ONLINE},
@@ -23,16 +24,18 @@ use std::{
 use sw_analysis_store::StoreReader;
 use sw_backup::{
     Fault, Queue, helper, mp4,
-    online::{Ask, EVENTS, Lock, Put, Say, Stored},
+    online::{Ask, EVENTS, LARGEST, Lock, Put, Say, Stored},
     place::pause,
     queue::{Event, Kind, NewPart, Part, Sending},
     s3::Target,
 };
 use sw_media::{StreamKey, StreamKind};
-use sw_store::{ArchiveReader, ExportStream};
+use sw_store::{ArchiveReader, ExportStream, SoundFit, SoundPart};
 
 /// The most of a video in one part, unless the camera sends whole pictures further apart than that.
 const PART: u64 = 4 << 20;
+/// How often a part that is too long is made shorter.
+const SHORTER: i32 = 4;
 /// How often a camera's newest whole picture ends a part at most.
 const APART_US: i64 = 1_000_000;
 /// A first part has at least this much, while the event goes on.
@@ -762,7 +765,21 @@ impl<'a> Sender<'a> {
             }
         }
         match export(archive, &key, start, end) {
-            Ok(export) => read(export, part.zero_us, self.watched).map(Some),
+            Ok(export) => {
+                let (zero_us, span) = (part.zero_us, (start, end));
+                let part = SoundPart {
+                    zero_us,
+                    from_us: start,
+                    until_us: end,
+                };
+                let whole = with_sound(reader, archive, &key, span, export, part);
+                let whole = whole.map_err(unread)?;
+                if let Some(body) = read(whole, zero_us, self.watched)? {
+                    return Ok(Some(body));
+                }
+                let bare = self::export(archive, &key, start, end).map_err(unread)?;
+                read(bare, zero_us, self.watched)
+            }
             Err(sw_store::Error::RangeGap | sw_store::Error::Pruned) => Ok(None),
             Err(e) => Err(unread(e)),
         }
@@ -830,8 +847,36 @@ fn export(
         .export_skipping_gaps(source::LIMITS)
 }
 
-/// A part's bytes, with its times counted from where the event's video begins.
-fn read(mut export: ExportStream, zero_us: i64, watched: &Watched) -> Result<Vec<u8>, Fault> {
+/// A stretch of an event's video with its sound, or without where there is none or anything is wrong with it. `part` says
+/// where it belongs.
+fn with_sound(
+    reader: &Reader<'_>,
+    archive: &ArchiveReader,
+    key: &StreamKey,
+    (from, to): (i64, i64),
+    export: ExportStream,
+    mut part: SoundPart,
+) -> sw_store::Result<ExportStream> {
+    if !reader.home.sound {
+        return Ok(export);
+    }
+    part.from_us = part.from_us.min(export.start_us);
+    match export.with_sound(source::LIMITS, SoundFit::Part(part)) {
+        // The process that sends would end at a longer one.
+        Ok(export) if export.content_length <= LARGEST as u64 || export.sound().is_none() => {
+            Ok(export)
+        }
+        _ => self::export(archive, key, from, to),
+    }
+}
+
+/// A part's bytes, with its times counted from where the event's video begins. None when its sound turned out not to fit
+/// to the next part's.
+fn read(
+    mut export: ExportStream,
+    zero_us: i64,
+    watched: &Watched,
+) -> Result<Option<Vec<u8>>, Fault> {
     let later = export.start_us - zero_us;
     let mut body = Vec::with_capacity(usize::try_from(export.content_length).unwrap_or(0));
     while let Some(chunk) = export.next_chunk().map_err(unread)? {
@@ -840,9 +885,18 @@ fn read(mut export: ExportStream, zero_us: i64, watched: &Watched) -> Result<Vec
         }
         body.extend_from_slice(&chunk);
     }
-    mp4::shift(&mut body, later).map_err(unread)?;
     watched.beat();
-    Ok(body)
+    if !export.sound_fits() {
+        return Ok(None);
+    }
+    mp4::shift(&mut body, later).map_err(unread)?;
+    Ok(Some(body))
+}
+
+/// Up to when a camera's sound is in, while it gives any: its last is then no older than this takes at most.
+fn heard_until(ranges: &[(i64, i64)], now_us: i64) -> Option<i64> {
+    let until = ranges.last().map(|(_, end)| *end)?;
+    (until > now_us - SETTLE_US).then_some(until)
 }
 
 /// The next stretch of an event's video after `before`, its parts so far. While the event goes on, the first is all there is
@@ -892,26 +946,74 @@ fn cut(
     let Some((archive, _)) = there else {
         return Ok(nothing());
     };
+    let late = !s.open && now_us > ends + SETTLE_US;
+    // Without an answer the pictures go alone. What was over long ago has all there is.
+    let comes = reader.home.sound && camera.records_sound && !late;
+    let heard = match comes {
+        true => archive.sound_coverage(&key, now_us - SETTLE_US, i64::MAX, SETTLE_US),
+        false => Ok(vec![]),
+    };
+    let heard = heard_until(&heard.unwrap_or_default(), now_us);
+    if comes
+        && heard.is_none()
+        && before.is_empty()
+        && now_us < event.start_us + SETTLE_US
+        && archive
+            .sound_before(&key, event.start_us)
+            .unwrap_or_default()
+    {
+        // The first sound comes a moment after its pictures, and a part without would be a film of its own.
+        return Ok(Cut::Later);
+    }
     let newest = |at| archive.keyframe_before(&key, at).map_err(unread);
     // Whether the event's last pictures are in.
     let settled = !s.open
-        && (now_us > ends + SETTLE_US
+        && (late
             || archive
                 .coverage(&key, ends, ends.saturating_add(SETTLE_US))
                 .map_err(unread)?
                 .iter()
-                .any(|(from, _)| *from <= ends));
-    let mut to = ends;
+                .any(|(from, _)| *from <= ends)
+                && heard.is_none_or(|until| until >= ends));
+    // What there may be a part of now.
+    let there_to = match heard {
+        Some(until) if !settled => until.min(ends),
+        _ => ends,
+    };
+    if from >= there_to {
+        return Ok(Cut::Later);
+    }
+    let mut to = there_to;
     if !settled && !before.is_empty() {
-        match newest(now_us.min(ends))? {
+        match newest(now_us.min(there_to))? {
             Some(whole) if whole.wall_us > from + APART_US => to = whole.wall_us,
             _ => return Ok(Cut::Later),
         }
     }
+    let made = before.iter().find(|p| !p.lost);
+    // What comes next begins where the pictures end when that was all there was.
+    let part_of = |export: &ExportStream, from: i64, to: i64| SoundPart {
+        zero_us: made.map_or(export.start_us, |p| p.zero_us),
+        from_us: from,
+        until_us: match to == there_to && !settled {
+            true => export.end_us,
+            false => to,
+        },
+    };
+    // The pictures, and their sound with them unless they are too many already.
+    let filled = |from: i64, to: i64, shorter: i32| {
+        let pictures = export(archive, &key, from, to)?;
+        let part = part_of(&pictures, from, to);
+        if pictures.content_length > PART && shorter < SHORTER {
+            return Ok((pictures, part));
+        }
+        let whole = with_sound(reader, archive, &key, (from, to), pictures, part)?;
+        Ok((whole, part))
+    };
     let mut shorter = 0;
-    let found = loop {
-        match export(archive, &key, from, to) {
-            Ok(export) if export.content_length > PART && shorter < 4 => {
+    let (found, part) = loop {
+        match filled(from, to, shorter) {
+            Ok((export, part)) if export.content_length > PART && shorter < SHORTER => {
                 shorter += 1;
                 let share = PART as f64 / export.content_length as f64;
                 let guess = from + ((to - from) as f64 * share) as i64;
@@ -922,14 +1024,16 @@ fn cut(
                 };
                 match end {
                     Some(end) if end < to => to = end,
-                    _ => break export,
+                    _ if export.sound().is_some() => break (export, part),
+                    // It doesn't get any shorter, so now with its sound.
+                    _ => shorter = SHORTER,
                 }
             }
-            Ok(export) => break export,
+            Ok(found) => break found,
             Err(sw_store::Error::FormatChange { at_us }) if at_us > from && at_us < to => {
                 to = at_us;
             }
-            Err(sw_store::Error::RangeGap) if to < ends => (from, to) = (to, ends),
+            Err(sw_store::Error::RangeGap) if to < there_to => (from, to) = (to, there_to),
             Err(sw_store::Error::RangeGap) if settled => return Ok(Cut::Whole),
             Err(sw_store::Error::RangeGap) => return Ok(Cut::Later),
             Err(e) => return Err(unread(e)),
@@ -939,21 +1043,22 @@ fn cut(
     if first && !settled && found.end_us - found.start_us < FIRST_US {
         return Ok(Cut::Later);
     }
-    let made = before.iter().find(|p| !p.lost);
-    let zero_us = made.map_or(found.start_us, |p| p.zero_us);
     let new = NewPart {
         ending: ".mp4".into(),
         start_us: from,
-        // All there was: what comes next begins where that ended.
-        end_us: if to == ends && !settled {
-            found.end_us
-        } else {
-            to
-        },
-        zero_us,
+        end_us: part.until_us,
+        zero_us: part.zero_us,
         tag: String::new(),
     };
-    Ok(Cut::Part(new, read(found, zero_us, reader.watched)?))
+    let body = match read(found, part.zero_us, reader.watched)? {
+        Some(body) => body,
+        None => {
+            let bare = export(archive, &key, from, to).map_err(unread)?;
+            let body = read(bare, part.zero_us, reader.watched)?;
+            body.ok_or_else(|| unread("the pictures alone have sound"))?
+        }
+    };
+    Ok(Cut::Part(new, body))
 }
 
 /// The first whole picture from `from_us` on, before `to_us`.

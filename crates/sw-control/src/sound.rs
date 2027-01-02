@@ -1,8 +1,10 @@
-//! A camera's sound: whether it is taken at all (`sound` per camera, capability `media.sound`) and who may hear it (`sound`
-//! in a grant).
+//! A camera's sound: whether it is taken and recorded (`sound` per camera, capabilities `media.sound` and
+//! `media.sound.recorded`) and who may hear it (`sound` in a grant: beside `live` what is heard now, beside `playback` what
+//! was recorded).
 //!
-//! A camera nobody has said anything about has it on, and nothing but a write of the camera itself turns it off or on
-//! again. What was said is in tables of their own, `control_camera_sound`
+//! A camera that is added has it recorded, which is written down for it then. One nobody has said anything about, as every
+//! camera from before that, has it live only: an update never starts recording what people say by itself. Nothing but a
+//! write of the camera itself changes it. What was said is in tables of their own, `control_camera_sound`
 //! and `control_hearing`, and never in the stored camera, person or key, or in the journal: an older server refuses a camera
 //! with a field it doesn't know, and would record nothing at all. They are put into an item where it is read or sent, so a
 //! replayed change gives them as they are now. A copy or an import leaves every camera's sound as it is, and a settings
@@ -12,6 +14,9 @@ use rusqlite::{Connection, OptionalExtension};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 use sw_api::{Id, Role, SoundMode};
+
+/// The longest stretch that is looked through for recorded sound at once: seven days.
+pub const SOUND_COVERAGE_US: i64 = 7 * 24 * 3600 * 1_000_000;
 
 /// What was kept. Something this server doesn't know is off.
 fn kept(mode: &str) -> SoundMode {
@@ -107,7 +112,7 @@ pub(crate) fn take_requested(input: &mut Value) -> Result<Option<SoundMode>> {
         .map(Some)
         .ok_or_else(|| Error::Detail {
             code: "malformed",
-            message: "sound must be off or live".to_owned(),
+            message: "sound must be off, live or recorded".to_owned(),
             field: Some("sound".to_owned()),
         })
 }
@@ -135,6 +140,9 @@ pub(crate) fn refuse_in_backup(table: &toml::Table) -> Result<()> {
     Ok(())
 }
 
+/// A camera's reports may put a block of sound a little later than it came, so what is deleted reaches this far past now.
+const AHEAD_US: i64 = 500_000;
+
 impl Authorized<'_> {
     /// The sound of every camera something was said about.
     pub(crate) fn sounds(&self) -> Result<BTreeMap<Id, SoundMode>> {
@@ -147,6 +155,68 @@ impl Authorized<'_> {
             Ok((id.try_into()?, kept(&mode)))
         })
         .collect()
+    }
+
+    /// Whether this caller may hear what a camera recorded: `forbidden` without the grant to hear it beside the one to play
+    /// it back. What the camera's sound is set to now has no say: older sound may be there. The caller has passed the check
+    /// for playing it back.
+    pub fn recorded_sound(&self, id: &Id) -> Result<()> {
+        let session = self.session();
+        let hears = |g: &sw_api::Grant| g.camera_id == *id && g.playback && g.sound;
+        if matches!(session.role, Role::Admin) || session.grants.iter().any(hears) {
+            return Ok(());
+        }
+        Err(Error::Rule("forbidden"))
+    }
+
+    /// Where a camera's recorded sound may be looked for: its archive name, for somebody who may play it back and hear it.
+    pub fn sound_coverage(&self, id: &Id, start: i64, end: i64) -> Result<String> {
+        self.camera_access(id, false, true)?;
+        self.recorded_sound(id)?;
+        if start >= end || end.saturating_sub(start) > SOUND_COVERAGE_US {
+            return Err(Error::Rule("invalid_value"));
+        }
+        self.archive_name(id)
+    }
+
+    /// The archive name a camera is recorded as, for an administrator.
+    pub fn recorded_as(&self, id: &Id) -> Result<String> {
+        self.admin()?;
+        self.archive_name(id)
+    }
+
+    /// Has the recorder delete everything heard at a camera until now; the pictures stay. Written down, so it is done on
+    /// every location, also one that is away or an index that is made anew later. `recorded_to` is how far the camera is
+    /// recorded by then ([`Authorized::recorded_as`]): later than now where the clock was put back since.
+    pub fn delete_recorded_sound(
+        &mut self,
+        id: &Id,
+        recorded_to: Option<i64>,
+        receipt: &Receipt<'_>,
+    ) -> Result<()> {
+        self.admin()?;
+        if self.replayed::<Value>(receipt)?.is_some() {
+            return Ok(());
+        }
+        self.raw_item(ResourceKind::Camera, id)?
+            .ok_or(Error::Rule("not_found"))?;
+        let name = self.archive_name(id)?;
+        self.tx.execute(
+            "INSERT INTO control_sound_deleted VALUES(?,?)
+             ON CONFLICT(stream_name) DO UPDATE SET before_us=max(before_us,excluded.before_us)",
+            params![name, recorded_to.unwrap_or(0).max(now_us()?) + AHEAD_US],
+        )?;
+        self.bump_config()?;
+        self.remember(receipt, &json!({}))
+    }
+
+    /// Until when each camera's sound was deleted, by archive name.
+    pub(crate) fn deleted_sound(&self) -> Result<BTreeMap<String, i64>> {
+        let mut q = self
+            .tx
+            .prepare("SELECT stream_name,before_us FROM control_sound_deleted")?;
+        let rows = q.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
     /// Keeps a camera's sound beside it. Whether that changed it.

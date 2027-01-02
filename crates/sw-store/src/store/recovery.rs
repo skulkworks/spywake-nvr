@@ -229,6 +229,12 @@ pub fn reconcile_from(core: &std::sync::Mutex<Store>, heads: &index::Heads) -> R
             .chain(newest.iter().cloned())
             .collect();
         let mut unread = false;
+        // The sound of the newest files is read through as they are: a power cut may have left a file as long as it was.
+        let mut sounds: std::collections::BTreeMap<_, _> =
+            scan.sounds.into_iter().map(|path| (path, false)).collect();
+        for path in access.sounds_beside(&newest)? {
+            sounds.insert(path, true);
+        }
         for path in paths {
             online()?;
             if let Err(error) = access.recover_one(path.clone(), newest.contains(&path)) {
@@ -265,6 +271,11 @@ pub fn reconcile_from(core: &std::sync::Mutex<Store>, heads: &index::Heads) -> R
                 })?;
             }
         }
+        // After the pictures: sound goes where its segment went.
+        for (path, force) in sounds {
+            online()?;
+            unread |= !access.recover_sound_or_later(&path, force)?;
+        }
         online()?;
         if unread {
             incomplete = true;
@@ -278,6 +289,13 @@ pub fn reconcile_from(core: &std::sync::Mutex<Store>, heads: &index::Heads) -> R
     }
     online()?;
     ensure!(!incomplete, "one or more stream listings failed");
+    // What was just found out about the pictures has to be in the index for that.
+    access.with(Store::commit)?;
+    let lone = index::lone_sounds(&index::reader(&cfg.index)?)?;
+    for path in lone {
+        online()?;
+        access.recover_sound_or_later(&cfg.root.join(path), false)?;
+    }
     access.with(|s| {
         s.db.execute("UPDATE recovery SET walk=0", [])?;
         s.commit()
@@ -297,6 +315,32 @@ pub(crate) fn retryable(error: &Error) -> bool {
 }
 
 impl Access<'_> {
+    /// Looks at a file of sound. False when it couldn't be read this time and is looked at again.
+    fn recover_sound_or_later(&mut self, path: &std::path::Path, force: bool) -> Result<bool> {
+        // Its segment isn't pruned meanwhile, which would find the file gone and take it for deleted.
+        let (root, prune) = self.with(|s| Ok((s.config.root.clone(), s.prune.clone())))?;
+        let video = (path.strip_prefix(&root)?.to_str()).and_then(sound::video);
+        {
+            let _guard = prune.lock().map_err(|_| Error::State("pruner poisoned"))?;
+            self.with(|s| {
+                s.recovering = video;
+                Ok(())
+            })?;
+        }
+        let result = self.recover_sound(path, force);
+        self.with(|s| {
+            s.recovering = None;
+            Ok(())
+        })?;
+        match result {
+            Ok(()) => Ok(true),
+            Err(error @ Error::Database(_)) => Err(error),
+            Err(error) => {
+                eprintln!("sound not looked at {}: {error}", path.display());
+                Ok(!retryable(&error))
+            }
+        }
+    }
     fn recover_one(&mut self, path: PathBuf, force: bool) -> Result<()> {
         // Claim only this file while reading it. Pruning and other lanes keep running.
         let (root, prune) = self.with(|s| Ok((s.config.root.clone(), s.prune.clone())))?;

@@ -705,6 +705,7 @@ fn a_viewer_and_a_key_are_refused() {
                 role: Role::Viewer,
                 grants: grants.clone(),
                 can_switch_mode: None,
+                may_send_links: None,
             },
         )?;
         a.pair(&user, receipt(&id()?))

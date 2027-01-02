@@ -41,7 +41,7 @@
   import CameraDock from './CameraDock.svelte';
   import CameraReadout from './CameraReadout.svelte';
   import PlayBar from './PlayBar.svelte';
-  import { BAR_HEIGHT_PX, BAR_INSET_PX, BAR_TOUCH_HEIGHT_PX, barHere, BarShowing, clipWith, openClip, outOfClip, stopsAtEnd, type Clip } from './play-bar';
+  import { BAR_HEIGHT_PX, BAR_INSET_PX, BAR_TOUCH_HEIGHT_PX, barHere, barParts, BarShowing, clipWith, openClip, outOfClip, stopsAtEnd, type Clip } from './play-bar';
   import CameraTitleBar from './CameraTitleBar.svelte';
   import CameraTools from './CameraTools.svelte';
   import CameraEventsList from './CameraEventsList.svelte';
@@ -49,7 +49,7 @@
   import { clipHasShortMainWithSub, followPin, footageCovers, handOver, LATE_MAIN_US, neighbour, recordedStreamAt, streamFootageCovers, SwipeWatch, switchTarget, takeHandover, type TimePin } from './camera-switcher';
   import { CardPictures, type CardView } from './camera-card';
   import {
-    dockNote, nowTickDelayMs, overlayChip, recordingOf, type DockTimeline, type Release,
+    dockNote, dockStatus, nowTickDelayMs, overlayChip, recordingOf, type DockTimeline, type Release,
   } from './camera-dock';
   import { CameraScale } from './camera-scale';
   import { previousScreen } from './camera-history';
@@ -63,8 +63,10 @@
   import { CameraPlayback, laneRange, NORMAL_RATE, playbackMessage, type PlaybackView } from './camera-playback';
   import {
     CLIP_LENGTHS, TOO_LONG_TEXT, clipLengthState, eventItemText, eventSaveState, eventSaveTarget, download, rangeSaveState, refusal, rowEvent, saveBlob, saveClip, saveEvent as saveEventParts,
-    snapshotFileName, snapshotItems, type EventPart, type ExportAbility, type ExportAnswer, type RowSpan, type SaveOutcome, type SavedEvent, type SavePick, type SaveTarget,
+    snapshotFileName, snapshotItems, type EventPart, type ExportAbility, type ExportAnswer, type RowSpan, type SaveOffer, type SaveOutcome, type SavedEvent, type SavePick, type SaveTarget,
   } from './camera-save';
+  import { sendsLinks, type ClipSource } from './clip-links';
+  import SendLinkSheet from './SendLinkSheet.svelte';
   import { calendarOutcome, jumpOutcome, keyPicturesOnly, knownOldest, speedLabel, stepSpeed, transportKey, transportKeyAllowed, type Jump, type JumpOutcome } from './camera-transport';
   import type { IncidentItem, Info, Point, Range } from '../lib/sw/api';
   import { collectEventRegions, eventRegionIdentity } from '../lib/sw/event-regions';
@@ -113,8 +115,10 @@
   import { boxesChip } from './boxes';
   import { findBoxEvent } from './box-event';
   import { BoxHover, boxesDrawable, type BoxLane } from './box-hover';
+  import { CameraEar } from './camera-ear';
   import { faultWords, hearingAllowed, SOUND_CAPABILITY, soundButton } from './camera-sound';
   import { hearing } from '../lib/sw/hearing';
+  import { nothingToSave, RECORDED_SOUND_CAPABILITY, saveSound, someIn, soundsOf } from './recorded-sound';
   import { deviceName } from './device-name';
   import { BoxPresses, playbackAllowed, pressOutcome, pressScene as pressSceneOf } from './box-press';
   import { deviceSettings } from './device-settings';
@@ -164,15 +168,15 @@
    * by ID, whose boxes the player draws in full, any other track's faint and unlabelled. `embed.atUs`:
    * where to start in the event instead of its first picture (the player of a camera made active again goes back to
    * the time it showed when the camera was disabled), and `embed.paused` stays paused there if
-   * it was. `resume`: the same for the camera page made again when its camera is active again, for the event the
+   * it was. `ear`: the player's choice of sound, which stays from one camera's event to another's. `resume`: the same for the camera page made again when its camera is active again, for the event the
    * address names.
    */
   type CameraEmbed = { readonly event: OpenedEvent; readonly pick: number; readonly row?: RowSpan | null; readonly tracks?: readonly string[]; readonly item?: IncidentItem | null; readonly atUs?: number | null; readonly paused?: boolean };
   type Resume = { readonly eventId: string; readonly atUs: number; readonly playing: boolean };
   /** `off`: why the row cannot be saved now (its footage gone, too long), or null. */
   type EventSaveState = { readonly available: boolean; readonly off: string | null; readonly busy: boolean };
-  let { id, plainMotion, embed = null, resume = null, onpicked, eventSave = $bindable() }: {
-    id: string; plainMotion: PlainMotionSetting; embed?: CameraEmbed | null; resume?: Resume | null; onpicked?: (event: OpenedEvent) => void;
+  let { id, plainMotion, embed = null, resume = null, ear: playersEar, onpicked, eventSave = $bindable() }: {
+    id: string; plainMotion: PlainMotionSetting; embed?: CameraEmbed | null; resume?: Resume | null; ear?: CameraEar; onpicked?: (event: OpenedEvent) => void;
     eventSave?: EventSaveState;
   } = $props();
   // The frame makes a new screen for each camera, so the ID never changes here; nor does being embedded.
@@ -361,7 +365,7 @@
   let viewFrame = 0;
   let cancelSettle: (() => void) | undefined;
   /** The recorded lane's client while it is open, told the zoom too, and asked for Snapshot's picture. */
-  let recordedClient: ArchiveClient | null = null;
+  let recordedClient = $state.raw<ArchiveClient | null>(null);
   /** "4K", "HD" or "SD" for the recorded lane's picture, by its size; null before it has one. */
   let recordedStream = $state<'4K' | 'HD' | 'SD' | null>(null);
   /** The stream the recorded lane plays, while it is open. */
@@ -983,6 +987,7 @@
   const taps = new TapWatch();
   let shownAtPress = true;
   let barAtPress = false;
+  let barMenuAtPress = false;
   const zoomTaps = new ZoomTaps((ms, run) => screenClock.after(ms, run));
   function cancelPendingTap() {
     zoomTaps.cancel();
@@ -1023,6 +1028,7 @@
   function onStageUp(event: PointerEvent) {
     if (event.pointerType !== 'touch') bar.at(event.clientX, event.clientY);
     gestures.up(gesturePointer(event));
+    bar.tell('release');
     // A drag that drew is no tap; and before there is an outline a tap does nothing.
     if (areaOn && (areaDraw.up(areaPointer(event)) || !areaPoints)) {
       taps.cancel(event.pointerId);
@@ -1035,9 +1041,15 @@
       return;
     }
     if (!taps.up(tapPointer(event))) return;
-    const barThen = !barOn ? null : barAtPress ? 'shown' : 'hidden';
+    const barThen = !barOn || timelineLive ? null : barAtPress ? 'shown' : 'hidden';
+    const closedMenu = barMenuAtPress;
     const toggle = (chromeShown: boolean) => {
       if (!panelAvailable || embedded) return;
+      // A finger that closed the bar's Save menu did that alone.
+      if (closedMenu && event.pointerType !== 'mouse') {
+        if (barThen) bar.tell('tap-on');
+        return;
+      }
       const action = tapAction({ chromeShown, mouse: event.pointerType === 'mouse', bar: barThen });
       if (action === 'toggle') togglePanel();
       else if (action === 'show-bar') bar.tell('tap-on');
@@ -1234,6 +1246,7 @@
       gestures.cancel(event.pointerId);
       areaDraw.putBack(event.pointerId);
       swipe.cancel(event.pointerId);
+      bar.tell('release');
     };
     const leave = (event: PointerEvent) => {
       taps.cancel(event.pointerId);
@@ -1250,7 +1263,11 @@
     // A button down ends the hover and its resting poll; the next move with no button starts it again.
     const down = () => hover.leave();
     // Any other finger on the page, on the picture or off it, makes a swipe under way none.
-    const touched = (event: PointerEvent) => { if (event.pointerType === 'touch') swipe.touched(event.pointerId); };
+    const touched = (event: PointerEvent) => {
+      // Looked at here, before the press closes the menu.
+      if (event.isPrimary) barMenuAtPress = barSaveOpen;
+      if (event.pointerType === 'touch') swipe.touched(event.pointerId);
+    };
     const watching = new AbortController(), { signal } = watching;
     document.addEventListener('pointerdown', touched, { capture: true, signal });
     element.addEventListener('pointerdown', onStageDown, { signal });
@@ -2072,9 +2089,9 @@
   }
   function onKeydown(event: KeyboardEvent) {
     const target = event.target instanceof Element ? event.target : null;
-    // A menu of the dock's open takes every key but Tab (keys inside it never get here): Esc closes it, giving the
+    // A menu of the dock's or the play bar's open takes every key but Tab (keys inside it never get here): Esc closes it, giving the
     // focus back to its control, before the panel goes down; none goes on to the camera's shortcuts.
-    if (dock?.menuKey(event)) {
+    if (dock?.menuKey(event) || playBar?.menuKey(event)) {
       flushSync(() => idle.activity());
       return;
     }
@@ -2312,11 +2329,12 @@
     else if (action.kind === 'live') { if (!timeline.live) backToLive(); }
     else if (action.kind === 'speed') { if (!timeline.live) onSpeed(stepSpeed(speed, action.direction)); }
     else if (action.kind === 'save') {
-      // With the panel down it comes up first, and the menu opens once the dock is there.
-      if (!dockMounted) {
-        saveOnMount = true;
-        setPanel(true);
-      } else dock?.openSave();
+      // In the timeline's row, and with the timeline off in the play bar, which comes up for it.
+      if (dockMounted) dock?.openSave();
+      else if (barOffers.includes('save')) {
+        bar.tell('key');
+        playBar?.openSave();
+      }
     }
     return true;
   }
@@ -2386,26 +2404,43 @@
     return () => steps.cancel();
   });
 
-  // The camera's sound: off at every opening, on by a press, one camera of the window at a
-  // time. It goes off when the picture's view goes or the tab is hidden; over recorded footage it waits, and goes on live.
-  let hearingOn = $state(false);
-  const sound = $derived(embedded ? null : soundButton({
-    capability: $recorder?.info.capabilities.includes(SOUND_CAPABILITY) ?? false, sound: camera?.sound,
-    allowed: hearingAllowed($session.phase === 'signed-in' ? $session.session : null, cameraId, $grantsState.ready),
-    live: timelineLive, on: hearingOn, streams: cameraHealth?.streams, profile: report.profile,
+  // The camera's sound, live and recorded: off at every opening, on by a press, one camera of the window at a time. The
+  // choice stays between live and recorded, and waits where there is nothing to hear. It goes off when the tab is hidden.
+  const ear = untrack(() => playersEar) ?? new CameraEar();
+  const hearingOn = ear.on;
+  const recordsSound = $derived($recorder?.info.capabilities.includes(RECORDED_SOUND_CAPABILITY) ?? false);
+  const mayHear = (what: 'live' | 'playback') => hearingAllowed($session.phase === 'signed-in' ? $session.session : null, cameraId, $grantsState.ready, what);
+  const hearsRecorded = $derived(recordsSound && mayHear('playback'));
+  // Where there is some: asked for a day at a time as the playhead comes to it, and kept.
+  const soundStream = $derived(recordedProfile ?? 'main');
+  const sounds = $derived(hearsRecorded ? soundsOf(session, cameraId, soundStream) : null);
+  const soundsVersion = $derived(sounds?.version);
+  const soundAtUs = $derived.by(() => (timelineLive ? null : Math.round(pv.playheadUs ?? timeline.view.playheadUs)));
+  $effect(() => {
+    if (soundAtUs !== null && !busy) sounds?.want({ start_us: soundAtUs, end_us: soundAtUs + 1 });
+  });
+  const soundHere = $derived.by(() => {
+    void (soundsVersion && $soundsVersion);
+    return soundAtUs === null ? null : sounds?.at(soundAtUs) ?? null;
+  });
+  const sound = $derived(soundButton({
+    capability: $recorder?.info.capabilities.includes(SOUND_CAPABILITY) ?? false, recorded: recordsSound, sound: camera?.sound,
+    allowed: mayHear(timelineLive || !recordsSound ? 'live' : 'playback'),
+    live: timelineLive, normal: speed === NORMAL_RATE, here: soundHere, on: $hearingOn, streams: cameraHealth?.streams,
+    profile: timelineLive ? report.profile : soundStream,
     decoder: typeof AudioDecoder !== 'undefined', safari: deviceName(navigator.userAgent).startsWith('Safari'),
   }));
   const hasSound = $derived(sound !== null && sound !== 'room');
   /** Muted on this device for a talk of its own: it goes on, and comes back by itself. */
   let soundMuted = $state(false);
   const soundTool = $derived(soundMuted && sound && sound !== 'room' && sound.on ? { on: false, why: SOUND_MUTED } : sound);
-  $effect(() => {
-    const view = picture;
-    if (!view || !visible || !hasSound) return;
-    return () => {
-      hearing.stop(view);
-      hearingOn = false;
-    };
+  // What is on the screen is what is heard. Recorded, the lane itself is silent unless it plays at 1×.
+  const heardFrom = $derived(!signedIn || !hasSound ? null : timelineLive ? picture : hearsRecorded ? recordedClient : null);
+  $effect(() => { ear.from(heardFrom); });
+  $effect(() => { if (!visible || !signedIn) ear.turn(false); });
+  $effect(() => () => {
+    if (playersEar) ear.leave(untrack(() => heardFrom));
+    else ear.turn(false);
   });
   $effect(() => { hearing.volume($deviceSettings.soundVolume); });
   /** A phone or a tablet has buttons of its own for how loud it plays. */
@@ -2429,37 +2464,19 @@
     couldTalk = may;
   });
   function toggleSound() {
-    if (!soundTool || soundTool === 'room' || !picture) return;
+    if (!soundTool || soundTool === 'room') return;
     if (soundTool.why) {
       showToast('sound', soundTool.why, startingControl());
       return;
     }
-    hear(!hearingOn);
+    hear(!$hearingOn);
   }
   function hear(on: boolean) {
-    if (!picture || on === hearingOn) return;
-    if (!on) {
-      hearingOn = false;
-      hearing.stop(picture);
-      return;
-    }
-    hearingOn = true;
-    void hearing.start(picture, (why) => {
-      hearingOn = false;
+    ear.turn(on, (why) => {
       const words = typeof why === 'object' ? faultWords(why.fault) : null;
       if (words) showToast('sound', words, null);
     });
   }
-
-  // E with the panel down: the Save clip menu opens once the dock is up; the panel going down again forgets it.
-  let saveOnMount = $state(false);
-  $effect(() => {
-    if (!saveOnMount) return;
-    if (dockMounted && dock) {
-      saveOnMount = false;
-      dock.openSave();
-    } else if (!panelUp) saveOnMount = false;
-  });
 
   // Toasts: a line above the dock saying what Snapshot or Save clip did, with at most one action; it goes after a
   // while, or with its close button. It is not part of the dock: it stays while a floating dock fades. Its words also
@@ -2471,6 +2488,8 @@
   type Toast = {
     readonly id: number; readonly kind: string; readonly text: string; readonly action?: string; readonly from: HTMLElement | null; readonly part?: PartSubject;
   };
+  /** What Snapshot and Save say. */
+  const SAVE_TOASTS: ReadonlySet<string> = new Set(['snapshot', 'snapshot-failed', 'saving', 'saving-gaps', 'save-failed']);
   let toast = $state.raw<Toast | null>(null);
   let toastSaid = $state('');
   let toastElement: HTMLElement | undefined = $state();
@@ -2586,6 +2605,28 @@
     const state = ability ? clipLengthState(saveAt, length.us, secondUs, oldest, ability) : null;
     return { label: length.label, us: length.us, off: state === null ? TOO_LONG_TEXT : state.kind === 'ready' ? null : state.reason };
   }));
+  // With sound, for all of them: there where somebody who may hear it has some in what the menu offers.
+  const saveRanges = $derived.by(() => {
+    if (!ability) return [];
+    const can = ability;
+    const states = [...(eventToBeSaved ? [eventSaveState(eventToBeSaved, secondUs, oldest, can)] : []), ...CLIP_LENGTHS.map(({ us }) => clipLengthState(saveAt, us, secondUs, oldest, can))];
+    return states.flatMap((state) => (state.kind === 'ready' ? [state.range] : []));
+  });
+  const savedSounds = $derived(hearsRecorded && recording.kind !== 'none' ? soundsOf(session, cameraId, 'main') : null);
+  const savedVersion = $derived(savedSounds?.version);
+  const savesSound = $derived.by(() => {
+    void (savedVersion && $savedVersion);
+    const found = { may: savedSounds !== null, ...someIn(savedSounds, saveRanges) };
+    return { ...saveSound({ ...found, chosen: $deviceSettings.saveSound }), says: nothingToSave({ ...found, setting: camera?.sound }) };
+  });
+  const wantSavedSound = () => { for (const range of saveRanges) savedSounds?.want(range); };
+  // Known before the menu is opened, so that nothing in it moves. Live, now and at each opening: time alone asks for nothing.
+  const wantsSavedAt = $derived(timeline.live ? null : Math.round(saveAt / 60_000_000));
+  $effect(() => {
+    if (!(dockMounted || (barUp && barOffers.includes('save'))) || !savedSounds || busy) return;
+    void wantsSavedAt;
+    untrack(wantSavedSound);
+  });
   let saveBusy = $state(false);
   async function checkExport(query: Parameters<typeof session.client.exportHead>[1]): Promise<ExportAnswer> {
     const head = await session.client.exportHead(cameraId, query);
@@ -2619,7 +2660,7 @@
     saveBusy = true;
     try {
       const deps = { check: checkExport, download: (path: string, fileName: string) => download(session.client.origin + path, fileName) };
-      const request = { cameraId, cameraName: name ?? 'Camera', range, ability: can, nowUs: serverNow(), timeZone, askedMomentsAgo: performance.now() - lastSavedAt < EXPORT_RESERVATION_MS };
+      const request = { cameraId, cameraName: name ?? 'Camera', range, ability: can, nowUs: serverNow(), timeZone, sound: rangeSound(range), askedMomentsAgo: performance.now() - lastSavedAt < EXPORT_RESERVATION_MS };
       const outcome: SaveOutcome = job === null ? await saveClip(deps, request) : await saveEventParts(deps, request, job.part);
       if (outcome.kind === 'saving') lastSavedAt = performance.now();
       // A later part of an event (the rest after a format change): offered on the toast, and kept for the Save clip
@@ -2653,6 +2694,8 @@
   });
   /** A save's event as the store keeps it: this camera's row by its incidents, or a clip by its ID. */
   const subjectOf = (target: SaveTarget): PartSubject => ({ cameraId, kind: target.kind, ids: target.ids });
+  /** Whether this range is asked for with its sound. */
+  const rangeSound = (range: Range) => saveSound({ may: savedSounds !== null, ...someIn(savedSounds, [range]), chosen: deviceSettings.current.saveSound }).asks;
   function onSave(lengthUs: number) {
     nowUs = serverNow();
     const at = timeline.live ? nowUs : timeline.view.playheadUs;
@@ -2709,6 +2752,13 @@
     // The save it continues keeps its opener (the header's button, say), whatever has the focus now.
     if (pending) void saveRange(pending.next.range, { subject: pending.subject, part: pending.next.part }, pending.opener);
     else saveTheEvent(targetToBeSaved);
+  }
+  // Send a link…: last in the Save menu and in an event's own, only for who may. The clip is cut around the playhead, or
+  // is the event that Save event would save.
+  let clipToSend = $state.raw<ClipSource | null>(null);
+  const sends = $derived(sendsLinks($recorder) && recording.kind !== 'none');
+  function sendLink(event: SavedEvent | null, atUs: number) {
+    clipToSend = { cameraId, cameraName: name ?? 'Camera', event, atUs, oldest };
   }
   // Embedded, the row the browser's header shows: what its Save event button saves.
   const shownTarget = $derived<SaveTarget | null>(embed?.row
@@ -2798,9 +2848,8 @@
   });
   const playing = $derived(timelineLive || pv.kind === 'playing' || pv.kind === 'following' || (pv.kind === 'gap' && !!pv.gap?.playing));
 
-  // The play bar: over recorded footage
-  // while the timeline is off. The clip is the event opened, until the playhead leaves it; the timeline's own visit to
-  // it (`scale`) ends by its own rules.
+  // The play bar: over the picture while the timeline is off, recorded or live. The clip is the event opened, until the
+  // playhead leaves it; the timeline's own visit to it (`scale`) ends by its own rules.
   let clip = $state.raw<Clip | null>(null);
   /** It stopped at its end, or its line was dragged there, and nothing has been asked since. */
   let clipEnded = $state(false);
@@ -2815,14 +2864,35 @@
   /** Nothing is recorded from where the clip opened to its end: at most a still of it. */
   const clipUnrecorded = $derived(recording.kind === 'none' || (clip !== null && clip.endUs !== null && pv.kind === 'gap' && pv.gap?.playing === false
     && (pv.gap.startUs ?? Infinity) <= clip.openUs && (pv.gap.endUs ?? 0) >= clip.endUs));
-  const barOn = $derived(panelAvailable && barHere({
-    recorded: !timelineLive && (pv.kind === 'seeking' || pv.kind === 'paused' || pv.kind === 'playing' || pv.kind === 'gap' || pv.kind === 'following'),
-    timeline: dockMounted, still: clipUnrecorded,
+  /** Recorded footage that can be played is on the picture, or on its way to it. */
+  const barPlays = $derived(!timelineLive && !clipUnrecorded
+    && (pv.kind === 'seeking' || pv.kind === 'paused' || pv.kind === 'playing' || pv.kind === 'gap' || pv.kind === 'following'));
+  const barOn = $derived(panelAvailable && barHere({ timeline: dockMounted, still: !timelineLive && !barPlays }));
+  /** What is in it, as the timeline would have it. Nothing can be saved or sent of a camera whose recordings aren't there for this person. */
+  const barOffers = $derived(barParts({
+    recorded: !timelineLive, timeline: dockMounted, playable: barOn, clip: barOn && clip !== null && clip.endUs !== null,
+    snapshot: panelAvailable, save: recording.kind !== 'none', link: sends,
   }));
+  let playBar: ReturnType<typeof PlayBar> | undefined = $state();
+  let barSaveOpen = $state(false);
   let barUp = $state(false);
-  // A drag on its line (`busy`: there is no other with the timeline off) and the keyboard's focus in it hold it.
-  const bar = new BarShowing(screenClock, (shown) => { barUp = shown; }, () => barOn && (busy || !!root?.querySelector('[data-play-bar] :focus-visible')));
-  $effect(() => { bar.set({ playing, here: barOn, touch: untrack(() => pointer) === 'touch' }); });
+  // A drag on its line (`busy`: there is no other with the timeline off), the keyboard's focus in it, its Save menu and
+  // the sheet that sends a link hold it.
+  const bar = new BarShowing(screenClock, (shown) => { barUp = shown; },
+    () => barOn && (busy || barSaveOpen || clipToSend !== null || !!root?.querySelector('[data-play-bar] :focus-visible')));
+  $effect(() => {
+    bar.set({ playing, here: barOn, live: timelineLive, buttons: timelineLive && pointer === 'touch' ? overlay.shown : null, touch: untrack(() => pointer) === 'touch' });
+  });
+  $effect(() => {
+    void [barSaveOpen, clipToSend];
+    // Closed again, its time starts anew: what was picked is said over it.
+    untrack(() => bar.tell('use'));
+  });
+  const savingNow = $derived(snapshotBusy || saveBusy || (toast !== null && SAVE_TOASTS.has(toast.kind)));
+  $effect(() => {
+    const now = savingNow;
+    untrack(() => bar.tell(now ? 'message' : 'message-over'));
+  });
   $effect(() => () => bar.dispose());
   /** Its colour on the timeline: the mark's, else its row's, else as it was opened. */
   const barClip = $derived.by(() => {
@@ -3287,6 +3357,26 @@
   }
   /** Snapshot, the button and S: what is on the screen, an enhanced picture as that. */
   const saveShown = (control?: HTMLElement) => void (enhanced && !comparing ? saveEnhanced(control) : takeSnapshot(control));
+  /** The Save menu and Send a link, in the timeline's row and in the play bar. */
+  const saving = $derived<SaveOffer>({
+    time: dockStatus({ live: timelineLive, scrubUs: null, playheadUs: stillClockUs ?? timeline.view.playheadUs, nowUs: secondUs, timeZone }).time,
+    overStill: gapStillShown !== null,
+    snapshots: snapshotItems({ still: gapStillShown !== null, detects: boxesHere, boxesOn: $deviceSettings.snapshotBoxes, enhanced: enhanced !== null, zoomed: pictureZoomed }),
+    canSnapshot: canSnapshot && !snapshotBusy,
+    onsnapshot: (from, boxes, whole) => (boxes === undefined ? void (enhanced ? saveEnhanced(from) : takeSnapshot(from)) : void takeSnapshot(from, boxes, whole)),
+    eventLabel: saveEventLabel,
+    eventOff: saveEventOff,
+    eventHint: saveEventHint,
+    onevent: saveSelectedEvent,
+    lengths: saveLengths,
+    onlength: onSave,
+    sound: savesSound.shown ? $deviceSettings.saveSound : null,
+    soundNote: savesSound.says,
+    onsound: (on) => deviceSettings.set('saveSound', on),
+    onsendlink: sends ? () => sendLink(eventToBeSaved, timeline.live ? serverNow() : timeline.view.playheadUs) : undefined,
+    busy: saveBusy,
+    onopen: wantSavedSound,
+  });
 
   // A seek or a step that lands on a still says so in the polite live region; the hover card stays quiet.
   // When it goes, its words go from the region too, so the same still announced again is new text to read.
@@ -3589,6 +3679,7 @@
     shown={overlay.shown}
     sound={soundTool}
     onsound={toggleSound}
+    soundKey={!embedded}
     levels={soundLevels}
     onlevels={(from) => soundMenuRef?.openMenu(from)}
     talk={talkTool}
@@ -3799,13 +3890,14 @@
 
     <!-- Where there is nothing to play Go live stays, alone and always there: it is the way back. -->
     {#if barOn || (!timelineLive && !dockMounted && screen.kind !== 'signed-out' && screen.kind !== 'missing')}
-      <PlayBar shown={barUp || !barOn} playable={barOn} motion={overlay.motion} touch={pointer === 'touch'} clip={barOn ? barClip : null} ended={clipEnded} playheadUs={pv.playheadUs ?? timeline.view.playheadUs}
+      <PlayBar bind:this={playBar} bind:saveOpen={barSaveOpen} {saving} {snapshotBusy} onsnapshot={saveShown} onescape={cancelSelection}
+        shown={barUp || !barOn} parts={barOffers} motion={overlay.motion} touch={pointer === 'touch'} clip={barOn ? barClip : null} ended={clipEnded} playheadUs={pv.playheadUs ?? timeline.view.playheadUs}
         {playing} rate={speed / NORMAL_RATE} {goLiveCount} onplay={onPlay} ongolive={backToLive} onscrub={scrubClip} onsettle={settleClip} />
     {/if}
 
     {#if figuresShown}
       {#key picture}
-        <CameraReadout stats={() => picture?.readout().stats ?? null} lift={layout === 'floating' && dockShown ? dockHeight + 10 : 0} />
+        <CameraReadout stats={() => picture?.readout().stats ?? null} lift={layout === 'floating' && dockShown ? dockHeight + 10 : barLift} />
       {/key}
     {/if}
 
@@ -3896,11 +3988,12 @@
         fit={!upright}
         boxes={boxesHere}
         neededUs={report.boxesNeedUs}
+        lineUs={report.lineNeedUs}
         capUs={report.boxesCapUs}
         onopenchange={boxesMenuToggled}
       />
     {/if}
-    {#if hasSound}<SoundMenu bind:this={soundMenuRef} bind:offered={levelsOffered} {cameraId} on={hearingOn} {ownVolume} onopenchange={() => idle.look()} />{/if}
+    {#if hasSound}<SoundMenu bind:this={soundMenuRef} bind:offered={levelsOffered} {cameraId} on={$hearingOn} live={timelineLive} {ownVolume} onopenchange={() => idle.look()} />{/if}
   </div>
   {#if !embedded && signedIn}
     <CameraTalk
@@ -3910,8 +4003,8 @@
       offered={talkable}
       live={timelineLive}
       under={phonePortrait}
-      lift={layout === 'floating' && dockShown ? dockHeight : 0}
-      sound={{ can: sound !== null && sound !== 'room' && sound.why === null, on: hearingOn, set: hear }}
+      lift={layout === 'floating' && dockShown ? dockHeight : barLift}
+      sound={{ can: sound !== null && sound !== 'room' && sound.why === null, on: $hearingOn, set: hear }}
     />
   {/if}
   <!-- What Snapshot or Save clip did: above the dock (or the picture's lower edge while the panel is down). Not inside
@@ -3976,15 +4069,8 @@
         earliestUs={coverage.earliestUs}
         {speed}
         {speedInMore}
-        {saveLengths}
-        saveOverStill={gapStillShown !== null}
-        snapshots={snapshotItems({ still: gapStillShown !== null, detects: boxesHere, boxesOn: $deviceSettings.snapshotBoxes, enhanced: enhanced !== null, zoomed: pictureZoomed })}
-        onsavesnapshot={(from, boxes, whole) => (boxes === undefined ? void (enhanced ? saveEnhanced(from) : takeSnapshot(from)) : void takeSnapshot(from, boxes, whole))}
-        {saveEventLabel}
-        {saveEventOff}
-        {saveEventHint}
+        {saving}
         {snapshotBusy}
-        {saveBusy}
         {canSnapshot}
         clock={screenClock}
         onjump={onJump}
@@ -3992,8 +4078,6 @@
         onpickday={onPickDay}
         onspeed={onSpeed}
         onsnapshot={snapshotInMore ? undefined : saveShown}
-        onsave={onSave}
-        onsaveevent={saveSelectedEvent}
         onescape={cancelSelection}
         onplay={onPlay}
         onscrubchange={onScrubChange}
@@ -4086,6 +4170,10 @@
   {/if}
 </div>
 
+{#if clipToSend}
+  <SendLinkSheet source={clipToSend} onclose={() => { clipToSend = null; }} />
+{/if}
+
 <!-- The camera's events: under the dock, beside the picture, or in the drawer, where they are at rest until it opens. -->
 {#snippet eventRows()}
   {@const active = !eventsDrawer || drawerOpen}
@@ -4108,6 +4196,7 @@
     onpick={(row) => { closeDrawer(); pickRow(row); }}
     saves={(row) => !!ability && recording.kind !== 'none' && whyNot(rowEvent(row)) === null}
     onsave={(row) => saveTheEvent({ event: rowEvent(row), kind: 'row', ids: row.members.map((member) => member.id) })}
+    onsend={sends ? (row) => sendLink(rowEvent(row), row.startUs) : undefined}
     onfailed={(text) => showToast('share-failed', text, startingControl())}
     ontoggleclass={(cls) => eventsList?.toggleClass(cls)}
     onclearclasses={() => eventsList?.clearClasses()}

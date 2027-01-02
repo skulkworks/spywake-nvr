@@ -128,6 +128,8 @@ struct Stream {
     /// The camera's lifecycle generation when the export was authorized: it ends at any change into or out of
     /// Disabled since, whatever the camera's state is by the time it looks.
     generation: u64,
+    /// Whether the file has sound, so that the right to hear it has to last as long as the download.
+    sound: bool,
     deadline: Option<tokio::time::Instant>,
     due: bool,
 }
@@ -151,13 +153,16 @@ impl Stream {
         loop {
             let proof = self.proof.clone();
             let camera = self.id.clone();
-            let generation = self.generation;
+            let (generation, sound) = (self.generation, self.sound);
             match self
                 .shared
                 .read(move |c| {
                     proof.recheck(c, |a| {
                         a.camera_access(&camera, false, true)?;
                         a.camera_video_since(&camera, generation)?;
+                        if sound && !a.may_hear_recorded(&camera) {
+                            return Err(Error::Rule("forbidden"));
+                        }
                         Ok(a.expires_us())
                     })
                 })
@@ -195,13 +200,17 @@ pub(crate) async fn export(
                 let checked = (|| {
                     a.camera_access(&camera, false, true)?;
                     a.camera_video(&camera)?;
-                    Ok((a.archive_name(&camera)?, a.lifecycle_generation(&camera)?))
+                    Ok((
+                        a.archive_name(&camera)?,
+                        a.lifecycle_generation(&camera)?,
+                        a.may_hear_recorded(&camera),
+                    ))
                 })();
                 Ok((principal, a.visiting(), checked))
             })
         })
         .await?;
-    let (name, generation) = match checked {
+    let (name, generation, hears) = match checked {
         Ok(found) => found,
         Err(error) => {
             if !head && matches!(error, Error::Rule("camera_disabled" | "not_found")) {
@@ -210,6 +219,13 @@ pub(crate) async fn export(
             return Err(error);
         }
     };
+    let asked = match q.sound {
+        None | Some(0) => false,
+        Some(1) => true,
+        Some(_) => return Err(Error::Rule("invalid_value")),
+    };
+    // Whoever may not hear it gets the file without, and is told so.
+    let sound = asked && hears;
     let (start, end) = (i64::from(q.start_us), i64::from(q.end_us));
     if start >= end {
         return Err(Error::Rule("invalid_value"));
@@ -255,10 +271,15 @@ pub(crate) async fn export(
             let mut unreadable = false;
             for reader in readers {
                 let preflight = reader.bind(&key, start, end).and_then(|r| {
-                    if skip {
+                    let export = if skip {
                         r.export_skipping_gaps(limits)
                     } else {
                         r.export(limits)
+                    }?;
+                    if sound {
+                        export.with_sound(limits, sw_store::SoundFit::Whole)
+                    } else {
+                        Ok(export)
                     }
                 });
                 match preflight {
@@ -294,14 +315,20 @@ pub(crate) async fn export(
     // The camera's lifecycle again immediately before the headers: a camera disabled or removed during the preflight
     // (or since a HEAD reserved this GET's slot), even if made Active again since, answers 409 camera_disabled or 404.
     let (auth, camera) = (proof.clone(), id.clone());
-    shared
+    let still_hears = shared
         .read(move |c| {
             auth.read_only(c, |a| {
                 a.camera_access(&camera, false, true)?;
-                a.camera_video_since(&camera, generation)
+                a.camera_video_since(&camera, generation)?;
+                Ok(a.may_hear_recorded(&camera))
             })
         })
         .await?;
+    if stream.sound().is_some() && !still_hears {
+        // The right to hear it was taken away meanwhile: from the beginning, for the file without.
+        drop((permit, stream));
+        return Box::pin(export(shared, proof, id, q, request, head)).await;
+    }
     let mut response = Response::builder()
         .header(header::CONTENT_TYPE, "video/mp4")
         .header(header::CONTENT_LENGTH, stream.content_length)
@@ -315,6 +342,15 @@ pub(crate) async fn export(
             .collect::<Vec<_>>()
             .join(",");
         response = response.header("X-Gaps", gaps);
+    }
+    let included = stream.sound().is_some();
+    if asked {
+        let said = match () {
+            () if included => "included",
+            () if hears => "none",
+            () => "withheld",
+        };
+        response = response.header("X-Sound", said);
     }
     let changes = shared.recorder.access();
     let permit = if head {
@@ -332,6 +368,7 @@ pub(crate) async fn export(
         id,
         changes,
         generation,
+        sound: included,
         deadline: None,
         due: true,
     };

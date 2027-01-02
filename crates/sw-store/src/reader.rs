@@ -1,4 +1,5 @@
 //! Read-only bindings over a finite half-open interval. SQLite snapshots never span media I/O.
+mod beside;
 mod coverage;
 mod cursor;
 mod export;
@@ -12,7 +13,9 @@ use crate::{
 };
 pub use coverage::CoveragePage;
 pub use cursor::{Playback, PlaybackItem};
-pub use export::{ExportLimits, ExportStream};
+#[cfg(any(test, feature = "test-fixtures"))]
+pub use export::fake_sound;
+pub use export::{ExportLimits, ExportPart, ExportStream, SoundFit, SoundPart};
 pub use footage::{Footage, IndexReader, RunCursor};
 pub use lookup::Travel;
 pub(crate) use removal::quarantine_counts_at;
@@ -56,7 +59,7 @@ impl DecodeCost {
 /// Cloneable entry point for independent archive reads.
 #[derive(Clone)]
 pub struct ArchiveReader {
-    pub(super) cfg: Arc<Config>,
+    pub(crate) cfg: Arc<Config>,
     /// The archive's writer state, or None for a reader opened with [`ArchiveReader::open_read_only`], which sees
     /// only what the writer has committed to the index.
     pub(super) core: Option<Arc<Mutex<store::Store>>>,
@@ -71,6 +74,8 @@ pub struct RecordingRange {
     start: i64,
     end: i64,
     segments: Vec<Segment>,
+    /// The newest fragment of sound when the binding was captured.
+    sound_mark: i64,
     /// Where the coverage of a binding that follows recording stands, so extending it folds only what changed.
     cover: coverage::Checkpoint,
 }
@@ -130,7 +135,7 @@ impl ArchiveReader {
     }
 
     /// The writer's state, locked; None for a read-only reader.
-    pub(super) fn lock_core(&self) -> Result<Option<std::sync::MutexGuard<'_, store::Store>>> {
+    pub(crate) fn lock_core(&self) -> Result<Option<std::sync::MutexGuard<'_, store::Store>>> {
         self.core
             .as_ref()
             .map(|core| {
@@ -145,8 +150,10 @@ impl ArchiveReader {
         ensure!(start < end, "empty interval");
         let stream = key.to_string();
         let mut db = index::reader(&self.cfg.index)?;
+        let sound_mark = crate::sound::newest(self, &db)?;
         let segments = self.capture(&mut db, &stream, start, end)?;
         Ok(RecordingRange {
+            sound_mark,
             reader: self.clone(),
             db,
             stream,
@@ -268,6 +275,20 @@ impl ArchiveReader {
     }
 }
 impl RecordingRange {
+    pub(crate) fn reader(&self) -> &ArchiveReader {
+        &self.reader
+    }
+    pub(crate) fn stream(&self) -> &str {
+        &self.stream
+    }
+    pub(crate) fn sound_mark(&self) -> i64 {
+        self.sound_mark
+    }
+    /// The binding's segments: file, start and end.
+    pub(crate) fn places(&self) -> impl Iterator<Item = (PathBuf, i64, i64)> + '_ {
+        let all = self.segments.iter();
+        all.map(|s| (s.path.clone(), s.wall, s.end))
+    }
     /// Add what was recorded since this binding was captured, up to its end, for a binding that follows recording.
     /// Pictures already captured keep their places, so positions and cursors over the binding stay valid; a segment
     /// pruned since stays listed and reads as pruned. Only the segments from the newest one with an end on are read
@@ -282,6 +303,7 @@ impl RecordingRange {
             .last()
             .map_or(self.start, |s| s.wall.max(self.start))
             .min(self.end.saturating_sub(1));
+        self.sound_mark = crate::sound::newest(&self.reader, &self.db)?;
         let fresh = self
             .reader
             .capture(&mut self.db, &self.stream, from, self.end)?;

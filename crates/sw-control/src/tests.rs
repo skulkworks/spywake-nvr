@@ -450,6 +450,7 @@ fn last_admin_version_and_retirement_are_atomic() {
         role: Role::Viewer,
         grants: vec![],
         can_switch_mode: None,
+        may_send_links: None,
     };
     assert!(matches!(
         c.authorized(bearer(&issued.response), "local", |a| a
@@ -2390,6 +2391,7 @@ fn without_keeping_pages_writes_nothing_and_still_expires_old_cursors() {
                     role: sw_api::Role::Viewer,
                     grants: vec![],
                     can_switch_mode: None,
+                    may_send_links: None,
                 },
             )
         })

@@ -23,15 +23,13 @@ use retina::{
     },
     codec::{CodecItem, FrameFormat, ParametersRef},
 };
-pub use sound::{
-    SoundBus, SoundCodec, SoundFormat, SoundHealth, SoundItem, SoundState, SoundSubscription,
-    SoundSwitch, SoundUnit,
-};
+pub use sound::{SoundBus, SoundHealth, SoundItem, SoundState, SoundSubscription, SoundSwitch};
 use std::{
     sync::Arc,
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 use sw_media::{AccessUnit, Codec, Parameters};
+pub use sw_media::{SoundCodec, SoundFormat, SoundUnit};
 use tokio::time::{timeout, timeout_at};
 
 /// RTSP connection parameters. Credentials are intentionally excluded from diagnostics.

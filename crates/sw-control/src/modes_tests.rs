@@ -23,18 +23,21 @@ const HOME: PutMode = PutMode {
     now: false,
 };
 
-fn owner<T>(c: &mut Control, op: impl FnOnce(&mut Authorized<'_>) -> Result<T>) -> Result<T> {
+pub(super) fn owner<T>(
+    c: &mut Control,
+    op: impl FnOnce(&mut Authorized<'_>) -> Result<T>,
+) -> Result<T> {
     c.authorized(Credential::Owner, "unix", op)
 }
 
-fn bearer(t: &IssuedToken) -> Credential<'_> {
+pub(super) fn bearer(t: &IssuedToken) -> Credential<'_> {
     Credential::Token {
         value: t.token.as_ref().unwrap().expose(),
         cookie: false,
     }
 }
 
-fn receipt(key: &Id) -> Receipt<'_> {
+pub(super) fn receipt(key: &Id) -> Receipt<'_> {
     Receipt {
         key,
         method: "POST",
@@ -51,11 +54,12 @@ fn person(name: &str, can_switch_mode: Option<bool>) -> PutUser {
         role: Role::Viewer,
         grants: vec![],
         can_switch_mode,
+        may_send_links: None,
     }
 }
 
 /// A server with somebody called Kim, and Kim's iPhone.
-fn with_kim() -> (tempfile::TempDir, Control, Id, IssuedToken) {
+pub(super) fn with_kim() -> (tempfile::TempDir, Control, Id, IssuedToken) {
     let dir = tempfile::tempdir().unwrap();
     let mut c = Control::open(dir.path()).unwrap();
     let admin = owner(&mut c, |a| a.bootstrap()).unwrap().0;

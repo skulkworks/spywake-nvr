@@ -616,6 +616,7 @@ mod tests {
             role: Role::Admin,
             grants: vec![],
             can_switch_mode: None,
+            may_send_links: None,
         }
     }
 

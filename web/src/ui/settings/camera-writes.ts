@@ -25,7 +25,7 @@ export function cameraPut(camera: Camera): PutCamera {
     name: camera.name,
     state: camera.state ?? (camera.enabled ? 'active' : 'disabled'),
     ...(camera.camera_events != null ? { camera_events: camera.camera_events } : {}),
-    ...(camera.sound === 'off' || camera.sound === 'live' ? { sound: camera.sound } : {}),
+    ...(camera.sound === 'off' || camera.sound === 'live' || camera.sound === 'recorded' ? { sound: camera.sound } : {}),
     ...(camera.speaker === 'off' || camera.speaker === 'on' ? { speaker: camera.speaker } : {}),
     endpoints: { main: camera.endpoints.main ?? null, sub: camera.endpoints.sub ?? null },
     management: camera.management ? { url: camera.management.url, driver: camera.management.driver } : null,

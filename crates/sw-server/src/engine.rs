@@ -18,7 +18,7 @@ use sw_control::{
     Control, Credential, ResourceKind,
     recording::{IndexLocation, LocationPlan, ProfilePlan, RecordingPlan},
 };
-use sw_ingest::{CameraAuth, Endpoint, Monitor, SoundSwitch};
+use sw_ingest::{CameraAuth, Endpoint, Monitor, SoundItem, SoundSwitch};
 use sw_media::{StreamKey, StreamKind};
 use sw_store::Archive;
 use tokio::task::JoinHandle;
@@ -31,9 +31,40 @@ struct Lane {
     sound: SoundSwitch,
     recording: Arc<Mutex<Recording>>,
     task: Option<JoinHandle<()>>,
+    /// Hands the stream's sound to its recording, while that is wanted.
+    keeping: Option<JoinHandle<()>>,
     writing: bool,
     /// Should be writing but its location could not be opened; started again once it opens.
     waiting: bool,
+}
+impl Lane {
+    /// Starts or stops recording the stream's sound, as its plan says. Its connection doesn't notice.
+    fn keep_sound(&mut self) {
+        let wanted = self.plan.record_sound && self.writing && self.task.is_some();
+        if wanted == self.keeping.is_some() {
+            return;
+        }
+        if let Some(task) = self.keeping.take() {
+            task.abort();
+            // The task may be in the middle of handing a block over, so it is the recording that takes no more.
+            let mut recording = self.recording.lock().unwrap_or_else(|e| e.into_inner());
+            recording.keep_sound(false);
+            return;
+        }
+        let mut now = self.recording.lock().unwrap_or_else(|e| e.into_inner());
+        now.keep_sound(true);
+        drop(now);
+        let (mut heard, recording) = (self.sound.bus().subscribe(), self.recording.clone());
+        self.keeping = Some(tokio::spawn(async move {
+            while let Some(item) = heard.next().await {
+                let SoundItem::Block(unit) = item else {
+                    continue;
+                };
+                let mut recording = recording.lock().unwrap_or_else(|e| e.into_inner());
+                recording.sound(unit);
+            }
+        }));
+    }
 }
 struct Location {
     plan: LocationPlan,
@@ -729,6 +760,9 @@ impl Engine {
             if let Err(error) = location.archive.set_removing(&self.removing) {
                 eprintln!("storage location {}: {error:#}", id.as_str());
             }
+            if let Err(error) = location.archive.delete_sound(&plan.sound_deleted) {
+                eprintln!("storage location {}: {error:#}", id.as_str());
+            }
         }
         for limit in plan.retained {
             if let Some(location) = self.locations.get(&limit.location)
@@ -824,6 +858,7 @@ impl Engine {
                 // Its connection takes the sound up, or leaves it, by itself.
                 lane.sound.set(p.sound);
                 lane.plan = p;
+                lane.keep_sound();
                 continue;
             }
             // A location that cannot be read, or a writer it refuses, leaves this camera live but not recording until
@@ -922,19 +957,19 @@ impl Engine {
             } else {
                 None
             };
-            self.lanes.insert(
-                name,
-                Lane {
-                    plan: p,
-                    monitor,
-                    received,
-                    sound,
-                    recording,
-                    task,
-                    writing,
-                    waiting,
-                },
-            );
+            let mut lane = Lane {
+                plan: p,
+                monitor,
+                received,
+                sound,
+                recording,
+                task,
+                keeping: None,
+                writing,
+                waiting,
+            };
+            lane.keep_sound();
+            self.lanes.insert(name, lane);
         }
         if !self.unreadable.is_empty() || self.lanes.values().any(|l| l.waiting) {
             self.retry_plan = Some(Instant::now() + Duration::from_secs(5));
@@ -1061,6 +1096,9 @@ impl Engine {
         let Some(mut lane) = self.lanes.remove(name) else {
             return Ok(None);
         };
+        if let Some(task) = lane.keeping.take() {
+            task.abort();
+        }
         if let Some(task) = lane.task.take() {
             task.abort();
             let _ = task.await;
@@ -1870,6 +1908,9 @@ impl Engine {
         self.camera_feeds.finish();
         self.camera_events.finish().await;
         for (_, mut lane) in std::mem::take(&mut self.lanes) {
+            if let Some(task) = lane.keeping.take() {
+                task.abort();
+            }
             if let Some(task) = lane.task.take() {
                 task.abort();
                 let _ = task.await;

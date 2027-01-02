@@ -1,7 +1,8 @@
 //! Thin wrappers over VideoToolbox and CoreVideo: the decode session, the scaler with its pool, and the pixel buffer.
 //!
 //! The decoder's `unsafe` code is in this file. The detector has its own, in `gpu.rs` (Metal and the pixel buffers it
-//! fills) and `coreml.rs` (reading Core ML's output arrays); the test-only encoder (`encode.rs`) has two more blocks.
+//! fills) and `coreml.rs` (reading Core ML's output arrays); the encoder (`vt_encode.rs`) has one more block, and the test-only
+//! one (`encode.rs`) two.
 
 use cidre::{arc, cf, cm, cv, os, vt};
 use std::ffi::c_void;
@@ -136,6 +137,20 @@ impl PixelBuffer {
             .remove_attach(cv::image_buf_attach::keys::clean_aperture());
         self.buf
             .remove_attach(cv::image_buf_attach::keys::aspect_ratio());
+    }
+
+    /// Removes what says how the colours are meant. VideoToolbox isn't given the stream's own description of them and writes
+    /// down a guess, BT.709 for every stream seen so far.
+    pub(crate) fn clear_colours(&mut self) {
+        use cv::image_buf_attach::keys;
+        for key in [
+            keys::ycbcr_matrix(),
+            keys::color_primaries(),
+            keys::transfer_fn(),
+            keys::color_space(),
+        ] {
+            self.buf.remove_attach(key);
+        }
     }
 
     /// Reads the buffer's figures under a lock, for [`check_figures`]; `None` if it cannot be locked.
@@ -286,15 +301,20 @@ extern "C" fn on_decoded(
     }
 }
 
-/// What a decoded or scaled picture's buffer must be: `420v`, IOSurface-backed and, with a `size`, that wide and high.
-fn picture_attributes(size: Option<(u16, u16)>) -> arc::R<cf::DictionaryMut> {
+/// What a decoded or scaled picture's buffer must be: `420v`, IOSurface-backed and, with a `size`, that wide and high. With
+/// `own_range` it may be `420f` too: VideoToolbox then takes the one of the two that is the stream's own.
+fn picture_attributes(size: Option<(u16, u16)>, own_range: bool) -> arc::R<cf::DictionaryMut> {
     use cv::pixel_buffer::keys;
     let mut attrs = cf::DictionaryMut::with_capacity(4);
     attrs.insert(keys::io_surf_props(), &cf::Dictionary::new());
-    attrs.insert(
-        keys::pixel_format(),
-        cv::PixelFormat::_420V.to_cf_number().as_ref(),
-    );
+    let video = cv::PixelFormat::_420V.to_cf_number();
+    if own_range {
+        let full = cv::PixelFormat::_420F.to_cf_number();
+        let either = cf::ArrayOf::<cf::Number>::from_slice(&[video, full]);
+        attrs.insert(keys::pixel_format(), either.as_ref());
+    } else {
+        attrs.insert(keys::pixel_format(), video.as_ref());
+    }
     if let Some((width, height)) = size {
         attrs.insert(keys::width(), &cf::Number::from_i32(i32::from(width)));
         attrs.insert(keys::height(), &cf::Number::from_i32(i32::from(height)));
@@ -331,6 +351,28 @@ impl DecodeSession {
         record: &[u8],
         size: Option<(u16, u16)>,
     ) -> Result<Self, String> {
+        Self::with(codec, width, height, record, size, false)
+    }
+
+    /// [`new`](Self::new), whose pictures keep the stream's own range: `420v`, or `420f` for a full-range one.
+    pub(crate) fn in_own_range(
+        codec: Codec,
+        width: u16,
+        height: u16,
+        record: &[u8],
+        size: (u16, u16),
+    ) -> Result<Self, String> {
+        Self::with(codec, width, height, record, Some(size), true)
+    }
+
+    fn with(
+        codec: Codec,
+        width: u16,
+        height: u16,
+        record: &[u8],
+        size: Option<(u16, u16)>,
+        own_range: bool,
+    ) -> Result<Self, String> {
         let (codec, atom) = match codec {
             Codec::H264 => (cm::VideoCodec::H264, cf::str!(c"avcC")),
             Codec::H265 => (cm::VideoCodec::HEVC, cf::str!(c"hvcC")),
@@ -349,7 +391,7 @@ impl DecodeSession {
                     format!("VideoToolbox refused the parameters (status {})", e.0.get())
                 })?;
 
-        let attrs = picture_attributes(size);
+        let attrs = picture_attributes(size, own_range);
         let required =
             vt::decompression_properties::video_decoder_specification::require_hardware_accelerated_video_decoder();
         let spec = cf::Dictionary::with_keys_values(
@@ -521,7 +563,7 @@ pub(crate) enum Scaled {
 
 impl Scaler {
     pub(crate) fn new(width: u16, height: u16) -> Result<Self, String> {
-        let attrs = picture_attributes(Some((width, height)));
+        let attrs = picture_attributes(Some((width, height)), false);
         let pool = cv::PixelBufPool::new(None, Some(&attrs))
             .map_err(|e| format!("could not make the picture pool (status {})", e.0.get()))?;
         let limit = cf::Dictionary::with_keys_values(

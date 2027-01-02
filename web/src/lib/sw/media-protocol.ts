@@ -77,7 +77,7 @@ export type WorkerRequest =
   | { type: 'event-tracks'; id: number; index: number; tracks: string[] | null }
   /** Active camera's `left_object` and `object_removed` event regions to draw over video pictures. */
   | { type: 'event-regions'; id: number; index: number; regions: EventRegion[] }
-  /** Hear target `index`: its decoded sound goes to `port` (the audio worklet's), with times that count from `baseUs`. Null: no more. */
+  /** Hear target `index` of a live view, or a recorded lane: its decoded sound goes to `port` (the audio worklet's), with times that count from `baseUs`. Null: no more. */
   | { type: 'sound'; id: number; index: number; port: MessagePort | null; baseUs: number };
 
 /**

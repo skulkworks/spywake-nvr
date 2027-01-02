@@ -3,6 +3,7 @@
 //! Each picture is a grid of flat blocks whose luma is a function of the picture number and the block, so the value
 //! expected at any block centre of any decoded picture can be computed independently of the decoder.
 
+use crate::stream;
 use cidre::{arc, cf, cm, cv, os, vt};
 use std::ffi::c_void;
 use std::sync::{Arc, Mutex};
@@ -127,34 +128,6 @@ fn frame(width: usize, height: usize, n: u32) -> arc::R<cv::PixelBuf> {
     buf
 }
 
-/// Builds an `avc1` or `hvc1` sample entry around a decoder configuration record, as an MP4 muxer would.
-pub(super) fn sample_entry(codec: Codec, width: u16, height: u16, record: &[u8]) -> Vec<u8> {
-    let (kind, config) = match codec {
-        Codec::H264 => (b"avc1", b"avcC"),
-        Codec::H265 => (b"hvc1", b"hvcC"),
-    };
-    let mut e = Vec::new();
-    e.extend_from_slice(&((86 + 8 + record.len()) as u32).to_be_bytes());
-    e.extend_from_slice(kind);
-    e.extend_from_slice(&[0; 6]);
-    e.extend_from_slice(&1u16.to_be_bytes()); // data_reference_index
-    e.extend_from_slice(&[0; 16]);
-    e.extend_from_slice(&width.to_be_bytes());
-    e.extend_from_slice(&height.to_be_bytes());
-    e.extend_from_slice(&0x0048_0000u32.to_be_bytes());
-    e.extend_from_slice(&0x0048_0000u32.to_be_bytes());
-    e.extend_from_slice(&[0; 4]);
-    e.extend_from_slice(&1u16.to_be_bytes()); // frame_count
-    e.extend_from_slice(&[0; 32]); // compressorname
-    e.extend_from_slice(&0x0018u16.to_be_bytes());
-    e.extend_from_slice(&(-1i16).to_be_bytes());
-    assert_eq!(e.len(), 86);
-    e.extend_from_slice(&((8 + record.len()) as u32).to_be_bytes());
-    e.extend_from_slice(config);
-    e.extend_from_slice(record);
-    e
-}
-
 /// Encodes `spec.count` pattern pictures at 20 per second.
 pub(super) fn encode(spec: Spec) -> Stream {
     let (width, height) = (usize::from(spec.width), usize::from(spec.height));
@@ -238,7 +211,8 @@ pub(super) fn encode(spec: Spec) -> Stream {
     let record = out.record.expect("encoder gave no parameter sets");
     let parameters = Arc::new(Parameters {
         codec: spec.codec,
-        sample_entry: sample_entry(spec.codec, spec.width, spec.height, &record).into(),
+        sample_entry: stream::sample_entry(spec.codec, spec.width, spec.height, &record, &[])
+            .into(),
         width: spec.width,
         height: spec.height,
     });

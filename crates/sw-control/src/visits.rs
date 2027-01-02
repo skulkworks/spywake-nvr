@@ -199,6 +199,7 @@ pub(crate) fn session(
         kind: PrincipalKind::Device,
         role: Role::Viewer,
         grants,
+        may_send_links: false,
     })
 }
 

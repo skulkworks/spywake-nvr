@@ -19,6 +19,7 @@
   import { get } from 'svelte/store';
   import type { BackupPlace, BackupPlaceSettings, BackupPlaceStatus, BackupSettings } from '../../lib/sw/api';
   import { itemIn } from '../mirror-items';
+  import { BACKUP_SOUND_HELP, BACKUP_SOUND_TITLE, RECORDED_SOUND_CAPABILITY } from '../recorded-sound';
   import { useSession } from '../session-context';
   import { namesText } from '../words';
   import AmountSheet from './AmountSheet.svelte';
@@ -29,7 +30,7 @@
   import { useSettings } from './context';
   import { action, ItemWriter, type Change, type Item } from './engine';
   import {
-    bannerWords, camerasChange, chipChange, copiedChips, DEFAULT_KEEP_DAYS, FOLDER, keepChange, keepChoices, keepWords, LEDE, LEDE_START,
+    bannerWords, camerasChange, chipChange, copiedChips, copiesSound, copySoundChange, DEFAULT_KEEP_DAYS, FOLDER, keepChange, keepChoices, keepWords, LEDE, LEDE_START,
     MAX_KEEP_DAYS, momentWords, NEVER_WAITS, nothingChosen, pauseChange, placeLines, placeTag, sayCopied, type Now, type PlaceLine,
   } from './event-backup';
   import { backupPlaces, LOOK_MS, placeAdapter, settingsAdapter } from './event-backup-data';
@@ -84,6 +85,8 @@
   let copying = $state.raw<BackupSettings | null>(null);
   let copyingLine = $state.raw<Line | null>(null);
   let lastCopying: Change<BackupSettings> | null = null;
+  let soundLine = $state.raw<Line | null>(null);
+  const recordsSound = $derived($recorder?.info.capabilities.includes(RECORDED_SOUND_CAPABILITY) ?? false);
   const mirroredSettings = $derived(itemIn($entries, 'backup'));
   let settingsWriter: { readonly scope: Scope; readonly writer: ItemWriter<BackupSettings> } | null = null;
   function copyingWriter() {
@@ -105,6 +108,13 @@
     lastCopying = change;
     const writer = copyingWriter();
     void saveRow(writer, change, { say: sayCopied, line: (line) => { copyingLine = line; }, changed: () => { copying = writer.shown?.value ?? copying; } });
+  }
+  function changeSound(on: boolean, retry = false) {
+    if (!canWrite()) return;
+    const writer = copyingWriter();
+    void saveRow(writer, { ...copySoundChange(on), retry }, {
+      say: (value) => (copiesSound(value) ? 'on' : 'off'), line: (line) => { soundLine = line; }, changed: () => { copying = writer.shown?.value ?? copying; },
+    });
   }
 
   // --- Places --------------------------------------------------------------------------------------------------------
@@ -283,6 +293,21 @@
             all="Every camera" options={($catalog ?? []).map((camera) => ({ id: camera.id, label: camera.name }))} picked={copying.cameras} gone="Removed camera"
             onchange={(ids) => changeCopying(camerasChange(ids))} />
         </div>
+        {#if recordsSound}
+          {@const sound = copiesSound(copying)}
+          <SettingsRow id="backup-sound" title={BACKUP_SOUND_TITLE} help={BACKUP_SOUND_HELP} line={soundLine} onlineaction={() => changeSound(!sound, true)}>
+            {#snippet control()}
+              <label class="nf-switch-hit">
+                <input type="checkbox" role="switch" class="nf-switch" aria-label={BACKUP_SOUND_TITLE} checked={sound} disabled={$connection.down} data-backup-sound
+                  onchange={(event) => {
+                    const on = event.currentTarget.checked;
+                    event.currentTarget.checked = sound;
+                    changeSound(on);
+                  }} />
+              </label>
+            {/snippet}
+          </SettingsRow>
+        {/if}
       </SettingsGroup>
     {/if}
 

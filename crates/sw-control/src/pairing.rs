@@ -186,6 +186,7 @@ impl Authorized<'_> {
                     role: Role::Admin,
                     grants: vec![],
                     can_switch_mode: None,
+                    may_send_links: None,
                 },
             )?;
             self.tx
@@ -455,6 +456,7 @@ impl<'a> DeviceIssuer<'a> {
                 kind: sw_api::PrincipalKind::Device,
                 role: Role::Viewer,
                 grants: vec![],
+                may_send_links: false,
             },
             changes: std::cell::RefCell::new(vec![]),
             expires: None,

@@ -41,7 +41,7 @@ export function controlsInUse(root: Element, pointer: boolean): boolean {
   if (focused && root.contains(focused) && focused.closest(CONTROLS) && !focused.closest('[inert]')
     && focused.matches(':focus-visible:not(:disabled)') && focused.getClientRects().length > 0) return true;
   if (pointer && root.querySelector(`:is(${CONTROLS}):hover`)) return true;
-  return root.querySelector(`:is(${CONTROLS}) [aria-expanded="true"]`) !== null || root.ownerDocument.querySelector(LAYERS) !== null;
+  return root.querySelector(`:is(${CONTROLS}, [data-play-bar]) [aria-expanded="true"]`) !== null || root.ownerDocument.querySelector(LAYERS) !== null;
 }
 
 /** A usable idle time: a finite number of milliseconds above 0. */

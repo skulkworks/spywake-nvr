@@ -36,10 +36,15 @@
   import type { IncidentItem } from '../lib/sw/api';
   import { cameraEventAddress, rowTarget } from './camera-event-route';
   import CameraScreen from './CameraScreen.svelte';
+  import { CameraEar } from './camera-ear';
+  import { hearingAllowed } from './camera-sound';
+  import { RECORDED_SOUND_CAPABILITY, saveSound, someIn, soundsOf } from './recorded-sound';
   import EventRow from './EventRow.svelte';
   import EventRowMenu, { type OpenRowMenu } from './EventRowMenu.svelte';
   import { rowSaves, saveFrom, saveRow } from './event-row-menu';
-  import type { EventPart, ExportAbility } from './camera-save';
+  import { rowEvent, type EventPart, type ExportAbility } from './camera-save';
+  import { SEND_A_LINK, sendsLinks, type ClipSource } from './clip-links';
+  import SendLinkSheet from './SendLinkSheet.svelte';
   import EventsSearchField from './EventsSearchField.svelte';
   import EventSnapshot from './EventSnapshot.svelte';
   import { SETTINGS_CAMERAS } from './camera-page';
@@ -1049,6 +1054,9 @@
     const timer = setTimeout(() => { said = null; }, line.action ? 12_000 : 6_000);
     return () => clearTimeout(timer);
   });
+  /** Whether this person may hear what a camera recorded. */
+  const hearsRecorded = (cameraId: string) => ($recorder?.info.capabilities.includes(RECORDED_SOUND_CAPABILITY) ?? false)
+    && hearingAllowed($recorder?.session ?? null, cameraId, true, 'playback');
   let savingRow = false;
   async function saveFromRow(row: EventRowModel, part: EventPart | null = null) {
     const from = savesFrom(row.cameraId), events = $sessionEvents;
@@ -1056,7 +1064,7 @@
     savingRow = true;
     try {
       const outcome = await saveRow(session.client, row, { id: row.cameraId, name: cameraNames.get(row.cameraId) ?? 'Camera', from },
-        { nowUs: serverNow(), timeZone: zone, ability }, part);
+        { nowUs: serverNow(), timeZone: zone, ability }, part, undefined, (range) => saveSound({ may: hearsRecorded(row.cameraId), ...someIn(soundsOf(session, row.cameraId, 'main'), [range]), chosen: deviceSettings.current.saveSound }).asks);
       if ($sessionEvents !== events) return;
       const next = outcome.next ?? null;
       said = { text: outcome.text, ...(next ? { action: { label: `Save part ${next.part}`, run: () => void saveFromRow(row, next) } } : {}) };
@@ -1065,10 +1073,23 @@
     }
   }
 
+  // Send a link… in the player's header and in a row's menu, only for who may.
+  let sending = $state.raw<ClipSource | null>(null);
+  const sends = $derived(sendsLinks($recorder));
+  function sendLink(row: EventRowModel) {
+    const oldest = savesFrom(row.cameraId);
+    if (oldest) sending = { cameraId: row.cameraId, cameraName: cameraNames.get(row.cameraId) ?? 'Camera', event: rowEvent(row), atUs: row.startUs, oldest };
+  }
+
   const openAddress = $derived(selected ? cameraEventAddress(selected.camera_id, selected.id, 'row') : null);
   // Save event in the player's header: the embedded camera screen saves it, through the camera's own Save path
   // (its toasts too), and says when it can (`eventSave`): the row the header shows, with 3 s either side.
   let playerView: ReturnType<typeof CameraScreen> | undefined = $state();
+  // The player's sound: once turned on it stays from event to event, until the player is closed.
+  const playerEar = new CameraEar();
+  const playerOpen = $derived(embed !== null);
+  $effect(() => { if (!playerOpen) playerEar.turn(false); });
+  $effect(() => () => playerEar.turn(false));
   let playerSave = $state<{ available: boolean; off: string | null; busy: boolean }>();
   const playerFoundLater = $derived(selectedRow ? foundLaterLine(selectedRow.members, zone) : null);
   const playerMeta = $derived.by(() => {
@@ -1685,6 +1706,11 @@
                 aria-busy={playerSave?.busy ?? false}
                 title={playerSave?.off ?? 'Save the event with 3 seconds either side'}
                 onclick={(e) => playerView?.saveShownEvent(e.currentTarget)}>Save event</button>
+              {#if sends}
+                {@const row = selectedRow}
+                <button type="button" class="btn" data-player-send-link disabled={!playerSave?.available || playerSave.off !== null}
+                  title={playerSave?.off ?? 'Send the event with a link'} onclick={() => sendLink(row)}>{SEND_A_LINK}</button>
+              {/if}
               {#if searchable && pictured}
                 <button type="button" class="btn" data-player-find-similar disabled={similarWhyNot !== null} title={similarWhyNot ?? 'Events that look like this one'}
                   onclick={() => findSimilar(pictured)}>Find similar</button>
@@ -1699,7 +1725,7 @@
           </div>
           <div class="p-view">
             {#key selected.camera_id}
-              <CameraScreen bind:this={playerView} bind:eventSave={playerSave} id={selected.camera_id} {plainMotion} {embed} onpicked={pickedInPlayer} />
+              <CameraScreen bind:this={playerView} bind:eventSave={playerSave} id={selected.camera_id} {plainMotion} {embed} ear={playerEar} onpicked={pickedInPlayer} />
             {/key}
           </div>
         {:else if playerState === 'missing'}
@@ -1731,9 +1757,14 @@
   {@const row = menuRow}
   {#key rowMenu}
     <EventRowMenu menu={rowMenu} {row} cameraName={cameraNames.get(row.cameraId) ?? 'Camera'} timeZone={zone}
-      saves={rowSaves(row, savesFrom(row.cameraId), serverNow(), ability)} onopen={() => pick(row)} onsave={() => void saveFromRow(row)}
+      saves={rowSaves(row, savesFrom(row.cameraId), serverNow(), ability)} onopen={(chosen) => pick(chosen)} onsave={(chosen) => void saveFromRow(chosen)}
+      onsend={sends ? sendLink : undefined}
       onfailed={(text) => { said = { text }; }} onclose={() => { rowMenu = null; }} />
   {/key}
+{/if}
+
+{#if sending}
+  <SendLinkSheet source={sending} onclose={() => { sending = null; }} />
 {/if}
 
 {#if sheetShown}

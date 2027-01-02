@@ -1,5 +1,5 @@
-// The play bar over a camera's recorded picture while the timeline is off: when it is there,
-// when it shows, where the clip is in time and whether it stops at its end. Plain functions and one small class on a
+// The play bar over a camera's picture while the timeline is off: what is in it, when it shows, where the clip is in time
+// and whether it stops at its end. On a live picture it has Snapshot, Save and Send a link alone. Plain functions and one small class on a
 // clock, so they are tested without a browser. The numbers and words are shared with the apps
 // (`shared-fixtures/play-bar.json`). PlayBar.svelte draws it; the camera screen says what happens.
 import type { Clock } from './grid-pictures';
@@ -10,11 +10,11 @@ export const BAR_TOUCH_HEIGHT_PX = 52;
 export const BAR_INSET_PX = 12;
 export const BAR_CORNER_PX = 12;
 export const BAR_MAX_WIDTH_PX = 760;
-/** Go live gives up its words before the line is shorter than this. */
+/** What the bar can do without goes (`barGivesUp`) before the line is shorter than this. */
 export const BAR_MIN_LINE_PX = 80;
 /** One press of an arrow key on the line, in seconds. */
 export const BAR_KEY_STEP_S = 1;
-export const BAR_WORDS = { play: 'Play', pause: 'Pause', again: 'Play again', line: 'Clip position', live: 'Go live' } as const;
+export const BAR_WORDS = { play: 'Play', pause: 'Pause', again: 'Play again', line: 'Clip position', live: 'Go live', snapshot: 'Snapshot', save: 'Save', link: 'Send a link' } as const;
 /** While footage plays, the bar goes this long after the last movement, tap or key. */
 export const BAR_IDLE_MS = 4_000;
 
@@ -32,9 +32,29 @@ export function clipPosition(at: number, length: number): { readonly elapsed: nu
   return { elapsed, fraction: length > 0 ? elapsed / length : 1, get value() { return `${clipTime(elapsed)} of ${clipTime(length)}`; } };
 }
 
-/** Whether the bar has a place on the picture: recorded footage on it and the timeline off, and never for a still alone. */
-export function barHere(on: { readonly recorded: boolean; readonly timeline: boolean; readonly still: boolean }): boolean {
-  return on.recorded && !on.timeline && !on.still;
+/** Whether the bar has a place on the picture, recorded or live: the timeline is off, and it is not for a still alone. */
+export function barHere(on: { readonly timeline: boolean; readonly still: boolean }): boolean {
+  return !on.timeline && !on.still;
+}
+
+export type BarPart = 'play' | 'time' | 'line' | 'length' | 'snapshot' | 'save' | 'link' | 'live';
+
+/**
+ * What is in the bar, in its order. `playable`: there is footage to play here. `clip`: an event was opened and its end is
+ * known. `snapshot`, `save`, `link`: the timeline would have them for this person and this camera.
+ */
+export function barParts(on: {
+  readonly recorded: boolean; readonly timeline: boolean; readonly playable: boolean; readonly clip: boolean;
+  readonly snapshot: boolean; readonly save: boolean; readonly link?: boolean;
+}): BarPart[] {
+  if (on.timeline) return [];
+  // Nothing to play: Go live stays alone, as the way back.
+  if (on.recorded && !on.playable) return ['live'];
+  const there: Record<BarPart, boolean> = {
+    play: on.recorded, time: on.recorded && on.clip, line: on.recorded && on.clip, length: on.recorded && on.clip,
+    snapshot: on.snapshot, save: on.save, link: on.link === true, live: on.recorded,
+  };
+  return (Object.keys(there) as BarPart[]).filter((part) => there[part]);
 }
 
 /** Whether a clip stops at its end: always in Events, in the camera view while the timeline is off. */
@@ -45,9 +65,15 @@ export function clipStops(on: { readonly events: boolean; readonly timeline: boo
   return on.length !== null && on.at >= on.length && stopsAtEnd(on);
 }
 
-/** Whether Go live keeps its words: without them the line may be longer, never shorter than `BAR_MIN_LINE_PX` for them. */
-export function liveWordsFit(linePx: number, wordsPx: number, shown: boolean): boolean {
-  return (shown ? linePx : linePx - wordsPx) >= BAR_MIN_LINE_PX;
+/** What the bar gives up when it is short of room, first to last: Go live's words, then two buttons the Save menu has as well, and on the smallest phones, for a long clip, its length. */
+export const BAR_GIVES_UP = ['words', 'link', 'snapshot', 'length'] as const;
+export type BarRoom = Readonly<Record<(typeof BAR_GIVES_UP)[number], number>>;
+
+/** How many of those go for the line to keep `BAR_MIN_LINE_PX`, which has `linePx` with all of them there. `room`: what the line gains by each, 0 for one that is not in the bar. */
+export function barGivesUp(linePx: number, room: BarRoom): number {
+  let line = linePx, gone = 0;
+  while (gone < BAR_GIVES_UP.length && line < BAR_MIN_LINE_PX) line += room[BAR_GIVES_UP[gone++]!];
+  return gone;
 }
 
 /**
@@ -115,39 +141,55 @@ export type Showing = {
   readonly untilMs: number;
   /** A key that did something to playback shows it until then, wherever the pointer is. */
   readonly keyUntilMs: number;
+  /** A button or a finger is down on the picture. */
+  readonly pressed: boolean;
+  /** What one of its buttons did is being said over it. */
+  readonly message: boolean;
 };
-export const NOT_SHOWING: Showing = { over: false, tapped: false, untilMs: 0, keyUntilMs: 0 };
+export const NOT_SHOWING: Showing = { over: false, tapped: false, untilMs: 0, keyUntilMs: 0, pressed: false, message: false };
 
 /**
  * move: the mouse moved over the picture or the bar with no button held. leave: it left the picture. press: a button or
  * a finger went down on the picture, or a zoom with the wheel or a trackpad began. tap-on, tap-off: that finger tapped,
  * with the bar hidden or shown before. use: a control over the picture was pressed. key: a key did something to
- * playback. ended: a clip ended with no mouse about.
+ * playback. ended: a clip ended with no mouse about. release: that button or finger is up again. message, message-over:
+ * a snapshot or a save is under way or said over the bar, and no longer.
  */
-export type ShowingEvent = 'move' | 'leave' | 'press' | 'tap-on' | 'tap-off' | 'use' | 'key' | 'ended';
+export type ShowingEvent = 'move' | 'leave' | 'press' | 'release' | 'tap-on' | 'tap-off' | 'use' | 'key' | 'ended' | 'message' | 'message-over';
 
 export function showingAfter(was: Showing, event: ShowingEvent, nowMs: number): Showing {
   const untilMs = nowMs + BAR_IDLE_MS;
   switch (event) {
-    case 'move': return { ...was, over: true, untilMs };
+    case 'move': return { ...was, over: true, pressed: false, untilMs };
     case 'leave': return { ...was, over: false };
-    case 'press': case 'tap-off': return NOT_SHOWING;
+    case 'press': return { ...NOT_SHOWING, pressed: true };
+    case 'release': return { ...was, pressed: false };
+    case 'tap-off': return NOT_SHOWING;
     case 'tap-on': case 'ended': return { ...was, tapped: true, untilMs };
     case 'use': return { ...was, untilMs };
     case 'key': return { ...was, keyUntilMs: untilMs };
+    case 'message': case 'message-over': return { ...was, message: event === 'message' };
   }
 }
 
-/** `playing`: footage plays (not paused, not ended). `held`: a drag on the bar, or the keyboard's focus in it. */
-export function barShows(showing: Showing, on: { readonly playing: boolean; readonly held: boolean }, nowMs: number): boolean {
-  return on.held || nowMs < showing.keyUntilMs || ((showing.over || showing.tapped) && (!on.playing || nowMs < showing.untilMs));
+/**
+ * `playing`: footage plays (not paused, not ended), or the picture is live. `held`: a drag on the bar, the keyboard's
+ * focus in it, or its menu or that one's sheet open. `buttons`: on a live picture under a finger it comes and goes with
+ * the buttons over the picture, which show or don't; null anywhere else.
+ */
+export function barShows(showing: Showing, on: { readonly playing: boolean; readonly held: boolean; readonly buttons?: boolean | null }, nowMs: number): boolean {
+  if (on.held || showing.message || nowMs < showing.keyUntilMs) return true;
+  if (on.buttons != null) return on.buttons && !showing.pressed;
+  return (showing.over || showing.tapped) && (!on.playing || nowMs < showing.untilMs);
 }
 
 /** Whether the bar shows, over time. Tell it what happens; it tells `changed`. */
 export class BarShowing {
   private state = NOT_SHOWING;
   private playing = false;
-  private here = false;
+  /** The picture it has a place on, or null. */
+  private place: 'recorded' | 'live' | null = null;
+  private buttons: boolean | null = null;
   private up = false;
   private cancel?: () => void;
   private point: { x: number; y: number } | null = null;
@@ -157,6 +199,8 @@ export class BarShowing {
   get shown(): boolean { return this.up; }
 
   tell(event: ShowingEvent): void {
+    // A message keeps the bar up, and doesn't bring it up.
+    if (event === 'message' && !this.up) return;
     this.state = showingAfter(this.state, event, this.clock.now());
     this.look();
   }
@@ -171,13 +215,16 @@ export class BarShowing {
   /** The mouse is at this point as its button goes down or comes up. */
   at(x: number, y: number): void { this.point = { x, y }; }
 
-  /** Whether footage plays, and whether the bar has a place at all: when it loses it, what brought it up is over. */
-  set(on: { readonly playing: boolean; readonly here: boolean; readonly touch?: boolean }): void {
-    if (this.here && !on.here) this.state = { ...NOT_SHOWING, over: this.state.over };
+  /** Whether footage plays, and the bar's place, if any: when it loses it, what brought it up is over. */
+  set(on: { readonly playing: boolean; readonly here: boolean; readonly live?: boolean; readonly buttons?: boolean | null; readonly touch?: boolean }): void {
+    const place = on.here ? (on.live ? 'live' : 'recorded') : null;
+    if (this.place && !place) this.state = { ...NOT_SHOWING, over: this.state.over };
+    else if (this.place !== place) this.state = { ...this.state, tapped: false };
     // A finger that turned the timeline off, or opened the event, sees it with the buttons.
-    if (!this.here && on.here && on.touch) this.state = showingAfter(this.state, 'ended', this.clock.now());
+    if (place === 'recorded' && this.place !== place && on.touch) this.state = showingAfter(this.state, 'ended', this.clock.now());
     this.playing = on.playing;
-    this.here = on.here;
+    this.place = place;
+    this.buttons = on.buttons ?? null;
     this.look();
   }
 
@@ -186,7 +233,7 @@ export class BarShowing {
     this.cancel?.();
     this.cancel = undefined;
     const now = this.clock.now();
-    const shown = barShows(this.state, { playing: this.playing, held: this.held() }, now);
+    const shown = barShows(this.state, { playing: this.playing, held: this.held(), buttons: this.buttons }, now);
     const next = [this.state.keyUntilMs, this.state.untilMs].filter((at) => at > now);
     if (shown && next.length > 0) {
       this.cancel = this.clock.after(Math.min(...next) - now, () => {

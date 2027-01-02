@@ -34,6 +34,7 @@ export const userFields: Fields<User> = (value, key) => {
   if (grant) return rightsOf(value.grants, grant[1]);
   // The server leaves out a right that is off.
   if (key === 'can_switch_mode') return Boolean(value.can_switch_mode);
+  if (key === 'may_send_links') return Boolean(value.may_send_links);
   return pathField(value, key);
 };
 
@@ -68,6 +69,12 @@ export function switchModeChange(on: boolean): Change<User> {
 }
 export const switchModeSay = (user: User): string => (user.can_switch_mode ? 'on' : 'off');
 
+/** Can send clips with a link: the same. */
+export function sendLinksChange(on: boolean): Change<User> {
+  return { fields: ['may_send_links'], apply: (user) => ({ ...user, may_send_links: on }) };
+}
+export const sendLinksSay = (user: User): string => (user.may_send_links ? 'on' : 'off');
+
 export function roleChange(role: Role): Change<User> {
   return { fields: ['role'], apply: (user) => ({ ...user, role }) };
 }
@@ -80,6 +87,7 @@ export function putUserBody(user: User): PutUser {
     role: user.role,
     grants: user.grants.map(({ camera_id, live, playback, sound, talk }) => ({ camera_id, live, playback, ...(sound && { sound }), ...(talk && { talk }) })),
     ...(user.can_switch_mode === undefined ? {} : { can_switch_mode: user.can_switch_mode }),
+    ...(user.may_send_links === undefined ? {} : { may_send_links: user.may_send_links }),
   };
 }
 

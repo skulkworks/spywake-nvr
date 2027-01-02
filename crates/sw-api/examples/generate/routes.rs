@@ -116,8 +116,10 @@ impl Api {
             params.push(json!({"name":"environment","in":"path","required":true,"schema":self.schema::<ApplePushEnvironment>()}));
         }
         let revoke = matches!(path, "/devices/{id}" | "/keys/{id}");
-        // A look again and a trial have no version: they go on by themselves.
-        let unversioned = path.starts_with("/reruns") || path.starts_with("/trials");
+        // A look again, a trial and a clip's link have no version: they go on by themselves.
+        let unversioned = ["/reruns", "/trials", "/clip-links"]
+            .iter()
+            .any(|own| path.starts_with(own));
         if !apple
             && !unversioned
             && ((method == "delete" && !revoke) || (method == "put" && !path.contains("{id}")))
@@ -390,6 +392,23 @@ pub(super) fn document() -> Value {
     let op = a.operation::<DownWatch>("put", "/down-watch", summary, "200", Some(change));
     op["parameters"] = json!([header("If-Match", true, "Current version of the setting")]);
     op["responses"]["200"]["headers"] = json!({"X-Resource-Version":{"description":"Version of the setting","schema":{"type":"integer"}}});
+    a.get::<ClipLinks>(
+        "/clip-links",
+        "List the clips the caller sent with a link, for an administrator everybody's (capability server.clip_links.v1)",
+    );
+    a.post::<NewClipLink, ClipLink>(
+        "/clip-links",
+        "Make a link for a stretch of a camera's recording, which needs the right to send links and to play the camera back",
+        "202",
+    );
+    a.get::<ClipLink>("/clip-links/{id}", "How a clip and its link stand");
+    a.operation::<()>(
+        "delete",
+        "/clip-links/{id}",
+        "End a link, also one that is still being made; it stops at once",
+        "204",
+        None,
+    );
     a.post::<RecorderCommand, Status>(
         "/recorder/actions",
         "Start, drain or restart recorder tasks",
@@ -974,6 +993,22 @@ pub(super) fn document() -> Value {
             });
         }
     }
+    let query = a.query_fields::<SoundCoverageQuery>();
+    let sound = a.operation::<SoundCoverage>(
+        "get",
+        "/cameras/{id}/sound/coverage",
+        "Where a stream has recorded sound (needs the rights to play the camera back and to hear it; capability media.sound.recorded)",
+        "200",
+        None,
+    );
+    params(sound, query);
+    a.operation::<()>(
+        "post",
+        "/cameras/{id}/sound/delete",
+        "Delete the sound recorded so far, of both streams, and keep the video (admin; capability media.sound.recorded). It goes on in the background",
+        "202",
+        None,
+    );
     a.get::<EffectivePolicy>(
         "/cameras/{id}/effective",
         "Resolve policy and origin for each leaf",
@@ -1182,6 +1217,7 @@ pub(super) fn document() -> Value {
         export["responses"]["200"]["headers"][h] =
             json!({"required":true,"schema":{"$ref":"#/components/schemas/TimeUs"}});
     }
+    export["responses"]["200"]["headers"]["X-Sound"] = json!({"required":false,"description":"With sound=1 only: included, none (none was recorded there) or withheld (the caller may not hear the camera, and the file is without)","schema":{"enum":["included","none","withheld"]}});
     export["responses"]["200"]["headers"]["X-Gaps"] = json!({"required":false,"description":"With gaps=skip only: the requested time left out of the file, as start_us-end_us pairs, comma-separated and in order; empty when nothing was left out","schema":{"type":"string"}});
     export["responses"]["200"]["headers"]["Content-Length"] = json!({"required":true,"description":"Exact complete fMP4 byte count","schema":{"type":"integer","minimum":0}});
     let import = a.schema::<PutBackup>();

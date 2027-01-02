@@ -102,7 +102,7 @@ export const KEY_SECTIONS: readonly KeySection[] = [
       { id: 'camera.pan', keys: ['Scroll', '⌘ drag'], action: 'Move the zoomed picture' },
       { id: 'camera.snapshot', keys: ['S'], action: 'Snapshot of the picture on screen' },
       { id: 'camera.compare', keys: ['O'], action: 'Switch between the enhanced picture and the original', not: 'Without an enhanced picture' },
-      { id: 'camera.save', keys: ['E'], action: 'The Save clip menu, on its first entry (Save event when an event is selected); with the timeline down it comes up first', not: 'For a camera that has never recorded' },
+      { id: 'camera.save', keys: ['E'], action: 'The Save clip menu, on its first entry (Save event when an event is selected), in the timeline’s row or, with the timeline down, in the bar over the picture', not: 'For a camera that has never recorded' },
       { id: 'camera.full-screen', keys: ['F'], action: 'Full screen on or off (the timeline and the events go down for it)', not: 'Where the browser has no full screen (iPhone)' },
       { id: 'camera.fit', keys: ['W'], action: 'Fill the space with the picture, or show it whole (kept on this device)', not: 'On a phone or tablet held upright (always whole)' },
       { id: 'camera.performance', keys: ['I'], action: 'Performance figures on or off (kept on this device, the grid’s too)', not: 'Away from live (they are the live picture’s)' },

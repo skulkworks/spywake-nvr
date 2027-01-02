@@ -31,6 +31,13 @@ pub struct BackupSettings {
     /// Cameras whose events are copied; empty for every camera. At most 256, no repeats. A removed camera's ID stays.
     #[cfg_attr(feature = "schema", schemars(length(max = 256)))]
     pub cameras: Vec<Id>,
+    /// Whether copies have the recorded sound (capability `media.sound.recorded`). Yes unless somebody said no.
+    #[serde(default = "with_sound")]
+    pub sound: bool,
+}
+
+fn with_sound() -> bool {
+    true
 }
 
 impl Default for BackupSettings {
@@ -41,6 +48,7 @@ impl Default for BackupSettings {
             left_objects: false,
             motion: false,
             cameras: vec![],
+            sound: true,
         }
     }
 }

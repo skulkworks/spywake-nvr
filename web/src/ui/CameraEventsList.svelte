@@ -69,6 +69,8 @@
     /** Whether a row can be saved now, for its menu, and saving it. */
     saves: (row: EventRowModel) => boolean;
     onsave: (row: EventRowModel) => void;
+    /** Sends an event with a link; missing where this person can't. */
+    onsend?: (row: EventRowModel) => void;
     /** Something from a row's menu went wrong, in words. */
     onfailed: (text: string) => void;
     ontoggleclass: (cls: ListClass) => void;
@@ -109,6 +111,7 @@
     onpick,
     saves,
     onsave,
+    onsend,
     onfailed,
     ontoggleclass,
     onclearclasses,
@@ -456,7 +459,7 @@
 {#if rowMenu && menuRow}
   {@const row = menuRow}
   {#key rowMenu}
-    <EventRowMenu menu={rowMenu} {row} {cameraName} {timeZone} saves={saves(row)} onopen={() => onpick(row)} onsave={() => onsave(row)} {onfailed} onclose={() => { rowMenu = null; }} />
+    <EventRowMenu menu={rowMenu} {row} {cameraName} {timeZone} saves={saves(row)} onopen={onpick} {onsave} {onsend} {onfailed} onclose={() => { rowMenu = null; }} />
   {/key}
 {/if}
 

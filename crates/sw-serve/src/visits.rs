@@ -193,6 +193,8 @@ pub(crate) const WITHHELD: &[&str] = &[
     sw_api::SERVER_PLUS_V1,
     sw_api::SERVER_OWN_NAME_V1,
     sw_api::SERVER_DOWN_WATCH_V1,
+    sw_api::SERVER_CLIP_LINKS_V1,
+    sw_api::SERVER_CLIP_LINKS_LIST_V1,
     sw_api::SIGN_IN_BROWSER_TICKET,
     sw_api::NOTIFICATIONS_APPLE,
     sw_api::NOTIFICATIONS_APPLE_PICTURES,

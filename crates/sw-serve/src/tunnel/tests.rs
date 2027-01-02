@@ -45,12 +45,22 @@ pub(crate) struct Names {
     /// How often a server looked whether there is a relay, and whether the answer is no.
     looked: usize,
     none_yet: bool,
+    /// Clips sent with a link.
+    pub(crate) clips: crate::clip_links::tests::Clips,
 }
 
 pub(crate) type Service = Arc<Mutex<Names>>;
 
 async fn answer(names: Service, request: Request) -> Response {
     let (parts, body) = request.into_parts();
+    if parts.uri.path().starts_with("/up/") {
+        let piece = axum::body::to_bytes(body, 32 << 20).await.unwrap();
+        let mut names = names.lock().unwrap();
+        return match names.down {
+            true => StatusCode::SERVICE_UNAVAILABLE.into_response(),
+            false => names.clips.piece(&parts, &piece),
+        };
+    }
     let bytes: Bytes = axum::body::to_bytes(body, 4096).await.unwrap();
     let body: Value = serde_json::from_slice(&bytes).unwrap_or(Value::Null);
     let slow = names.lock().unwrap().slow;
@@ -102,6 +112,9 @@ async fn answer(names: Service, request: Request) -> Response {
     }
     if path == format!("/v1/names/{ID}/watch") || path == format!("/v1/names/{ID}/alive") {
         return watch(&mut names, covered, &parts.method, path, &body);
+    }
+    if let Some(rest) = path.strip_prefix(&format!("/v1/names/{ID}/clips")) {
+        return names.clips.answer(covered, &parts.method, rest, &body);
     }
     assert_eq!(path, format!("/v1/names/{ID}/relay-passes"));
     if parts.method == Method::DELETE {
@@ -225,7 +238,7 @@ impl Home {
     }
 
     /// Another app of the owner, or of the person given: its bearer and its device ID.
-    async fn pair(&self, name: &str, user: Option<Id>) -> (String, Id) {
+    pub(crate) async fn pair(&self, name: &str, user: Option<Id>) -> (String, Id) {
         let name = name.to_owned();
         let first = self.owner.is_empty();
         let issue = move |c: &mut sw_control::Control| {
@@ -376,6 +389,18 @@ impl Phone {
 pub(crate) struct Reply {
     pub(crate) status: u16,
     pub(crate) body: Value,
+    /// All of it as it came, and where the body begins.
+    pub(crate) raw: Vec<u8>,
+    pub(crate) head: usize,
+}
+
+impl Reply {
+    pub(crate) fn header(&self, name: &str) -> Option<String> {
+        let head = String::from_utf8_lossy(&self.raw[..self.head]);
+        let mut fields = head.lines().filter_map(|line| line.split_once(": "));
+        let found = fields.find(|(field, _)| field.eq_ignore_ascii_case(name));
+        found.map(|(_, value)| value.to_owned())
+    }
 }
 
 async fn ask<T: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin>(
@@ -403,11 +428,14 @@ async fn ask<T: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin>(
     tls.write_all(request.as_bytes()).await.unwrap();
     let mut reply = Vec::new();
     let _ = tls.read_to_end(&mut reply).await;
-    let reply = String::from_utf8_lossy(&reply);
-    let (head, body) = reply.split_once("\r\n\r\n").unwrap_or((&reply, ""));
+    let head = reply.windows(4).position(|w| w == b"\r\n\r\n");
+    let head = head.map_or(reply.len(), |at| at + 4);
+    let status = std::str::from_utf8(reply.get(9..12).unwrap_or_default());
     Reply {
-        status: head.get(9..12).and_then(|s| s.parse().ok()).unwrap_or(0),
-        body: serde_json::from_str(body).unwrap_or(Value::Null),
+        status: status.ok().and_then(|s| s.parse().ok()).unwrap_or(0),
+        body: serde_json::from_slice(&reply[head..]).unwrap_or(Value::Null),
+        raw: reply,
+        head,
     }
 }
 

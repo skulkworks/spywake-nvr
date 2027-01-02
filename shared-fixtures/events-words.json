@@ -79,5 +79,5 @@
     { "address": "/events?classes=motion", "codes": [-1], "words": null, "like": null },
     { "address": "/events?classes=motion,car,nothing&q=%20", "codes": [201], "words": null, "like": null }
   ],
-  "rowMenu": ["Open", "Save event", "Share"]
+  "rowMenu": ["Open", "Save event", "Send a link…", "Share"]
 }

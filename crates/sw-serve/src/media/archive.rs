@@ -11,7 +11,10 @@ use sw_api::{Direction, Lane, Playback as Action, PositionPrecision as Precision
 use sw_control::{Error, Result};
 use sw_ingest::{Announcements, LiveItem, PacketBus};
 use sw_media::{AccessUnit, StreamKey};
-use sw_store::{ArchiveReader, Playback, PlaybackItem, Position, RecordingRange};
+use sw_store::{
+    ArchiveReader, Playback, PlaybackItem, Position, RecordingRange,
+    sound::{SoundPiece, Sounds},
+};
 use tokio_util::sync::ReusableBoxFuture;
 /// Longest wait for one index or media operation. A drive that stops answering closes the lane, not the socket.
 pub(crate) const ARCHIVE_WAIT: std::time::Duration = std::time::Duration::from_secs(10);
@@ -56,7 +59,150 @@ pub(super) struct Plan {
     pub gaps: Gaps,
     pub once: bool,
 }
+/// What a lane is to send of its sound before a picture.
+#[derive(Debug)]
+pub(super) enum Heard {
+    /// The next block, with its bytes.
+    Block(SoundPiece, axum::body::Bytes),
+    /// Nothing was recorded from this time on, for a second of pictures or more.
+    End(i64),
+}
+/// Where a play at normal speed stands in its recorded sound.
+struct Hearing {
+    /// The location it is read from.
+    at: usize,
+    sounds: Option<Sounds>,
+    next: Option<SoundPiece>,
+    /// The sound up to here has been gone through, as it was recorded at the picture `looked`.
+    to: i64,
+    looked: i64,
+    /// Something was found in it.
+    found: bool,
+    /// The time of the last picture given. Sound from before it comes too late.
+    passed: i64,
+    /// The start of the last block given.
+    given: i64,
+    /// The end of the last block given.
+    until: i64,
+    /// The client knows that there is none at the moment.
+    told: bool,
+}
+/// No sound for this long is worth telling.
+const SILENCE_US: i64 = 1_000_000;
+/// Sound is looked for this far ahead at a time, so that a week without any is never gone through for one picture.
+const AHEAD_US: i64 = 60_000_000;
+/// A lane that follows recording looks again after this much of pictures: sound is written a second or two after them.
+const LOOK_AGAIN_US: i64 = 500_000;
+impl Hearing {
+    fn from(wall: i64) -> Self {
+        Self {
+            at: 0,
+            sounds: None,
+            next: None,
+            to: i64::MIN,
+            looked: i64::MIN,
+            found: false,
+            passed: wall.saturating_sub(1),
+            given: i64::MIN,
+            until: i64::MIN,
+            told: false,
+        }
+    }
+    /// The next block from `range` that isn't too late for the picture at `pts`. None while there is none for a second.
+    fn peek(
+        &mut self,
+        range: &RecordingRange,
+        end: i64,
+        follow: bool,
+        pts: i64,
+    ) -> Option<&SoundPiece> {
+        while self.next.is_none() {
+            let sounds = self.sounds.as_mut();
+            if let Some(piece) = sounds.and_then(|s| s.next_piece().ok().flatten()) {
+                if piece.wall_us > self.passed.max(self.given) {
+                    (self.next, self.found) = (Some(piece), true);
+                }
+                continue;
+            }
+            let further = self.to < end && pts.saturating_add(SILENCE_US) >= self.to;
+            // At once where there was some until now, so that none of what came since is missed.
+            let soon = if self.found { 1 } else { LOOK_AGAIN_US };
+            let again = follow && pts.saturating_sub(self.looked) >= soon;
+            if !further && !again {
+                break;
+            }
+            let from = self.passed.max(self.given).saturating_add(1);
+            let to = pts.saturating_add(AHEAD_US).min(end);
+            (self.to, self.looked, self.found) = (to, pts, false);
+            let turned = match &mut self.sounds {
+                Some(sounds) => sounds.turn_to(range, from, to, follow),
+                None => if follow {
+                    range.sounds_now(from, to)
+                } else {
+                    range.sounds(from, to)
+                }
+                .map(|sounds| self.sounds = Some(sounds)),
+            };
+            // Sound that can't be read is silence, never a reason to stop the pictures.
+            if let Err(e) = turned {
+                eprintln!("recorded sound left out: {e}");
+                self.sounds = None;
+            }
+        }
+        self.next.as_ref()
+    }
+    /// What goes out before the picture at `pts`.
+    fn before(
+        &mut self,
+        (at, range): (usize, &RecordingRange),
+        end: i64,
+        follow: bool,
+        pts: i64,
+    ) -> Vec<Heard> {
+        // Going on at another location starts from a key again: pictures that are only there to decode.
+        if pts <= self.passed {
+            return vec![];
+        }
+        if self.at != at {
+            (self.at, self.sounds, self.next) = (at, None, None);
+            (self.to, self.looked) = (i64::MIN, i64::MIN);
+        }
+        let mut heard = vec![];
+        let next = loop {
+            match self.peek(range, end, follow, pts) {
+                Some(piece) if piece.wall_us <= pts => {}
+                next => break next.map(|p| p.wall_us),
+            }
+            let (Some(piece), Some(sounds)) = (self.next.take(), &mut self.sounds) else {
+                break None;
+            };
+            self.given = piece.wall_us;
+            if let Ok(Some(data)) = sounds.read(&piece) {
+                self.until = piece.wall_us + i64::from(piece.duration_us);
+                self.told = false;
+                heard.push(Heard::Block(piece, data));
+            }
+        };
+        if !self.told
+            && pts >= self.until
+            && next.is_none_or(|next| next >= pts.saturating_add(SILENCE_US))
+        {
+            self.told = true;
+            heard.push(Heard::End(if self.until == i64::MIN {
+                pts
+            } else {
+                self.until
+            }));
+        }
+        self.passed = pts;
+        heard
+    }
+}
 struct Catalog {
+    /// The sound of the play that runs, when the lane asked for it and it runs at normal speed.
+    hearing: Option<Hearing>,
+    /// Where the play that runs was asked to start. Pictures before it are only there to decode.
+    played_from: i64,
     cursors: Vec<Option<Cursor>>,
     interval: Range<i64>,
     coverage: Vec<(i64, i64)>,
@@ -143,6 +289,8 @@ impl Catalog {
             return Err(Error::Unavailable);
         }
         Ok(Self {
+            hearing: None,
+            played_from: i64::MIN,
             cursors,
             interval,
             coverage: merge(spans),
@@ -499,6 +647,8 @@ impl Catalog {
             return Err(Error::Rule("unsupported_feature"));
         }
         self.change(i, pos, keys)?;
+        self.hearing = None;
+        self.played_from = pos.wall_us;
         Ok(Plan {
             pos,
             key_us: cost.key.wall_us,
@@ -507,6 +657,29 @@ impl Catalog {
             gaps,
             once,
         })
+    }
+    /// Whether the play that runs is heard. Turned on in the middle of it (`anew`), it is heard from the next picture on.
+    fn hear(&mut self, wanted: bool, anew: bool) {
+        if !wanted || anew {
+            self.hearing = None;
+        }
+        if wanted && self.hearing.is_none() {
+            let next = self.last.map_or(i64::MIN, |p| p.wall_us.saturating_add(1));
+            self.hearing = Some(Hearing::from(next.max(self.played_from)));
+        }
+    }
+    /// The sound that goes out before the picture at `pts`.
+    fn sounds_before(&mut self, pts: i64) -> Vec<Heard> {
+        let range = (self.cursors.get(self.active))
+            .and_then(Option::as_ref)
+            .map(Cursor::range);
+        match (&mut self.hearing, range) {
+            (Some(hearing), Some(range)) if pts >= self.played_from => {
+                let end = self.interval.end;
+                hearing.before((self.active, range), end, self.follow, pts)
+            }
+            _ => vec![],
+        }
     }
     fn range(&self, i: usize) -> Result<&RecordingRange> {
         self.cursors
@@ -547,6 +720,7 @@ impl Catalog {
             self.active = i;
             let live_edge = open && self.newest(p)?;
             return Ok(Some(Delivery {
+                sounds: vec![],
                 ended: false,
                 unit,
                 reset: true,
@@ -575,6 +749,7 @@ impl Catalog {
                     self.last = Some(pos);
                     let live_edge = open && self.newest(pos)?;
                     return Ok(Some(Delivery {
+                        sounds: self.sounds_before(pos.wall_us),
                         ended: false,
                         unit,
                         reset: std::mem::take(&mut self.reset),
@@ -607,6 +782,8 @@ impl Catalog {
     }
 }
 pub(super) struct Delivery {
+    /// The sound that goes out before it.
+    pub sounds: Vec<Heard>,
     pub ended: bool,
     pub unit: AccessUnit,
     pub reset: bool,
@@ -683,6 +860,14 @@ pub(super) struct Archive {
     pub scrub: bool,
     /// The running command plays key pictures only (a rate above 4×).
     pub key_only: bool,
+    /// The running command plays at exactly 1×, the only speed with sound.
+    normal_speed: bool,
+    /// The lane's sound, while it asks for it and its caller may hear the camera.
+    pub sound: Option<super::sound::RecordedSound>,
+    /// It was turned on since the last read.
+    heard_anew: bool,
+    /// The number of its last record of sound, kept while it is off.
+    sound_sequence: u64,
     pub pending: Option<(sw_api::Uint, Action)>,
     /// The binding follows recording.
     follow: bool,
@@ -729,6 +914,10 @@ impl Archive {
             progress: tokio::time::Instant::now(),
             scrub: false,
             key_only: false,
+            normal_speed: false,
+            sound: None,
+            heard_anew: false,
+            sound_sequence: 0,
             pending: None,
             follow,
             wake: None,
@@ -749,6 +938,13 @@ impl Archive {
             action,
             Action::Play {
                 rate_quarters: 17..,
+                ..
+            }
+        );
+        let normal_speed = matches!(
+            action,
+            Action::Play {
+                rate_quarters: 4,
                 ..
             }
         );
@@ -774,10 +970,23 @@ impl Archive {
         self.credit = u16::from(scrub);
         self.scrub = scrub;
         self.key_only = key_only;
+        self.normal_speed = normal_speed && !plan.once;
         self.progress = tokio::time::Instant::now();
         self.wake = None;
         self.sent = None;
         Ok(plan)
+    }
+    /// Takes its sound up, or leaves it: the last word of it then, if it had any.
+    pub fn listen(&mut self, on: bool) -> Option<sw_wire::Sound> {
+        let left = self.sound.take();
+        if let Some(left) = &left {
+            self.sound_sequence = left.sequence();
+        }
+        if on {
+            self.sound = Some(super::sound::RecordedSound::after(self.sound_sequence));
+            self.heard_anew = true;
+        }
+        left.map(|left| left.end())
     }
     /// Read as many pictures as the lane's credit allows in one hop to the footage threads, stopping after a one-shot
     /// command's target, at the end of the interval, at a failure or at `BATCH_BYTES`.
@@ -785,6 +994,8 @@ impl Archive {
         let state = self.state.clone();
         let (credit, target) = (usize::from(self.credit), self.target);
         let (follow, readers, key) = (self.follow, self.readers.clone(), self.key.clone());
+        let hear = self.normal_speed && self.sound.is_some();
+        let anew = std::mem::take(&mut self.heard_anew);
         // A following lane that has found nothing for a while asks whether its stream still records (the idle rule).
         let probe = follow && self.progress.elapsed() >= RECHECK;
         let result = self
@@ -793,6 +1004,7 @@ impl Archive {
                 let mut guard = state.lock().map_err(|_| Error::Unavailable)?;
                 let catalog = guard.as_mut().ok_or(Error::Unavailable)?;
                 catalog.fresh = false;
+                catalog.hear(hear, anew);
                 let mut items: Vec<Delivery> = Vec::new();
                 let mut bytes = 0;
                 let end = loop {

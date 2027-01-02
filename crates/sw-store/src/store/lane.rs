@@ -11,19 +11,33 @@ struct Backlog {
     events: std::collections::VecDeque<(Instant, Event)>,
     bytes: usize,
     wait_key: bool,
+    /// The time of the picture the worker has taken and isn't done with.
+    writing: Option<(i64, i64)>,
 
     closed: bool,
     commit_on_close: bool,
 }
 #[derive(Default)]
 pub struct Lane {
+    pub(super) name: Arc<str>,
+    pub sound: SoundLane,
     overflows: Arc<std::sync::atomic::AtomicU64>,
     queue: std::sync::Mutex<Backlog>,
     ready: std::sync::Condvar,
 }
+/// When a picture is, from its start to its end.
+fn shown(f: &Frame) -> (i64, i64) {
+    (f.wall, f.wall + i64::from(f.nominal) * 100 / 9)
+}
 impl Lane {
-    pub fn new(overflows: Arc<std::sync::atomic::AtomicU64>) -> Self {
+    pub fn new(
+        name: Arc<str>,
+        overflows: Arc<std::sync::atomic::AtomicU64>,
+        works: Arc<SoundWorks>,
+    ) -> Self {
         Self {
+            name,
+            sound: SoundLane::new(works),
             overflows,
             ..Default::default()
         }
@@ -63,6 +77,35 @@ impl Lane {
         self.ready.notify_one();
         Ok(())
     }
+    /// The archive name of its camera.
+    pub(super) fn camera(&self) -> &str {
+        self.name.split('/').next().unwrap_or_default()
+    }
+    /// Lets go of waiting sound from before `wall`, but for what belongs to pictures already given. Those may still be in the
+    /// queue, which nothing of this is ever put into.
+    pub fn forget_sound(&self, wall: i64) {
+        let given = {
+            let Ok(q) = self.queue.lock() else { return };
+            let frames = q.events.iter().filter_map(|(_, e)| match e {
+                Event::Frame(_, f) => Some(shown(f)),
+                _ => None,
+            });
+            (frames.chain(q.writing)).reduce(|a, b| (a.0.min(b.0), a.1.max(b.1)))
+        };
+        self.sound.forget(wall, given);
+    }
+    /// How many things wait for the pictures' worker.
+    #[cfg(test)]
+    pub fn queued(&self) -> usize {
+        self.queue.lock().unwrap().events.len()
+    }
+    /// Whether pictures have waited this long for the drive.
+    pub(super) fn behind(&self, limit: Duration) -> bool {
+        let Ok(q) = self.queue.lock() else {
+            return true;
+        };
+        q.events.front().is_some_and(|(t, _)| t.elapsed() > limit)
+    }
     pub(super) fn drain(&self) {
         if let Ok(mut q) = self.queue.lock() {
             q.commit_on_close = true;
@@ -77,6 +120,15 @@ impl Lane {
         }
     }
     pub fn run(&self, core: &std::sync::Mutex<Store>) -> Result<()> {
+        // However this ends, the stream's sound ends with it.
+        struct Ends<'a>(&'a SoundLane);
+        impl Drop for Ends<'_> {
+            fn drop(&mut self) {
+                self.0.follow(None, false);
+                self.0.close();
+            }
+        }
+        let _ends = Ends(&self.sound);
         let mut segment: Option<Segment> = None;
         let mut access = Access(core);
         // The stream counts as recording while its worker holds an open segment.
@@ -99,10 +151,11 @@ impl Lane {
         };
         let commit = loop {
             let event = {
-                let q = self
+                let mut q = self
                     .queue
                     .lock()
                     .map_err(|_| Error::State("queue poisoned"))?;
+                q.writing = None;
                 let (mut q, _) = self
                     .ready
                     .wait_timeout_while(q, Duration::from_millis(250), |q| {
@@ -112,6 +165,7 @@ impl Lane {
                 if let Some((_, e)) = q.events.pop_front() {
                     if let Event::Frame(_, f) = &e {
                         q.bytes -= sw_media::access_unit_bytes(f.data.len());
+                        q.writing = Some(shown(f));
                     }
                     e
                 } else if q.closed {
@@ -120,7 +174,10 @@ impl Lane {
                     Event::Maintenance
                 }
             };
-            if let Err(error) = access.event(&mut segment, event) {
+            let picture = matches!(event, Event::Frame(..));
+            let result = access.event(&mut segment, event);
+            self.sound.follow(segment.as_ref(), picture);
+            if let Err(error) = result {
                 eprintln!("stream storage: {error}");
                 access.with(|core| {
                     core.stats.storage_errors += 1;

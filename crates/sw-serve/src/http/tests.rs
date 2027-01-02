@@ -240,6 +240,7 @@ impl Harness {
                             role: ApiRole::Viewer,
                             grants: grants.clone(),
                             can_switch_mode: None,
+                            may_send_links: None,
                         },
                     )?;
                     let receipt = Receipt {
@@ -1176,6 +1177,7 @@ async fn info_advertises_analysis_v1_only_while_available() {
         "notifications.apple.pictures.v1",
         "notifications.mqtt.v1",
         "media.sound",
+        "media.sound.recorded",
         "cameras.sound_levels",
         "media.connections",
         "camera.talk",
@@ -1209,6 +1211,7 @@ async fn info_advertises_analysis_v1_only_while_available() {
         "notifications.apple.pictures.v1",
         "notifications.mqtt.v1",
         "media.sound",
+        "media.sound.recorded",
         "cameras.sound_levels",
         "media.connections",
         "camera.talk",

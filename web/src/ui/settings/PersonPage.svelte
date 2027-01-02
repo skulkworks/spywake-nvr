@@ -11,6 +11,7 @@
   import { get } from 'svelte/store';
   import type { Role, User } from '../../lib/sw/api';
   import { describe, versionTag } from '../../lib/sw/control';
+  import { CAN_SEND_HELP, CAN_SEND_TITLE, CLIP_LINKS_CAPABILITY } from '../clip-links';
   import { plainEscape, plainKey } from '../keys';
   import { navigate } from '../router';
   import { useSession } from '../session-context';
@@ -24,7 +25,7 @@
   import PairingSheet from './PairingSheet.svelte';
   import {
     devicesOf, figuresOf, grantConflictLine, grantLineFor, nameChange, NO_ADMIN_DEVICE, otherAdminSignedIn, PEOPLE_REFUSALS, putUserBody,
-    readFigures, removeWords, rightChange, rightsOf, rightsWords, roleChange, ROLE_NAMES, sameFigures, saveRow, sortDevices, sortPeople,
+    readFigures, removeWords, rightChange, rightsOf, rightsWords, roleChange, ROLE_NAMES, sameFigures, saveRow, sendLinksChange, sendLinksSay, sortDevices, sortPeople,
     switchModeChange, switchModeSay, userFields, type Figures, type GrantBox, type Rights,
   } from './people';
   import type { Section } from './sections';
@@ -437,6 +438,19 @@
               }} /></label>
           {/snippet}
         </SettingsRow>
+        {#if $recorder?.info.capabilities.includes(CLIP_LINKS_CAPABILITY)}
+          <SettingsRow id="person-can-send-links" title={CAN_SEND_TITLE} line={lines.get('send-links') ?? null} onlineaction={() => again('send-links')}
+            help={person.role === 'admin' ? 'Admins always can.' : CAN_SEND_HELP}>
+            {#snippet control()}
+              <label class="nf-switch-hit"><input type="checkbox" role="switch" class="nf-switch" aria-label={CAN_SEND_TITLE} data-person-can-send-links
+                checked={person?.role === 'admin' || Boolean(person?.may_send_links)} disabled={!writable || person?.role === 'admin'}
+                onchange={(event) => {
+                  const box = event.currentTarget;
+                  if (!save('send-links', { change: sendLinksChange(box.checked), say: sendLinksSay, setting: CAN_SEND_TITLE })) box.checked = !box.checked;
+                }} /></label>
+            {/snippet}
+          </SettingsRow>
+        {/if}
       </SettingsGroup>
 
       <SettingsGroup title="{person.name}’s devices" name="person-devices">

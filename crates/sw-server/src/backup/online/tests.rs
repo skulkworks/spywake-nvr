@@ -24,6 +24,8 @@ const S: i64 = 1_000_000;
 /// Ten pictures a second, a whole one every second.
 const PICTURE_US: i64 = 100_000;
 const WHOLE: i64 = 10;
+/// What a block of sound has in it, before its number.
+const SOUND: i64 = 1 << 60;
 
 /// A server's data with a camera that records, and an event store.
 struct Bench {
@@ -35,6 +37,9 @@ struct Bench {
     run: sw_analysis_store::RunId,
     home: Arc<Home>,
     key: Identity,
+    format: Arc<sw_media::SoundFormat>,
+    /// Whether the camera gives sound.
+    heard: bool,
 }
 
 fn parameters() -> Arc<Parameters> {
@@ -92,6 +97,13 @@ impl Bench {
             store,
             run,
             key: Identity::new().unwrap(),
+            format: Arc::new(sw_media::SoundFormat {
+                codec: sw_media::SoundCodec::Opus,
+                rate: 48_000,
+                channels: 1,
+                config: Bytes::new(),
+            }),
+            heard: false,
             dir,
         }
     }
@@ -115,8 +127,23 @@ impl Bench {
                         data: data.into(),
                     })
                     .unwrap();
+                if self.heard {
+                    self.sound(n).for_each(|block| writer.sound(block));
+                }
             }
         }
+    }
+
+    /// The five blocks of sound beside a picture, 20 ms in each, which has its number in it.
+    fn sound(&self, picture: i64) -> impl Iterator<Item = sw_media::SoundUnit> + use<> {
+        let format = self.format.clone();
+        (picture * 5..picture * 5 + 5).map(move |n| sw_media::SoundUnit {
+            data: (SOUND + n).to_be_bytes().to_vec().into(),
+            format: format.clone(),
+            wall_us: n * 20_000 + 3_000,
+            duration_us: 20_000,
+            sequence: n.unsigned_abs(),
+        })
     }
 
     fn recorded_to(&self, end_us: i64) {
@@ -124,7 +151,11 @@ impl Bench {
         let key = StreamKey::new("gate", StreamKind::Main).unwrap();
         for _ in 0..500 {
             let there = reader.coverage(&key, 0, i64::MAX).unwrap();
-            if there.last().is_some_and(|(_, end)| *end >= end_us) {
+            let heard = reader.sound_coverage(&key, 0, i64::MAX, S).unwrap();
+            let done =
+                |there: &[(i64, i64)], end_us| there.last().is_some_and(|(_, end)| *end >= end_us);
+            // The last second of sound is written later.
+            if done(&there, end_us) && (!self.heard || done(&heard, end_us - 2 * S)) {
                 return;
             }
             std::thread::sleep(Duration::from_millis(10));
@@ -181,8 +212,8 @@ impl Bench {
         }
     }
 
-    /// The pictures of each video that comes back, by their numbers.
-    fn back(&self, store: &Target) -> Vec<Vec<i64>> {
+    /// The pictures and the blocks of sound of each video that comes back.
+    fn back_with_sound(&self, store: &Target) -> Vec<Film> {
         let out = tempfile::tempdir().unwrap();
         let runtime = tokio::runtime::Builder::new_current_thread()
             .enable_all()
@@ -205,22 +236,36 @@ impl Bench {
             (&said["camera"], &said["complete"]),
             (&json!("Gate"), &json!(true))
         );
+        let names = std::fs::read_dir(&folder).unwrap();
+        let names = names.map(|f| f.unwrap().file_name().into_string().unwrap());
+        let videos: Vec<_> = names.filter(|name| name.ends_with(".mp4")).collect();
+        assert!(videos.len() <= 2, "one of each: {videos:?}");
         ["video.mp4", "video-small.mp4"]
             .iter()
             .filter_map(|name| std::fs::read(folder.join(name)).ok())
             .map(|mp4| {
                 let number = |at| i64::from_be_bytes(mp4[at..at + 8].try_into().unwrap());
-                let numbers: Vec<i64> = mp4
-                    .windows(4)
-                    .enumerate()
-                    .filter(|(_, w)| *w == b"mdat")
-                    .map(|(at, _)| number(at + 4))
-                    .collect();
-                numbers
+                let (mut pictures, mut sound) = (vec![], vec![]);
+                let boxes = mp4.windows(4).enumerate().filter(|(_, w)| *w == b"mdat");
+                for (at, _) in boxes {
+                    let size = u32::from_be_bytes(mp4[at - 4..at].try_into().unwrap()) as usize;
+                    match number(at + 4) {
+                        n if n < SOUND => pictures.push(n),
+                        _ => sound.extend(
+                            (at + 4..at - 4 + size)
+                                .step_by(8)
+                                .map(|at| number(at) - SOUND),
+                        ),
+                    }
+                }
+                (pictures, sound)
             })
             .collect()
     }
 }
+
+/// A video's pictures and its blocks of sound, by their numbers.
+type Film = (Vec<i64>, Vec<i64>);
 
 /// A process that sends, in a thread.
 fn process<'a>() -> io::Result<Box<dyn Link + 'a>> {
@@ -238,6 +283,7 @@ fn run(sender: &mut Sender<'_>, goal: &Goal, home: &Home) -> Result<(), Fault> {
 #[test]
 fn a_break_in_the_middle_leaves_no_picture_out_and_small_things_go_first() {
     let mut bench = Bench::new();
+    bench.heard = true;
     // An hour ago: 20 s with 8 MB of full video, so it takes several parts.
     let zero = (sw_ingest::wall_clock_us() / S - 3600) * 10;
     bench.record(zero..zero + 250, [1_000, 40_000]);
@@ -299,8 +345,19 @@ fn a_break_in_the_middle_leaves_no_picture_out_and_small_things_go_first() {
     assert_eq!(order[0], "details-1.json.age");
     assert_eq!(order.last().unwrap(), "details-2.json.age");
     // From the whole picture before the event's start to its end.
-    let wanted: Vec<i64> = (zero + 20..zero + 223).collect();
-    assert_eq!(bench.back(&target), [wanted.clone(), wanted]);
+    let pictures: Vec<i64> = (zero + 20..zero + 223).collect();
+    // And every block of sound beside them once. Parts hold Opus in places of 120 ms, so the last one that isn't full is
+    // left out.
+    let blocks = 203 * 5 / 6 * 6;
+    let sound: Vec<i64> = ((zero + 20) * 5..).take(blocks).collect();
+    let back = bench.back_with_sound(&target);
+    assert_eq!(back.len(), 2);
+    for (got, heard) in back {
+        assert_eq!(got, pictures);
+        let ends = |v: &[i64]| (v.first().copied(), v.last().copied(), v.len());
+        assert_eq!(ends(&heard), ends(&sound));
+        assert_eq!(heard, sound);
+    }
 }
 
 #[test]
@@ -311,6 +368,14 @@ fn an_event_is_away_while_it_still_goes_on() {
     let goal = bench.goal(&target);
     let watched = Watched::alone(Order::Online(Box::new(goal.clone())), home.clone());
     let zero = sw_ingest::wall_clock_us() / PICTURE_US;
+    // It had sound before. That of the event's first pictures comes after them.
+    bench.heard = true;
+    bench.record(zero - 635..zero - 600, [1_000, 10_000]);
+    bench.recorded_to((zero - 600) * PICTURE_US);
+    bench
+        .writers
+        .iter()
+        .for_each(|w| w.discontinuity().unwrap());
     bench.record(zero - 35..zero, [1_000, 10_000]);
     let start = (zero - 22) * PICTURE_US;
     let id = Uuid::new_v4();
@@ -346,18 +411,27 @@ fn an_event_is_away_while_it_still_goes_on() {
     let end = (zero + 40) * PICTURE_US;
     turn(&bench, zero + 45);
     bench.event(id, start, Some(end));
-    turn(&bench, zero + 48);
-    run(&mut sender, &goal, &bench.home).unwrap();
+    // The camera goes on, and its last sound comes a moment after its pictures.
+    for until in (zero + 48..zero + 100).step_by(5) {
+        turn(&bench, until);
+        if queue.figures("cloud", 2).unwrap().stored == 1 {
+            break;
+        }
+    }
     assert_eq!(queue.figures("cloud", 2).unwrap().stored, 1);
     // This store takes no locks: the copy is there, and it is known that nothing holds it.
     assert_eq!(queue.unlocked("cloud").unwrap(), 1);
     assert_eq!(queue.found("cloud").unwrap().unwrap().lock, Lock::None);
     let first = (zero - 22).div_euclid(WHOLE) * WHOLE;
-    for numbers in bench.back(&target) {
+    for (numbers, sound) in bench.back_with_sound(&target) {
         // Every picture once, to the end; a part cut just before the event ended may go on past it.
         let last = *numbers.last().unwrap();
         assert_eq!(numbers, (first..=last).collect::<Vec<_>>());
         assert!((zero + 39..zero + 50).contains(&last));
+        // And every block of its sound once, but for what comes too close to the end.
+        let end = *sound.last().unwrap();
+        assert_eq!(sound, (first * 5..=end).collect::<Vec<_>>());
+        assert!((zero + 39) * 5 <= end, "{end} for {last}");
     }
 }
 
@@ -559,4 +633,92 @@ fn steps_that_were_waiting_dont_hold_up_what_matters() {
     helper::send(&mut theirs, &Say::Done(1, Err((&Fault::NeedsKey).into()))).unwrap();
     sender.link = Some(Box::new(ours));
     assert!(matches!(sender.newest().unwrap(), Say::Done(1, _)));
+}
+
+#[test]
+fn a_part_waits_for_its_sound_only_while_there_is_any() {
+    let now = 100 * S;
+    assert_eq!(heard_until(&[], now), None);
+    assert_eq!(heard_until(&[(0, 98 * S)], now), Some(98 * S));
+    assert_eq!(heard_until(&[(0, 50 * S), (60 * S, 89 * S)], now), None);
+}
+
+#[test]
+fn a_copy_in_a_folder_has_sound_unless_it_was_turned_off() {
+    use sw_backup::{Ready, Source};
+    let mut bench = Bench::new();
+    bench.heard = true;
+    bench.record(0..100, [1_000, 1_000]);
+    bench.recorded_to(100 * PICTURE_US);
+    let event = bench.event(Uuid::new_v4(), S, Some(8 * S));
+    let mut queue = bench.queue();
+    queue.add("disk", &[event], 1).unwrap();
+    let copy = queue.next("disk", i64::MAX).unwrap().unwrap();
+    let order = Order::Online(Box::new(
+        bench.goal(&FakeStore::open(Shelf::default()).unwrap().target()),
+    ));
+    let watched = Watched::alone(order, bench.home.clone());
+    let size = |home: &Home| {
+        let mut reader = Reader {
+            home,
+            recorder: &bench.recorder,
+            watched: &watched,
+        };
+        match reader.prepare(&copy).unwrap() {
+            Ready::Copy(prepared) => prepared.bytes,
+            _ => panic!("gone"),
+        }
+    };
+    let mut quiet = Home::of_gate(&bench.home.store, &bench.home.images);
+    quiet.sound = false;
+    // 50 blocks a second of 8 bytes, each with 12 more in its fragment's list.
+    assert!(size(&bench.home) > size(&quiet) + 7 * 50 * 20);
+}
+
+#[test]
+fn sound_counts_toward_the_length_of_a_part() {
+    let mut bench = Bench::new();
+    // Ten minutes of next to no picture, whose G.711 is 14 kB a second as FLAC.
+    let pictures = 0..6_000;
+    bench.record(pictures.clone(), [100, 100]);
+    bench.recorded_to(6_000 * PICTURE_US);
+    let event = bench.event(Uuid::new_v4(), 0, Some(599 * S));
+    let format = Arc::new(sw_media::SoundFormat {
+        codec: sw_media::SoundCodec::Ulaw,
+        rate: 8_000,
+        channels: 1,
+        config: Bytes::new(),
+    });
+    let block = |n: i64| sw_media::SoundUnit {
+        data: vec![9; 800].into(),
+        format: format.clone(),
+        wall_us: n * PICTURE_US,
+        duration_us: 100_000,
+        sequence: n.unsigned_abs(),
+    };
+    let key = StreamKey::new("gate", StreamKind::Main).unwrap();
+    let root = bench.dir.path().join("footage");
+    sw_store::fake_sound(&root, &key, pictures.map(block).collect(), vec![]);
+
+    let mut queue = bench.queue();
+    queue.add_online("cloud", &[(event, false)], 1).unwrap();
+    let copy = queue.next("cloud", i64::MAX).unwrap().unwrap().id;
+    let goal = bench.goal(&FakeStore::open(Shelf::default()).unwrap().target());
+    let watched = Watched::alone(Order::Online(Box::new(goal)), bench.home.clone());
+    let reader = Reader {
+        home: &bench.home,
+        recorder: &bench.recorder,
+        watched: &watched,
+    };
+    let sending = queue.sending("cloud", copy).unwrap().unwrap();
+    let (mut before, mut bodies): (Vec<Part>, Vec<Vec<u8>>) = (vec![], vec![]);
+    let now = sw_ingest::wall_clock_us();
+    while let Cut::Part(new, body) = cut(&reader, &sending, Kind::Full, &before, now).unwrap() {
+        assert!(body.len() as u64 <= PART, "{}", body.len());
+        before.push(queue.list(copy, "here", Kind::Full, &new, now).unwrap());
+        bodies.push(body);
+    }
+    assert!((3..6).contains(&bodies.len()), "{}", bodies.len());
+    let videos = mp4::join(&bodies).unwrap();
+    assert_eq!(videos.len(), 1);
 }

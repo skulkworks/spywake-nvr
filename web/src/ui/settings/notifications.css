@@ -191,6 +191,12 @@
   cursor: pointer;
 }
 
+.nf-seg-option:has(input:disabled),
+.nf-seg-option input:disabled {
+  color: var(--sw-text-3);
+  cursor: default;
+}
+
 .nf-seg-option:has(input:checked) {
   background: var(--sw-control-hover);
   color: var(--sw-text);

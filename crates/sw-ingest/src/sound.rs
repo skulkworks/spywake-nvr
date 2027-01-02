@@ -1,5 +1,6 @@
 //! The sound beside a stream's pictures: whether it is asked for, what became of it, its place on the pictures' clock and
-//! its own small bus. Nothing here is on the pictures' way: sound never enters the packet bus, the recorder or a file.
+//! its own small bus. Nothing here is on the pictures' way: sound never enters the packet bus, and a recorder that keeps it
+//! listens to this one as anybody else does.
 use bytes::Bytes;
 use serde::Serialize;
 use std::{
@@ -9,56 +10,18 @@ use std::{
     },
     time::{Duration, Instant},
 };
+use sw_media::{SoundCodec, SoundFormat, SoundUnit};
 use tokio::sync::{broadcast, watch};
 
-/// The kinds of sound taken from a camera, passed on as they come.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum SoundCodec {
-    /// AAC-LC access units without framing.
-    Aac,
-    /// G.711 µ-law.
-    Ulaw,
-    /// G.711 A-law.
-    Alaw,
-    /// Opus packets.
-    Opus,
-}
-impl SoundCodec {
-    pub(crate) fn of(encoding: &str) -> Option<Self> {
-        Some(match encoding {
-            "mpeg4-generic" => Self::Aac,
-            "pcmu" => Self::Ulaw,
-            "pcma" => Self::Alaw,
-            "opus" => Self::Opus,
-            _ => return None,
-        })
-    }
-}
-/// What a decoder needs to know, shared by the blocks it is for.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct SoundFormat {
-    /// Codec.
-    pub codec: SoundCodec,
-    /// Samples a second.
-    pub rate: u32,
-    /// Channels, 1 or 2.
-    pub channels: u8,
-    /// AAC's AudioSpecificConfig, otherwise empty.
-    pub config: Bytes,
-}
-/// One block of sound. Cloning shares its bytes.
-#[derive(Clone, Debug)]
-pub struct SoundUnit {
-    /// The bytes the camera sent.
-    pub data: Bytes,
-    /// Its format.
-    pub format: Arc<SoundFormat>,
-    /// When its first sample was heard, on the clock of the stream's pictures.
-    pub wall_us: i64,
-    /// How long it lasts.
-    pub duration_us: u32,
-    /// Monotonic per stream, across reconnects. Packets lost on the way leave a gap in it.
-    pub sequence: u64,
+/// The codec of an RTP encoding's name, or None for one that isn't passed on.
+pub(crate) fn codec_of(encoding: &str) -> Option<SoundCodec> {
+    Some(match encoding {
+        "mpeg4-generic" => SoundCodec::Aac,
+        "pcmu" => SoundCodec::Ulaw,
+        "pcma" => SoundCodec::Alaw,
+        "opus" => SoundCodec::Opus,
+        _ => return None,
+    })
 }
 /// What a listener receives.
 #[derive(Clone, Debug)]
@@ -260,7 +223,7 @@ fn label(s: &retina::client::Stream) -> String {
 }
 /// The format of a stream we can take: AAC only in its common kind (LC), one or two channels.
 pub(crate) fn format_of(s: &retina::client::Stream) -> Option<SoundFormat> {
-    let codec = SoundCodec::of(s.encoding_name())?;
+    let codec = codec_of(s.encoding_name())?;
     let Some(retina::codec::ParametersRef::Audio(p)) = s.parameters() else {
         return None;
     };

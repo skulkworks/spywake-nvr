@@ -31,11 +31,11 @@ export const LEVELS_HEADING = 'On the camera, for everyone';
 export const LEVELS_ASKING = 'Asking the camera…';
 export const OWN_VOLUME = 'Volume';
 
-/** What the panel holds for this person: how loud this device plays, where it has that of its own, then the camera's. No row, no arrow. */
-export function panelRows({ ownVolume, admin, capability, levels }: {
-  ownVolume: boolean; admin: boolean; capability: boolean; levels: SoundLevels | null;
+/** What the panel holds for this person: how loud this device plays, where it has that of its own, then live the camera's. No row, no arrow. */
+export function panelRows({ ownVolume, admin, capability, live = true, levels }: {
+  ownVolume: boolean; admin: boolean; capability: boolean; live?: boolean; levels: SoundLevels | null;
 }): readonly ('volume' | LevelKey)[] {
-  return [...(ownVolume ? ['volume' as const] : []), ...(admin && capability ? levelRows(levels).map((row) => row.key) : [])];
+  return [...(ownVolume ? ['volume' as const] : []), ...(admin && capability && live ? levelRows(levels).map((row) => row.key) : [])];
 }
 
 /**

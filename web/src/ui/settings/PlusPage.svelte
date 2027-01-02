@@ -8,6 +8,7 @@
   import { onDestroy } from 'svelte';
   import type { PlusAccess } from '../../lib/sw/api';
   import { describe, type Result } from '../../lib/sw/control';
+  import { CLIP_LINKS_CAPABILITY, PLUS_LINKS_HELP, PLUS_LINKS_TITLE } from '../clip-links';
   import { pageVisible } from '../page-visible';
   import { useSession } from '../session-context';
   import ConfirmSheet from './ConfirmSheet.svelte';
@@ -170,6 +171,9 @@
         </SettingsRow>
         {#if ownNameShown($ownName, $plusAccess) === 'names'}
           <SettingsRow id="plus-own-name" title={$ownName?.name === undefined ? OWN_NAME_TITLE : full($ownName.name)} help={nameHelp} href="/settings/server" />
+        {/if}
+        {#if $recorder?.info.capabilities.includes(CLIP_LINKS_CAPABILITY)}
+          <SettingsRow id="plus-links" title={PLUS_LINKS_TITLE} help={PLUS_LINKS_HELP} href="/settings/links" />
         {/if}
       </SettingsGroup>
     {/if}

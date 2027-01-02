@@ -29,6 +29,7 @@ fn running_public_routes_match_openapi() {
         include_str!("../../../sw-serve/src/http/plus.rs"),
         include_str!("../../../sw-serve/src/http/own_name.rs"),
         include_str!("../../../sw-serve/src/http/down_watch.rs"),
+        include_str!("../../../sw-serve/src/http/clip_links.rs"),
     ] {
         // Routes are registered with a literal or with a `const NAME: &str = "..."` path.
         let calls = source.split(".route(").skip(1);

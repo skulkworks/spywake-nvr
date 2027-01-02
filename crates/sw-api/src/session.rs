@@ -104,7 +104,8 @@ pub struct Lane {
     /// (connection.peer.v1). It changes nothing on any other connection.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub full_quality: bool,
-    /// Send the camera's sound beside its pictures, in records of kind 4 (media.sound). Live lanes only. The one member
+    /// Send the camera's sound beside its pictures, in records of kind 4 (media.sound; on a recorded lane
+    /// media.sound.recorded, and there only while it plays at 1×). The one member
     /// that may change on a lane that stays: its pictures go on untouched.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub sound: bool,

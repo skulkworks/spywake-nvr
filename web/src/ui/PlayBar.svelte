@@ -1,19 +1,25 @@
 <!--
-  The play bar over a camera's recorded picture while the timeline is off: play or pause, for
-  a clip with an end the time into it, its line and its length, and Go live. The rules are in play-bar.ts, and what each
-  control does is the camera screen's, the same as the timeline's own. The playhead is followed in here, frame by frame
+  The play bar over a camera's picture while the timeline is off: play or pause, for a clip with an end the time into it,
+  its line and its length, then Snapshot, Save, Send a link and Go live. Live it has those three buttons alone. What is in
+  it and when are in play-bar.ts, and what each control does is the camera screen's, the same as the timeline's own. The playhead is followed in here, frame by frame
   while it plays, so only the bar is drawn again as it moves.
 -->
 <script lang="ts">
-  import { untrack } from 'svelte';
+  import { tick, untrack } from 'svelte';
   import { goLiveLabel } from './camera-dock';
+  import type { SaveOffer } from './camera-save';
+  import { ICONS } from './grid-icons';
   import { passFocus } from './pass-focus';
-  import { BAR_CORNER_PX, BAR_HEIGHT_PX, BAR_INSET_PX, BAR_KEY_STEP_S, BAR_MAX_WIDTH_PX, BAR_TOUCH_HEIGHT_PX, BAR_WORDS, clipColour, clipPosition, clipTime, liveWordsFit, smoothUs, type Clip } from './play-bar';
+  import {
+    BAR_CORNER_PX, BAR_HEIGHT_PX, BAR_INSET_PX, BAR_KEY_STEP_S, BAR_MAX_WIDTH_PX, BAR_MIN_LINE_PX, BAR_TOUCH_HEIGHT_PX, BAR_WORDS, barGivesUp, clipColour, clipPosition, clipTime, smoothUs,
+    type BarPart, type Clip,
+  } from './play-bar';
+  import SaveMenu from './SaveMenu.svelte';
 
   interface Props {
     shown: boolean;
-    /** There is footage to play: without it Go live stands alone. */
-    playable: boolean;
+    /** What is in it (`barParts`). */
+    parts: readonly BarPart[];
     motion: 'fade' | 'none';
     touch: boolean;
     /** The event opened, while the playhead is in it. Without an end yet it has no line. */
@@ -25,13 +31,34 @@
     /** Play's speed: 1 is normal. */
     rate: number;
     goLiveCount: number;
+    /** What the Save menu offers, and Send a link beside it. */
+    saving: SaveOffer;
+    /** The Save menu is open. */
+    saveOpen: boolean;
+    /** A snapshot is under way. */
+    snapshotBusy: boolean;
+    /** Snapshot, with its button. */
+    onsnapshot: (from: HTMLElement) => void;
+    /** Esc with the Save menu open asks the screen first: true when it used the key. */
+    onescape: () => boolean;
     onplay: () => void;
     ongolive: () => void;
     /** The line under a drag, in seconds from the clip's start; `onsettle` as it is let go, or a key moves it. */
     onscrub: (seconds: number) => void;
     onsettle: (seconds: number) => void;
   }
-  let { shown, playable, motion, touch, clip, ended, playheadUs, playing, rate, goLiveCount, onplay, ongolive, onscrub, onsettle }: Props = $props();
+  let {
+    shown, parts, motion, touch, clip, ended, playheadUs, playing, rate, goLiveCount, saving, saveOpen = $bindable(), snapshotBusy, onsnapshot, onescape, onplay, ongolive, onscrub, onsettle,
+  }: Props = $props();
+
+  let saveMenu: ReturnType<typeof SaveMenu> | undefined = $state();
+  /** E: the Save menu. */
+  export const openSave = (): void => saveMenu?.openSave();
+  /** A key pressed with the Save menu open and the focus outside it. False when it isn't open. */
+  export const menuKey = (event: KeyboardEvent): boolean => saveMenu?.menuKey(event) ?? false;
+
+  /** A bar with no more room than this has less between its parts. */
+  const TIGHT_PX = 420;
 
   const length = $derived(clip && clip.endUs !== null ? (clip.endUs - clip.startUs) / 1_000_000 : null);
   let drag = $state<{ id: number; seconds: number; playing: boolean } | null>(null);
@@ -59,11 +86,49 @@
   // The line moves with every frame, what is written and read out once a second.
   const written = $derived(Math.floor(position.elapsed));
 
-  // Go live gives up its words, and the 6 px beside them, before the line gets too short.
-  let lineWidth = $state(0);
+  // Short of room it gives up what `BAR_GIVES_UP` names, in that order, before the line gets too short or, without one,
+  // before it reaches the picture's other side.
+  let bar: HTMLElement | undefined = $state();
+  let room = $state(0);
   let wordsWidth = $state(0);
-  let words = $state(true);
-  $effect(() => { words = length === null || lineWidth === 0 || liveWordsFit(lineWidth, wordsWidth + 6, words); });
+  let given = $state(0);
+  /** A phone's width: less between its parts. */
+  const tight = $derived(room > 0 && room <= TIGHT_PX);
+  $effect(() => {
+    void [room, parts, length, goLiveCount, touch, tight, wordsWidth];
+    // Measured once all of that is drawn.
+    void tick().then(fit);
+  });
+  function fit() {
+    if (!bar || room === 0) return;
+    const has = (part: BarPart) => parts.includes(part);
+    const px = (value: string) => parseFloat(value) || 0;
+    const wide = (each: Element) => {
+      const { marginLeft, marginRight } = getComputedStyle(each);
+      return (each as HTMLElement).offsetWidth + px(marginLeft) + px(marginRight);
+    };
+    const css = getComputedStyle(bar), gap = px(css.columnGap);
+    // What every part needs, whether it is there at the moment or not: what has gone is as wide as its neighbours.
+    const one = (selector: string) => bar!.querySelector(selector);
+    const save = one('[data-save]'), time = one('[data-bar-time]'), line = one('[data-bar-line]'), live = one('[data-picture-go-live]');
+    const button = has('save') && save ? wide(save) + gap : 0;
+    const gains = { words: 0, link: has('link') ? button : 0, snapshot: has('snapshot') ? button : 0, length: time ? (time as HTMLElement).offsetWidth + gap : 0 };
+    let used = px(css.paddingLeft) + px(css.paddingRight) + 2 * bar.clientLeft - gap + button;
+    for (const each of [one('[data-bar-play]'), time]) if (each) used += wide(each) + gap;
+    if (line) used += wide(line) - (line as HTMLElement).offsetWidth + gap;
+    if (live) {
+      const own = getComputedStyle(live), between = px(own.columnGap), rest = [...live.children].filter((each) => !each.matches('[data-live-words]'));
+      const without = rest.reduce((sum, each) => sum + wide(each) + between, px(own.paddingLeft) + px(own.paddingRight) - between);
+      const least = Math.max(without, px(own.minWidth));
+      gains.words = without + between + wordsWidth - least;
+      used += least + gap;
+    }
+    const all = gains.words + gains.link + gains.snapshot + gains.length;
+    // Without a line there is only the picture's width to keep to.
+    given = barGivesUp(Math.min(room, line ? BAR_MAX_WIDTH_PX : Infinity) - used - all + (line ? 0 : BAR_MIN_LINE_PX), gains);
+  }
+  const words = $derived(given < 1);
+  const inBar = (part: BarPart) => parts.includes(part) && !(part === 'link' && given >= 2) && !(part === 'snapshot' && given >= 3) && !(part === 'length' && given >= 4);
 
   function secondsAt(event: PointerEvent): number {
     const box = (event.currentTarget as HTMLElement).getBoundingClientRect();
@@ -107,10 +172,14 @@
   }
 </script>
 
+<!-- How wide the bar can be. -->
+<span class="room" aria-hidden="true" style:--bar-inset="{BAR_INSET_PX}px" bind:clientWidth={room}></span>
 <div
+  bind:this={bar}
   class="play-bar"
   class:clip={length !== null}
   class:touch
+  class:tight
   class:hidden={!shown}
   data-motion={motion}
   data-play-bar={shown ? 'shown' : 'hidden'}
@@ -120,7 +189,7 @@
   style:--bar-corner="{BAR_CORNER_PX}px"
   style:--bar-max="{BAR_MAX_WIDTH_PX}px"
 >
-  {#if playable}
+  {#if inBar('play')}
     <button type="button" class="btn play" data-bar-play={plays ? 'pause' : 'play'} aria-label={plays ? BAR_WORDS.pause : ended ? BAR_WORDS.again : BAR_WORDS.play}
       title="{ended && !plays ? BAR_WORDS.again : 'Play or pause'} (Space)" use:passFocus={['[data-camera-dock] [data-play]', '[data-timeline-button]']} onclick={onplay}>
       {#if plays}
@@ -130,8 +199,8 @@
       {/if}
     </button>
   {/if}
-  {#if clip && length !== null}
-    <span class="time at" style:min-width="{clipTime(length).length}ch" data-bar-time>{clipTime(written)}</span>
+  {#if clip && length !== null && inBar('line')}
+    <span class="time at" style:--figures="{clipTime(length).length}ch" data-bar-time>{clipTime(written)}</span>
     <div
       class="line"
       role="slider"
@@ -142,7 +211,6 @@
       aria-valuenow={written}
       aria-valuetext={clipPosition(written, length).value}
       data-bar-line
-      bind:clientWidth={lineWidth}
       style:--at={position.fraction}
       style:--clip-colour={clipColour(clip.classes)}
       use:passFocus={['[data-camera-dock] [data-track-slider]', '[data-bar-play]', '[data-timeline-button]']}
@@ -154,14 +222,45 @@
       onlostpointercapture={onEnd}
       onkeydown={onKey}
     ><span class="rail"><span class="done"></span></span><span class="knob"></span></div>
-    <span class="time" data-bar-length>{clipTime(length)}</span>
+    {#if inBar('length')}<span class="time" data-bar-length>{clipTime(length)}</span>{/if}
   {/if}
-  <button type="button" class="btn go-live" data-picture-go-live use:passFocus={['[data-timeline-button]']} title="Go live (G)" aria-label={goLiveLabel(goLiveCount)} onclick={ongolive}>
-    <span class="dot" aria-hidden="true"></span><span class="words" class:away={!words} bind:offsetWidth={wordsWidth}>{BAR_WORDS.live}</span>{#if goLiveCount > 0}<span class="badge" data-go-live-badge><span class="sep">{' · '}</span>{goLiveCount}</span>{/if}
-  </button>
+  {#if inBar('snapshot')}
+    <button type="button" class="btn tool" data-snapshot aria-label={BAR_WORDS.snapshot} title="Snapshot of the picture on screen (S)" use:passFocus={['[data-camera-dock] [data-snapshot]', '[data-play-bar] [data-save]', '[data-timeline-button]']}
+      disabled={!saving.canSnapshot} aria-busy={snapshotBusy} onclick={(event) => onsnapshot(event.currentTarget)}>
+      <svg class="ic drawn" viewBox="0 0 20 20" aria-hidden="true"><path d={ICONS.snapshot} /></svg>
+    </button>
+  {/if}
+  {#if inBar('save')}
+    <SaveMenu bind:this={saveMenu} bind:open={saveOpen} {saving} off={false} within={bar} {onescape}>
+      {#snippet button(attributes)}
+        <button type="button" class="btn tool" {...attributes} use:passFocus={['[data-camera-dock] [data-save]', '[data-timeline-button]']}>
+          <svg class="ic drawn" viewBox="0 0 20 20" aria-hidden="true"><path d={ICONS.save} /></svg>
+        </button>
+      {/snippet}
+    </SaveMenu>
+  {/if}
+  {#if inBar('link')}
+    <button type="button" class="btn tool" data-send-clip aria-label={BAR_WORDS.link} title={BAR_WORDS.link} use:passFocus={['[data-save]', '[data-timeline-button]']} onclick={() => saving.onsendlink?.()}>
+      <svg class="ic drawn" viewBox="0 0 20 20" aria-hidden="true"><path d={ICONS.link} /></svg>
+    </button>
+  {/if}
+  {#if inBar('live')}
+    <button type="button" class="btn go-live" data-picture-go-live use:passFocus={['[data-timeline-button]']} title="Go live (G)" aria-label={goLiveLabel(goLiveCount)} onclick={ongolive}>
+      <span class="dot" aria-hidden="true"></span><span class="words" data-live-words class:away={!words} bind:offsetWidth={wordsWidth}>{BAR_WORDS.live}</span>{#if goLiveCount > 0}<span class="badge" data-go-live-badge><span class="sep">{' · '}</span>{goLiveCount}</span>{/if}
+    </button>
+  {/if}
 </div>
 
 <style>
+  .room {
+    position: absolute;
+    right: max(var(--bar-inset), env(safe-area-inset-right));
+    bottom: 0;
+    left: max(var(--bar-inset), env(safe-area-inset-left));
+    visibility: hidden;
+    pointer-events: none;
+  }
+
   .play-bar {
     --side-left: max(var(--bar-inset), env(safe-area-inset-left));
     --side-right: max(var(--bar-inset), env(safe-area-inset-right));
@@ -244,15 +343,57 @@
     min-width: var(--sw-hit-touch);
   }
 
-  .touch .play {
+  /* Snapshot, Save and Send a link: as large as Play, drawn as in the timeline's row. */
+  .tool {
+    width: 52px;
+    padding: 0;
+    background: transparent;
+    color: var(--sw-text-2);
+  }
+
+  .tool:is(:hover, :focus-visible) {
+    background: var(--sw-lift);
+    color: var(--sw-text);
+  }
+
+  .btn:disabled {
+    opacity: 0.4;
+    cursor: default;
+    pointer-events: none;
+  }
+
+  .tight .tool {
+    width: 38px;
+  }
+
+  .touch :is(.play, .tool) {
     width: var(--sw-hit-touch);
   }
+
+  .play-bar.tight {
+    gap: var(--sw-1);
+  }
+
+  .tight .go-live {
+    padding: 0 var(--sw-3);
+  }
+
 
   .ic {
     width: 21px;
     height: 21px;
     flex: none;
     fill: currentColor;
+  }
+
+  .ic.drawn {
+    width: 20px;
+    height: 20px;
+    stroke: currentColor;
+    fill: none;
+    stroke-width: 1.6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
   }
 
   .time {
@@ -263,6 +404,7 @@
   }
 
   .time.at {
+    min-width: var(--figures);
     text-align: right;
     color: var(--sw-text);
   }
@@ -277,6 +419,16 @@
     margin: 0 var(--sw-3);
     cursor: pointer;
     touch-action: none;
+  }
+
+  /* Without the room a colon doesn't need. */
+  .tight .time.at {
+    min-width: calc(var(--figures) - 0.6ch);
+    margin-left: var(--sw-1);
+  }
+
+  .tight .line {
+    margin: 0 var(--sw-2);
   }
 
   .rail {

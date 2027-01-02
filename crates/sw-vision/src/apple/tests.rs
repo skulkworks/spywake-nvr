@@ -492,7 +492,8 @@ fn hand_built_hevc_parameters_decide_reordering() {
             data: vec![0, 0, 0, 3, 0x26, 0x01, 0xaf].into(),
             parameters: Arc::new(sw_media::Parameters {
                 codec: Codec::H265,
-                sample_entry: super::encode::sample_entry(Codec::H265, 640, 368, &record).into(),
+                sample_entry: crate::stream::sample_entry(Codec::H265, 640, 368, &record, &[])
+                    .into(),
                 width: 640,
                 height: 368,
             }),
@@ -754,15 +755,16 @@ fn malformed_input_is_an_error_not_a_panic() {
     not_avc[4..8].copy_from_slice(b"mp4v");
     let mut short = entry.clone();
     short.truncate(86 + 10);
-    let cut_record = super::encode::sample_entry(Codec::H264, 704, 480, &[1, 0x64, 0]);
+    let cut_record = crate::stream::sample_entry(Codec::H264, 704, 480, &[1, 0x64, 0], &[]);
     // A well-formed avcC around an SPS that is not one: VideoToolbox refuses it.
-    let bad_sps = super::encode::sample_entry(
+    let bad_sps = crate::stream::sample_entry(
         Codec::H264,
         704,
         480,
         &[
             1, 0x64, 0, 0x1f, 0xff, 0xe1, 0, 4, 0x67, 0xff, 0xff, 0xff, 1, 0, 2, 0x68, 0xff,
         ],
+        &[],
     );
     let full = good.data.to_vec();
     let cases = [

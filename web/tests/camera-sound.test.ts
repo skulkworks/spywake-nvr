@@ -147,7 +147,7 @@ describe('hearing', () => {
     expect(hearing.view).not.toBeNull();
   });
 
-  it('is never kept on this device, only how loud', () => {
-    expect(Object.keys(DEVICE_DEFAULTS).filter((key) => /sound|hear/i.test(key))).toEqual(['soundVolume']);
+  it('is never kept on this device, only how loud, and whether clips are saved with it', () => {
+    expect(Object.keys(DEVICE_DEFAULTS).filter((key) => /sound|hear/i.test(key)).sort()).toEqual(['saveSound', 'soundVolume']);
   });
 });

@@ -406,12 +406,16 @@ mod backup_tests;
 mod camera_events;
 #[cfg(test)]
 mod camera_events_tests;
+pub mod clip_links;
+#[cfg(test)]
+mod clip_links_tests;
 mod confidence;
 #[cfg(test)]
 mod confidence_tests;
 mod detail_tiles;
 #[cfg(test)]
 mod detail_tiles_tests;
+mod hearing;
 mod import_preview;
 #[cfg(test)]
 mod import_preview_tests;
@@ -444,6 +448,7 @@ mod sound_tests;
 /// Puts what is kept beside an item, and never in it, into it where it is read or sent (sound.rs, talk.rs).
 fn beside(db: &Connection, kind: &str, id: &str, value: &mut serde_json::Value) -> Result<()> {
     sound::fill(db, kind, id, value)?;
+    backup::fill(db, kind, id, value)?;
     talk::fill(db, kind, id, value)
 }
 mod states;

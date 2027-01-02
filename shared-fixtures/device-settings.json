@@ -9,7 +9,7 @@
     ] },
     { "title": "Camera", "rows": [
       { "id": "camera-picture", "title": "Camera picture", "default": "fill", "help": "Fill fills the space, cutting off edges of the picture when it has to. Whole shows the whole picture, with black where it doesn’t reach. A phone or tablet held upright always shows it whole." },
-      { "id": "live-picture", "title": "Live picture", "default": "exact", "help": "Boxes exact holds live back as long as boxes take to arrive, about 0.2 s. Picture soonest never holds it, and boxes trail moving things." }
+      { "id": "live-picture", "title": "Live picture", "default": "exact", "help": "Boxes exact holds live back as long as boxes take to arrive, about 0.2 s. On a slow connection it holds it up to 2 s, so that it plays evenly. Picture soonest never holds it, and boxes trail moving things." }
     ] },
     { "title": "Boxes", "rows": [
       { "id": "show-boxes", "title": "Show boxes", "default": true, "help": "Drawn round what the server finds, on the grid and on a camera." },

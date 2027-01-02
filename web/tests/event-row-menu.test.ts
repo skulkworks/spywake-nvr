@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import type { Footage } from '../src/lib/sw/api';
-import { rowEntries, rowSaves, saveFrom, saveRow } from '../src/ui/event-row-menu';
+import { rowEntries, rowRuns, rowSaves, saveFrom, saveRow } from '../src/ui/event-row-menu';
 
 const words = (JSON.parse(readFileSync(new URL('../../shared-fixtures/events-words.json', import.meta.url), 'utf8')) as { rowMenu: string[] }).rowMenu;
 const S = 1_000_000;
@@ -12,9 +12,19 @@ const row = { members: [{ id: 'a', start_us: NOW - 100 * S, end_us: NOW - 80 * S
 const camera = { id: 'cam', name: 'Garden', from: { mainUs: NOW - 9_000 * S, mainAbsent: false } };
 
 describe('an event’s right-click menu', () => {
-  it('has the apps’ entries in their order, and Share only where the browser can', () => {
-    expect(rowEntries({ saves: true, shares: true }).map((entry) => entry.label)).toEqual(words);
+  it('has the apps’ entries in their order, and Share and Send a link… only where they can be', () => {
+    expect(rowEntries({ saves: true, shares: true, sends: true }).map((entry) => entry.label)).toEqual(words);
     expect(rowEntries({ saves: false, shares: false })).toEqual([{ id: 'open', label: 'Open' }, { id: 'save', label: 'Save event', disabled: true, group: true }]);
+  });
+
+  // 2 January 2027: Open and Save event in the Events list did nothing, as the row was asked for once the menu had closed.
+  it('does what was chosen with the row it was drawn for, though the list has let go of it', () => {
+    let shown: string | null = 'row';
+    const save = vi.fn(), runs = rowRuns(shown, { save });
+    shown = null;
+    runs.save();
+    runs.link();
+    expect([shown, save.mock.calls]).toEqual([null, [['row']]]);
   });
 
   it('saves only what has footage', () => {

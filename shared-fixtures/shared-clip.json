@@ -1,0 +1,33 @@
+{
+  "about": "A clip shared with a link, before and after it is locked: AES-256-GCM in chunks. Everything is made up, and shared-clip.mjs makes this file. Bytes are in base64url without padding. Real clips have chunks of 1048576 bytes; here they have chunk_bytes, and nothing else is different. nonce: the file's number in 4 bytes, then the chunk's in 8, big-endian. Additional data: label, then one byte, 1 for the file's last chunk and 0 for any other.",
+  "clip": "DdUuif_P_sF2pp4a9h9dnQ",
+  "key": "AAAAAAEBAQECAgICAwMDAwQEBAQFBQUFBgYGBgcHBwc",
+  "chunk_bytes": 64,
+  "label": "spywake shared clip\n",
+  "files": [
+    {
+      "name": "about",
+      "number": 0,
+      "about": "JSON; its last chunk is shorter than the others",
+      "chunks": 5,
+      "plain": "eyJ2IjoxLCJjYW1lcmEiOiJDYWbDqSA8Yj5kb29yPC9iPiIsInN0YXJ0X3VzIjoxNzk4NzIyMzEyMDAwMDAwLCJlbmRfdXMiOjE3OTg3MjI0MzIwMDAwMDAsInpvbmUiOiJBbWVyaWNhL0NoaWNhZ28iLCJwbGF5Ijp7ImJ5dGVzIjoxOTIsImNvZGVjIjoiYXZjMS42NDAwMjgiLCJ3aWR0aCI6MTkyMCwiaGVpZ2h0IjoxMDgwLCJkdXJhdGlvbl91cyI6MTIwMDAwMDAwfSwib3JpZ2luYWwiOnsiYnl0ZXMiOjYzLCJjb2RlYyI6Imh2YzEuMS42LkwxNTMuQjAiLCJ3aWR0aCI6Mzg0MCwiaGVpZ2h0IjoyMTYwLCJkdXJhdGlvbl91cyI6MTIwMDAwMDAwfX0",
+      "locked": "GHHAda-axrLHxvBogVxlRmhC2sVb7Vb3KGu_Px_SijUdPopdUbEDaUQO9XAxjCpGxVOQmueasZnJkNyvEps-2BrPOf8I91gQkdREbVOFRxPIYvRFWPeOFb29HVsxs7NWXaJ9D6iy8CyV8CosvH05GVvLbPtVqRdc9A-zW2QUh7oU-oRCbvrrw0oltNji27xOl0Q-tPykecGZWa7BTP4AAxVs9nDkODoDSpVsTgg5VAarZsiiXZdQQTuNlczN8UV59CTCdUeq0U1ChTeGL90iDXnzCocMce4fpQs3c5CoJXd4f0yhOVqCWw4Jz18NAcxkQehdi79MUhMnNY07VqLyV-NBgMv199N2V977fUVSV1JneRQB8_jvmYh7j9G0Z1PT9KtJPy3BqiHExxDz6H2SxCBJnDYvFOJt_7un3DFmsrwuRIshwkyUxSv_7ybpeQdZoXeXGqLNGXmidcGjomqRtLrFWTWbOeBC0THTbXYCJ1hOCaxK52kkRs21AJ7E_GGBbAsMB5T2mQ"
+    },
+    {
+      "name": "play",
+      "number": 1,
+      "about": "three whole chunks: the last one is as long as the others, and none follows it",
+      "chunks": 3,
+      "plain": "QOlLa9CUF0ZkS4dmmXy_dQ7APHTwH8kwbF3VWXKW5_7B4KzWmOSUD_diu3DQ1oOjVT_tL-jddLMrg19dHnCAAvyUc-WmJuqbgIrCVdZRibZKqk1uc9Dp6gTsQDSPN37UYHZRn25hB6hV--VdZV9vpQFmnb9O2SrRTUxaTYmn23bdY_kjPv2f04olFWriTtQRsLg_j27KHIjhuYvjQTYPrB5kohjda8yoEksFLCm6WJAVWsNWquYaL8HsL69YHCIk",
+      "locked": "pawvqRcje8yLvjjEgphSSHBJAlRNksS4aLHbirQKUTUVtCe_K9FLbmvg0AIUYXuc8cPaiUVNKrOQ6AA5mNucpjuFsa_eP56UQyaislCbe82onRNX5_WmBz-sIEGbqzL4qHTBTHLDQ8Cef6LSstta9Xaxg4YhQuAl_NKavdNwpwEnLAjyOaf2v8g-sdv83_UPi5ilRsK1-pnFXaRjqOHoUgpbIoi4YXYAhlTc4T_B20HVjk6eIcppHOLlHsCP6VjhxU6bVJZTjWUlQvom9lw5CmMg54LYoe48vq1WYt1jewhO0muQyx0rt418JQ_3ZVSz"
+    },
+    {
+      "name": "original",
+      "number": 2,
+      "about": "one chunk, a byte short of a whole one",
+      "chunks": 1,
+      "plain": "FbEiOd1m-BMTTQ1GaDJ1S-Ji7SUUsUevih-HufnBpLxu8_ZbQ3q8VYegi4R1V3jWHEiNJblMbaSpLqD_c82o",
+      "locked": "eJs6BgKR2dHmLOqRoduiWw5TXTrEzKUMWAulK2sxFAPAzs-vsKeLgDy4nlbeo7-v3WLKGsauQizXqP8qE28Fkk1TGiSDAwj-225OtSu9dA"
+    }
+  ]
+}

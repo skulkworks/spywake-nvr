@@ -192,6 +192,7 @@ mod tests {
                     role: Role::Viewer,
                     grants: vec![],
                     can_switch_mode: None,
+                    may_send_links: None,
                 };
                 c.authorized(Credential::Owner, "unix", |a| {
                     a.put_user(&id, crate::Condition::Create, person)

@@ -13,19 +13,27 @@ mod index;
 mod mp4;
 mod playback;
 mod reader;
+#[cfg(any(test, feature = "test-fixtures"))]
+pub use reader::fake_sound;
 pub use reader::{
-    ArchiveReader, CoveragePage, DecodeCost, ExportLimits, ExportStream, Extension, Footage,
-    IndexReader, Playback, PlaybackItem, Position, RecordingRange, RunCursor, StreamFigures,
-    Travel, join_ranges,
+    ArchiveReader, CoveragePage, DecodeCost, ExportLimits, ExportPart, ExportStream, Extension,
+    Footage, IndexReader, Playback, PlaybackItem, Position, RecordingRange, RunCursor, SoundFit,
+    SoundPart, StreamFigures, Travel, join_ranges,
 };
 mod estimate;
 pub use estimate::{Limits, Proposal, StreamEstimate};
 mod retention;
 mod runs;
 pub use runs::Run;
+pub mod sound;
+mod sound_mp4;
+mod soundtrack;
 mod store;
+mod track;
 mod volume;
 pub use error::{Error, Result};
+pub use mp4::MuxError;
+pub use track::{TrackPicture, TrackWriter};
 pub use volume::{VolumeId, initialize};
 
 /// Test builds only (`test-fixtures`): pauses storage worker filesystem calls under `root` until the guard drops.
@@ -300,6 +308,10 @@ pub struct Archive {
     /// and never waited for: it holds only a read connection to the index.
     counts: Option<drive::Probe<StreamBytes>>,
     lanes: BTreeMap<String, (Arc<store::Lane>, Worker)>,
+    /// The worker that writes every stream's sound, and what it works for. It ends after the last stream's writer; one
+    /// that failed leaves the pictures as they are.
+    sounds: Arc<store::SoundWorks>,
+    sound_worker: Option<JoinHandle<()>>,
     /// Writers closed while their worker was still in a call that did not answer ([`Archive::close_writer_within`]):
     /// joined once they end, and by the shutdown.
     closing: BTreeMap<String, Worker>,
@@ -380,6 +392,8 @@ pub struct StorageStatus {
     pub storage_errors: u64,
     /// Number of storage queue overruns.
     pub queue_overflows: u64,
+    /// Blocks of sound that weren't recorded because the drive was slow or refused them.
+    pub sound_dropped: u64,
 }
 
 impl Archive {
@@ -510,6 +524,13 @@ impl Archive {
                 None
             }
         };
+        let sounds = Arc::new(store::SoundWorks::default());
+        let (works, db) = (sounds.clone(), core.clone());
+        let sound_worker = thread::Builder::new()
+            .name("archive-sound".into())
+            .spawn(move || store::sound::run(&works, &db))
+            .map_err(|e| eprintln!("no sound is recorded into {}: {e}", cfg.root.display()))
+            .ok();
         // Owned now: the workers start. The maintenance worker comes first, as before: when it exits, the recovery
         // worker its ticks drive ends too, and [`Archive::failed_worker`] names the first that ended in this order.
         let workers = idle
@@ -525,6 +546,8 @@ impl Archive {
             cfg,
             checks,
             lanes: BTreeMap::new(),
+            sounds,
+            sound_worker,
             closing: BTreeMap::new(),
             space,
             counts,
@@ -552,13 +575,18 @@ impl Archive {
             !self.closing.contains_key(&name),
             "the stream's last writer is still closing: its drive has not answered"
         );
-        let lane = Arc::new(store::Lane::new(self.overflows.clone()));
+        let lane = Arc::new(store::Lane::new(
+            name.as_str().into(),
+            self.overflows.clone(),
+            self.sounds.clone(),
+        ));
         let worker_lane = lane.clone();
         let core = self.core.clone();
         let worker = thread::Builder::new()
             .name(format!("write-{key}"))
             .spawn(move || worker_lane.run(&core))?;
         lane.send(store::Event::Discontinuity(name.clone().into(), 0))?;
+        self.sounds.add(lane.clone());
         self.lanes.insert(name.clone(), (lane.clone(), worker));
         Ok(Writer {
             name: name.into(),
@@ -696,14 +724,15 @@ impl Archive {
             for (name, (_, worker)) in std::mem::take(&mut self.lanes) {
                 self.closing.insert(name, worker);
             }
+            self.sounds.stop();
         }
         // The drive's prober counts as one of the archive's workers until it ends: a look that is
         // still stuck on the drive keeps the archive, and with it its lock, from finishing.
-        if !ended_by(
-            self.workers.iter().chain(self.closing.values()),
-            &self.space,
-            deadline,
-        ) {
+        // So does the worker of sound: what it still writes is the end of what those streams recorded.
+        let pictures = self.workers.iter().chain(self.closing.values());
+        let ended = ended_by(pictures, &self.space, deadline)
+            && ended_by(self.sound_worker.iter(), &self.space, deadline);
+        if !ended {
             return Ok(false);
         }
         self.finished = true;
@@ -717,6 +746,11 @@ impl Archive {
                 failed = Some(e);
             }
         }
+        if let Some(worker) = self.sound_worker.take()
+            && worker.join().is_err()
+        {
+            eprintln!("the archive's sound worker failed");
+        }
         self.core
             .lock()
             .map_err(|_| Error::State("archive lock poisoned"))?
@@ -728,8 +762,8 @@ impl Archive {
 
 /// Waits until every worker and the drive's prober have ended, or `deadline` has passed (never, without one); whether
 /// they all ended.
-fn ended_by<'a, T: Clone>(
-    workers: impl Iterator<Item = &'a Worker> + Clone,
+fn ended_by<'a, W: 'a, T: Clone>(
+    workers: impl Iterator<Item = &'a JoinHandle<W>> + Clone,
     probe: &drive::Probe<T>,
     deadline: Option<Instant>,
 ) -> bool {
@@ -903,6 +937,7 @@ impl StatusReader {
             bytes_written: s.bytes,
             enospc: s.enospc,
             storage_errors: s.storage_errors,
+            sound_dropped: s.sound_dropped,
             queue_overflows: self.overflows.load(Ordering::Relaxed),
         })
     }
@@ -921,6 +956,17 @@ impl Writer {
     pub fn discontinuity(&self) -> Result<()> {
         self.lane
             .send(store::Event::Discontinuity(self.name.clone(), 0))
+    }
+    /// The stream's next block of sound, by the clock of its pictures. It is recorded where pictures are, whether they
+    /// come before it or after it, so a block may be given at any time. This never waits and never fails: sound that
+    /// can't be kept is left out.
+    pub fn sound(&self, unit: sw_media::SoundUnit) {
+        self.lane.sound.push(unit);
+    }
+    /// Let go of sound from before a time that waits for its pictures: none that old can come any more. What belongs to
+    /// pictures already given stays. Like [`Writer::sound`] it never waits for the drive.
+    pub fn forget_sound(&self, before_us: i64) {
+        self.lane.forget_sound(before_us);
     }
     /// Whether the segments this writer starts are incident footage.
     pub fn incident(&self) -> bool {
@@ -969,5 +1015,7 @@ impl UnitSink for Writer {
     }
 }
 
+#[cfg(test)]
+mod sound_tests;
 #[cfg(test)]
 mod tests;

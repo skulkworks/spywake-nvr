@@ -185,6 +185,7 @@ impl Server {
             tunnel: Arc::new(crate::tunnel::Tunnel::load(data)),
             plus: Arc::new(crate::plus::Plus::load(data)),
             down_watch: crate::down_watch::DownWatcher::load(data),
+            clip_links: crate::clip_links::ClipLinks::load(data),
             operations: Arc::new(Semaphore::new(16)),
             origin: origin.origin().ascii_serialization(),
             listen: address,
@@ -335,6 +336,12 @@ impl Server {
     /// `cameras.enhance` and `cameras.enhance_sent`. Without one the request answers `unsupported_feature`.
     pub fn set_enhance_maker(&self, maker: Arc<dyn crate::EnhanceMaker>) {
         self.state.enhances.set_maker(maker);
+    }
+
+    /// Install what makes the version of a clip that every browser plays, for clips sent with a link. Without one, or with one
+    /// that can't here, only the recording itself is sent.
+    pub fn set_playable_maker(&self, maker: Arc<dyn crate::PlayableMaker>) {
+        self.state.clip_links.set_maker(maker);
     }
 
     /// The installed frame maker, when this build has a decoder (`Server::set_frame_maker`).
@@ -561,6 +568,7 @@ impl Server {
         tasks.spawn(async move { state.plus.run(&state.remote).await });
         tasks.spawn(crate::own_name::run(self.state.clone()));
         tasks.spawn(crate::down_watch::run(self.state.clone()));
+        tasks.spawn(crate::clip_links::run(self.state.clone()));
         let mut renewal = tokio::time::interval_at(
             tokio::time::Instant::now() + Duration::from_secs(3600),
             Duration::from_secs(3600),

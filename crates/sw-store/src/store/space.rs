@@ -145,27 +145,34 @@ impl Access<'_> {
             let path = root.join(&rel);
             #[cfg(test)]
             super::holds::tag("mark");
-            self.with(|core| {
+            let sounds = self.with(|core| {
                 core.batch()?;
                 core.db.execute(
                     "UPDATE segments SET clean=0 WHERE id=? AND path=?",
                     params![id, rel],
                 )?;
-                core.commit()
+                let sounds = core.release_sounds(&rel)?;
+                core.commit()?;
+                Ok(sounds)
             })?;
             #[cfg(test)]
             crate::tests::hold_operation(&root, "prune")?;
-            match cfg.remove_segment(std::path::Path::new(&rel), &location_deleted) {
-                Err(e) if e.kind() == io::ErrorKind::NotFound && cfg.online() => {}
-                Err(e) => {
-                    self.with(|s| {
-                        s.rescan_requested
-                            .store(true, std::sync::atomic::Ordering::Release);
-                        Ok(())
-                    })?;
-                    return Err(e.into());
-                }
-                Ok(()) => {}
+            // The sound first, so that no segment is ever gone with its sound still there.
+            let removed = self
+                .prune_sounds(&cfg, &location_deleted, &sounds)
+                .and_then(|()| {
+                    match cfg.remove_segment(std::path::Path::new(&rel), &location_deleted) {
+                        Err(e) if e.kind() == io::ErrorKind::NotFound && cfg.online() => Ok(()),
+                        result => Ok(result?),
+                    }
+                });
+            if let Err(e) = removed {
+                self.with(|s| {
+                    s.rescan_requested
+                        .store(true, std::sync::atomic::Ordering::Release);
+                    Ok(())
+                })?;
+                return Err(e);
             }
             #[cfg(test)]
             if root.join("pause-after-unlink").exists() {
@@ -177,8 +184,9 @@ impl Access<'_> {
             let before = free;
             #[cfg(test)]
             super::holds::tag("delete");
-            self.with(|core| {
+            let late = self.with(|core| {
                 core.batch()?;
+                let late = core.release_sounds(&rel)?;
                 core.dirty.insert(path);
                 if core.db.execute(
                     "DELETE FROM segments WHERE id=? AND path=?",
@@ -188,8 +196,13 @@ impl Access<'_> {
                     core.total = core.total.saturating_sub(size);
                     core.stats.evictions += 1;
                 }
-                core.commit()
+                core.commit()?;
+                Ok(late)
             })?;
+            // Sound that was still on its way into a file when its segment was chosen.
+            if let Err(e) = self.prune_sounds(&cfg, &location_deleted, &late) {
+                eprintln!("sound of a pruned segment goes at the next start: {e}");
+            }
             #[cfg(test)]
             super::holds::released(size);
             free = cfg.volume_space()?.0;

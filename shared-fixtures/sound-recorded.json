@@ -1,0 +1,179 @@
+{
+  "about": "Recorded sound (docs/api.md, Sound): the words, and which of them show when. Read by web/tests/sound-recorded.test.ts and the apps' tests, so that a word or a rule changed in one client fails in the other. Times are in seconds unless a name says otherwise.",
+  "words": {
+    "notRecorded": "No sound was recorded here",
+    "normalSpeed": "Sound plays at normal speed",
+    "with": "With sound",
+    "note": "Recording what people say, and passing it on, is illegal in some places."
+  },
+
+  "hearing": {
+    "about": "Who may hear what. Live sound takes the grants sound and live, recorded sound takes sound and playback. An administrator may hear everything.",
+    "cases": [
+      { "role": "admin", "grant": null, "live": true, "recorded": true },
+      { "role": "viewer", "grant": null, "live": false, "recorded": false },
+      { "role": "viewer", "grant": { "live": true, "playback": true, "sound": true }, "live": true, "recorded": true },
+      { "role": "viewer", "grant": { "live": true, "playback": false, "sound": true }, "live": true, "recorded": false },
+      { "role": "viewer", "grant": { "live": false, "playback": true, "sound": true }, "live": false, "recorded": true },
+      { "role": "viewer", "grant": { "live": true, "playback": true, "sound": false }, "live": false, "recorded": false }
+    ]
+  },
+
+  "here": {
+    "about": "Where the moment on the screen stands, by what GET /cameras/{id}/sound/coverage answered for the stream that plays. here: inside a range or less than nearS from one, so that a clip whose sound starts just after its first picture isn't greyed. elsewhere: not here, but there is some in what was loaded. none: there is none in what was loaded. null: this moment hasn't been answered for (not asked yet, no answer, or later than the server had when it was asked). `known` is the span that was answered for.",
+    "nearS": 2,
+    "cases": [
+      { "known": [0, 1000], "ranges": [[100, 200], [300, 400]], "at": 150, "is": "here" },
+      { "known": [0, 1000], "ranges": [[100, 200], [300, 400]], "at": 98.5, "is": "here" },
+      { "known": [0, 1000], "ranges": [[100, 200], [300, 400]], "at": 201.5, "is": "here" },
+      { "known": [0, 1000], "ranges": [[100, 200], [300, 400]], "at": 98, "is": "elsewhere" },
+      { "known": [0, 1000], "ranges": [[100, 200], [300, 400]], "at": 250, "is": "elsewhere" },
+      { "known": [0, 1000], "ranges": [], "at": 250, "is": "none" },
+      { "known": [0, 1000], "ranges": [[900, 1000]], "at": 1001, "is": "here" },
+      { "known": [0, 1000], "ranges": [[900, 1000]], "at": 1005, "is": null },
+      { "known": null, "ranges": [], "at": 250, "is": null }
+    ]
+  },
+
+  "buttonAbout": "The speaker button, over a camera that has a microphone. `rate` is the speed of playback, 1 is normal; paused it is the speed chosen. `hasSound` says whether some was recorded at the playhead (`here` below), null while that isn't known, and counts only over a recording. `on`: the person turned it on since the camera was opened. A greyed button shows as off; the choice is kept, and the sound comes back by itself when the reason goes. Of two reasons the one about the recording is said.",
+  "button": [
+    {"name": "live, as every camera opens", "capability": true, "recordedCapability": true, "allowed": true, "setting": "recorded", "live": true, "rate": 1, "hasSound": null, "on": false, "expect": {"shown": true, "on": false, "why": null}},
+    {"name": "live and on", "capability": true, "recordedCapability": true, "allowed": true, "setting": "live", "live": true, "rate": 1, "hasSound": null, "on": true, "expect": {"shown": true, "on": true, "why": null}},
+    {"name": "live, turned off in Settings", "capability": true, "recordedCapability": true, "allowed": true, "setting": "off", "live": true, "rate": 1, "hasSound": null, "on": false, "expect": {"shown": false, "on": false, "why": null}},
+    {"name": "live, for somebody who may not hear it", "capability": true, "recordedCapability": true, "allowed": false, "setting": "recorded", "live": true, "rate": 1, "hasSound": null, "on": false, "expect": {"shown": false, "on": false, "why": null}},
+    {"name": "a recording with sound", "capability": true, "recordedCapability": true, "allowed": true, "setting": "recorded", "live": false, "rate": 1, "hasSound": true, "on": false, "expect": {"shown": true, "on": false, "why": null}},
+    {"name": "a recording with sound, and on", "capability": true, "recordedCapability": true, "allowed": true, "setting": "recorded", "live": false, "rate": 1, "hasSound": true, "on": true, "expect": {"shown": true, "on": true, "why": null}},
+    {"name": "a recording, before it is known whether it has sound", "capability": true, "recordedCapability": true, "allowed": true, "setting": "recorded", "live": false, "rate": 1, "hasSound": null, "on": true, "expect": {"shown": true, "on": true, "why": null}},
+    {"name": "a recording without sound", "capability": true, "recordedCapability": true, "allowed": true, "setting": "live", "live": false, "rate": 1, "hasSound": false, "on": true, "expect": {"shown": true, "on": false, "why": "No sound was recorded here"}},
+    {"name": "a recording at twice the speed", "capability": true, "recordedCapability": true, "allowed": true, "setting": "recorded", "live": false, "rate": 2, "hasSound": true, "on": true, "expect": {"shown": true, "on": false, "why": "Sound plays at normal speed"}},
+    {"name": "a recording at half the speed", "capability": true, "recordedCapability": true, "allowed": true, "setting": "recorded", "live": false, "rate": 0.5, "hasSound": true, "on": true, "expect": {"shown": true, "on": false, "why": "Sound plays at normal speed"}},
+    {"name": "a recording without sound at twice the speed", "capability": true, "recordedCapability": true, "allowed": true, "setting": "recorded", "live": false, "rate": 2, "hasSound": false, "on": true, "expect": {"shown": true, "on": false, "why": "No sound was recorded here"}},
+    {"name": "older sound of a camera whose sound is off now", "capability": true, "recordedCapability": true, "allowed": true, "setting": "off", "live": false, "rate": 1, "hasSound": true, "on": true, "expect": {"shown": true, "on": true, "why": null}},
+    {"name": "a recording, for somebody who may not hear it", "capability": true, "recordedCapability": true, "allowed": false, "setting": "recorded", "live": false, "rate": 1, "hasSound": true, "on": false, "expect": {"shown": false, "on": false, "why": null}},
+    {"name": "a recording on a server that doesn't record sound", "capability": true, "recordedCapability": false, "allowed": true, "setting": "live", "live": false, "rate": 1, "hasSound": null, "on": true, "expect": {"shown": true, "on": false, "why": "No sound was recorded here"}},
+    {"name": "a server without sound", "capability": false, "recordedCapability": false, "allowed": true, "setting": "off", "live": true, "rate": 1, "hasSound": null, "on": false, "expect": {"shown": false, "on": false, "why": null}}
+  ],
+  "buttonElse": {
+    "about": "The same where the camera's microphone isn't there, isn't known or is off now. `button` is null for none, room for its empty place (so that no other button moves when it comes), or whether it is on and why it is greyed. What a case doesn't say is as in `usual`. microphone: the state of the stream's sound in the camera's health, null while it isn't known. here: as below.",
+    "usual": {"setting": "recorded", "microphone": "ok", "here": "here", "chosen": false},
+    "cases": [
+      {"who": "none at all so far", "here": "none", "button": {"on": false, "why": "No sound was recorded here"}},
+      {"who": "the setting is Live only, recorded before", "setting": "live", "chosen": true, "button": {"on": true, "why": null}},
+      {"who": "off now, older sound here", "setting": "off", "microphone": "off", "chosen": true, "button": {"on": true, "why": null}},
+      {"who": "off now, older sound elsewhere", "setting": "off", "microphone": "off", "here": "elsewhere", "button": {"on": false, "why": "No sound was recorded here"}},
+      {"who": "off now, none was recorded", "setting": "off", "microphone": "off", "here": "none", "button": null},
+      {"who": "off now, not known yet", "setting": "off", "microphone": "off", "here": null, "button": null},
+      {"who": "no microphone, none was recorded", "microphone": "none", "here": "none", "button": null},
+      {"who": "no microphone now, older sound here", "microphone": "none", "chosen": true, "button": {"on": true, "why": null}},
+      {"who": "the camera wasn't reached yet, none known here", "microphone": null, "here": null, "button": "room"},
+      {"who": "the camera wasn't reached yet, sound here", "microphone": null, "button": {"on": false, "why": null}}
+    ]
+  },
+
+  "choice": {
+    "about": "Off whenever a camera is opened. It stays while going between live and recorded on the same camera, and in the player of the events screen from one event to the next, also one of another camera, until the player is closed or the screen is left. M turns it on and off in the camera view; in the events player it has no key, as M is plain motion there. It is never kept on the device. While it is on, the sound plays only while a recording plays at 1x: not paused, stepping, seeking, being dragged or in a gap. Every start and stop fades over 10 ms."
+  },
+
+  "panel": {
+    "about": "What the arrow beside the button opens (sound-levels.json has the rows' words). On a recording only this device's own volume: the camera's own settings are for live.",
+    "live": ["volume", "microphone", "noise_reduction", "speaker"],
+    "recorded": ["volume"]
+  },
+
+  "setting": {
+    "about": "The row on a camera's page. Without media.sound.recorded the third choice isn't there. A value a client doesn't know counts as live. helpOffOffered: instead of the help for off, where the camera says it has a microphone.",
+    "title": "Microphone",
+    "choices": [
+      { "value": "off", "label": "Off", "help": "Nothing is taken from the camera’s microphone while this is off." },
+      { "value": "live", "label": "Live only", "help": "You can listen live, but no sound is recorded. A camera always opens muted." },
+      { "value": "recorded", "label": "Live and recorded", "help": "The sound is recorded with the video and kept as long as the video is. A camera always opens muted." }
+    ],
+    "helpOffOffered": "This camera has a microphone. Nothing is taken from it while this is off.",
+    "read": [["off", "off"], ["live", "live"], ["recorded", "recorded"], [null, "live"], ["something new", "live"]]
+  },
+
+  "delete": {
+    "about": "Asked once a change away from recorded is saved, and only where there is recorded sound of this camera, in either stream. The button in the row asks the same. The row is there while there is some.",
+    "question": "Delete the sound recorded so far?",
+    "text": "The video stays.",
+    "confirm": "Delete Sound",
+    "keep": "Keep It",
+    "row": { "title": "Recorded sound", "help": "Deleting it leaves the video as it is.", "button": "Delete Sound…", "deleting": "The sound is being deleted." },
+    "asks": [
+      { "from": "recorded", "to": "live", "some": true, "asks": true },
+      { "from": "recorded", "to": "off", "some": true, "asks": true },
+      { "from": "recorded", "to": "off", "some": false, "asks": false },
+      { "from": "live", "to": "off", "some": true, "asks": false },
+      { "from": "live", "to": "recorded", "some": true, "asks": false },
+      { "from": "off", "to": "recorded", "some": true, "asks": false }
+    ]
+  },
+
+  "adding": {
+    "about": "The line where a camera is added. microphone: whether the camera being added has one, null where that isn't known.",
+    "line": "If it has a microphone, its sound is recorded too. You can change that on the camera’s page.",
+    "cases": [
+      { "recorded": true, "microphone": null, "shown": true },
+      { "recorded": true, "microphone": true, "shown": true },
+      { "recorded": true, "microphone": false, "shown": false },
+      { "recorded": false, "microphone": null, "shown": false }
+    ]
+  },
+
+  "backup": {
+    "about": "A switch under What is copied on the Backup page, after the cameras. `sound` in the settings; missing counts as on.",
+    "title": "Include sound",
+    "help": "Only cameras that record sound have any.",
+    "read": [[true, true], [false, false], [null, true]]
+  },
+
+  "save": {
+    "about": "words.with in the Save menu, after the clip lengths and before Send a link…: a choice with a tick, on at first and remembered on the device. It is there only where this person may hear the camera's recordings and there is sound in something the menu offers to save (the event, or one of the lengths). It goes for the event and the lengths alike. `asks`: the export is asked for with sound=1. Where no choice is shown because it isn't known whether there is sound (known false), as for an event saved from a list, the choice on the device counts. `says`: in its place, where the camera's setting is to record sound and what the menu offers has none.",
+    "says": "No sound was recorded here.",
+    "saysCases": [
+      { "setting": "recorded", "allowed": true, "known": true, "some": false, "says": true },
+      { "setting": "recorded", "allowed": true, "known": true, "some": true, "says": false },
+      { "setting": "recorded", "allowed": true, "known": false, "some": false, "says": false },
+      { "setting": "recorded", "allowed": false, "known": true, "some": false, "says": false },
+      { "setting": "live", "allowed": true, "known": true, "some": false, "says": false },
+      { "setting": "off", "allowed": true, "known": true, "some": false, "says": false }
+    ],
+    "default": true,
+    "cases": [
+      { "recorded": true, "allowed": true, "known": true, "some": true, "chosen": true, "shown": true, "asks": true },
+      { "recorded": true, "allowed": true, "known": true, "some": true, "chosen": false, "shown": true, "asks": false },
+      { "recorded": true, "allowed": true, "known": true, "some": false, "chosen": true, "shown": false, "asks": false },
+      { "recorded": true, "allowed": true, "known": false, "some": false, "chosen": true, "shown": false, "asks": true },
+      { "recorded": true, "allowed": true, "known": false, "some": false, "chosen": false, "shown": false, "asks": false },
+      { "recorded": true, "allowed": false, "known": false, "some": false, "chosen": true, "shown": false, "asks": false },
+      { "recorded": false, "allowed": true, "known": false, "some": false, "chosen": true, "shown": false, "asks": false }
+    ],
+    "answer": {
+      "about": "What the sentence about the saved clip gets at its end, by the answer's X-Sound (null: no such header). Somebody asked for sound and was not given it.",
+      "cases": [["included", ""], ["none", ""], ["withheld", " · without sound"], [null, ""]]
+    }
+  },
+
+  "send": {
+    "about": "words.with in the sheet that sends a clip, after Works for: a switch, off at every opening of the sheet. It is there only where this person may hear the camera's recordings and there is sound in one of the clips that can be chosen. Where there is none in the clip chosen it is greyed, off, with words.notRecorded. words.note stands under it always. `sends`: what goes into the request as `sound`; null: the field is left out.",
+        "cases": [
+      { "recorded": true, "allowed": true, "someInAny": true, "someInChosen": true, "on": false, "shown": true, "works": true, "sends": null },
+      { "recorded": true, "allowed": true, "someInAny": true, "someInChosen": true, "on": true, "shown": true, "works": true, "sends": true },
+      { "recorded": true, "allowed": true, "someInAny": true, "someInChosen": false, "on": true, "shown": true, "works": false, "sends": null },
+      { "recorded": true, "allowed": true, "someInAny": false, "someInChosen": false, "on": true, "shown": false, "works": false, "sends": null },
+      { "recorded": true, "allowed": false, "someInAny": true, "someInChosen": true, "on": true, "shown": false, "works": false, "sends": null },
+      { "recorded": false, "allowed": true, "someInAny": false, "someInChosen": false, "on": true, "shown": false, "works": false, "sends": null }
+    ]
+  },
+
+  "link": {
+    "about": "A link that works says at the end of its line that it has sound (clip-links.json has the rest of the line, its times and what is usual).",
+    "says": "With sound.",
+    "cases": [
+      { "link": { "sound": true }, "line": "Stops in 7 days. Not opened yet. With sound." },
+      { "link": { "sound": false }, "line": "Stops in 7 days. Not opened yet." },
+      { "link": { "sound": true, "plays_everywhere": false }, "line": "Stops in 7 days. Not opened yet. May not play in every browser. With sound." },
+      { "link": { "sound": true, "state": "preparing", "total_bytes": 0, "sent_bytes": 0 }, "line": "Preparing the video…" }
+    ]
+  }
+}

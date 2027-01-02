@@ -3,6 +3,7 @@
   own microphone volume, noise reduction and speaker volume, for an admin and as the camera answers for them. The words
   and rules are the apps' too (`sound-levels.ts`, `SoundLevels.swift`). A phone or a tablet has buttons of its own for how
   loud it plays, so there it is the camera's alone, and there is an arrow only once the camera has answered with one.
+  Over a recording there is this device's volume alone: the camera's own settings are for what it hears now.
 -->
 <script lang="ts">
   import { deviceSettings } from './device-settings';
@@ -14,10 +15,12 @@
   import ToolPanel from './ToolPanel.svelte';
   import VolumeSlider from './VolumeSlider.svelte';
 
-  let { cameraId, on, ownVolume, offered = $bindable(false), onopenchange }: {
+  let { cameraId, on, live, ownVolume, offered = $bindable(false), onopenchange }: {
     cameraId: string;
     /** The camera is being heard. */
     on: boolean;
+    /** Live is on the screen, not a recording. */
+    live: boolean;
     /** This device's own volume is set here: anywhere but on a phone or a tablet. */
     ownVolume: boolean;
     /** The arrow is there to open it. */
@@ -28,6 +31,7 @@
   const { client, recorder } = useSession();
   const admin = $derived($recorder?.session.role === 'admin');
   const capability = $derived($recorder?.info.capabilities.includes(SOUND_LEVELS_CAPABILITY) ?? false);
+  const camerasOwn = $derived(admin && capability && live);
   let panel = $state<ReturnType<typeof ToolPanel>>();
   let items = $state.raw<readonly LevelItem[]>([]);
   let asking = $state(false);
@@ -35,7 +39,7 @@
 
   $effect(() => {
     const id = cameraId;
-    if (!admin || !capability) return;
+    if (!camerasOwn) return;
     const here = new AbortController();
     // A change let go just before the camera is left still goes out.
     const levels = new CameraLevels({
@@ -56,10 +60,10 @@
     };
   });
 
-  const rows = $derived(panelRows({ ownVolume, admin, capability, levels: Object.fromEntries(items.map(({ row, view }) => [row.key, view.value])) }));
+  const rows = $derived(panelRows({ ownVolume, admin, capability, live, levels: Object.fromEntries(items.map(({ row, view }) => [row.key, view.value])) }));
   $effect(() => { offered = hasArrow(rows, { on, open: panel?.isOpen() ?? false }); });
   // Without a volume of its own the arrow waits for the camera's answer.
-  $effect(() => { if (on && !ownVolume && admin && capability) void load(); });
+  $effect(() => { if (on && !ownVolume && camerasOwn) void load(); });
 
   export function openMenu(from: HTMLElement) {
     if (panel?.isOpen()) return;

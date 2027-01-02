@@ -319,6 +319,8 @@ END;
 -- What is taken of a camera's sound, and who may hear which camera: `kind` and `id` name the person or key (sound.rs). A
 -- camera without a row has its sound taken live, and somebody without one hears nothing. Tables of their own, because an older server refuses a stored camera with a field it
 -- doesn't know, and would record nothing at all.
+-- Sound recorded before `before_us` is deleted wherever it turns up, by the camera's archive name.
+CREATE TABLE IF NOT EXISTS control_sound_deleted (stream_name TEXT PRIMARY KEY, before_us INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS control_camera_sound (camera TEXT PRIMARY KEY, mode TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS control_hearing (kind TEXT NOT NULL, id TEXT NOT NULL, camera TEXT NOT NULL, PRIMARY KEY(kind,id,camera));
 CREATE TRIGGER IF NOT EXISTS control_camera_sound_removed AFTER UPDATE OF value ON control_items
@@ -334,6 +336,10 @@ BEGIN
     DELETE FROM control_hearing WHERE kind=NEW.kind AND id=NEW.id AND camera NOT IN
         (SELECT json_extract(value,'$.camera_id') FROM json_each(coalesce(NEW.value,'{}'),'$.grants') WHERE json_extract(value,'$.camera_id') IS NOT NULL);
 END;
+
+-- Whether copies of events have their sound, by the ID of their settings. Without a row they do. A table of its own for the
+-- same reason.
+CREATE TABLE IF NOT EXISTS control_backup_sound (id TEXT PRIMARY KEY, sound INTEGER NOT NULL);
 
 -- Talking through a camera (talk.rs), in tables of their own for the same reason as sound's. A camera without a row in
 -- control_camera_speaker may be talked through where it has a speaker; `off` says who turned it off, `person` or why the

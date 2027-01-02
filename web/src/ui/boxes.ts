@@ -83,9 +83,10 @@ export function boxesChip(input: ChipInput): BoxesChip | null {
 /**
  * What the live hold costs, for the Boxes menu: the hold the boxes of the view on screen need (µs), at most what the
  * view can hold (`capUs`: 0.4 s, or less where its queue carries less), or "about 0.2 s" before the view knows (no
- * Timing yet).
+ * Timing yet). `lineUs`: what the pictures need to play evenly on a slow connection, while live is held for that.
  */
-export function holdWords(neededUs: number | null, capUs = HOLD_CAP_US): string {
+export function holdWords(neededUs: number | null, capUs = HOLD_CAP_US, lineUs: number | null = null): string {
+  if (lineUs) return `Live is held ${Number((lineUs / 1_000_000).toFixed(2))} s so it plays evenly on this connection`;
   if (!neededUs) return 'Live is held about 0.2 s so boxes sit on the picture';
   const seconds = Math.min(neededUs, capUs, HOLD_CAP_US) / 1_000_000;
   return `Live is held ${Number(seconds.toFixed(2))} s so boxes sit on the picture`;

@@ -1,3 +1,4 @@
+pub(crate) mod clips;
 pub(super) mod own;
 pub(super) mod passes;
 pub(super) mod plus;
@@ -199,6 +200,11 @@ impl Names {
             StatusCode::CONFLICT if suffix == "/relay-passes" => Err(Fault::Stopped),
             StatusCode::PAYMENT_REQUIRED => Err(Fault::NeedsPlus),
             StatusCode::OK | StatusCode::NOT_FOUND if matches!(suffix, "/watch" | "/alive") => {
+                Ok(response)
+            }
+            StatusCode::OK | StatusCode::CONFLICT | StatusCode::NOT_FOUND
+                if suffix.starts_with("/clips") =>
+            {
                 Ok(response)
             }
             // Each of them says something about the key, or the chosen name.

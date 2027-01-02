@@ -37,7 +37,7 @@ describe('parsing the stored settings', () => {
     expect(DEVICE_DEFAULTS).toEqual({
       tileActivity: true, boxes: true, boxesPeople: true, boxesVehicles: true, boxesAnimals: true, boxesOther: true,
       liveHold: 'exact', snapshotBoxes: false,
-      showCameraText: true, snapshotCameraText: true, cameraFit: 'fill', eventsClasses: [], eventsCameras: [], soundVolume: 1,
+      showCameraText: true, snapshotCameraText: true, cameraFit: 'fill', eventsClasses: [], eventsCameras: [], soundVolume: 1, saveSound: true,
     });
     expect(parsed()).toEqual(DEVICE_DEFAULTS);
   });

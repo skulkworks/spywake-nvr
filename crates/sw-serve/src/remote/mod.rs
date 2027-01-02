@@ -2,6 +2,7 @@ mod acme;
 mod dns;
 pub(crate) mod names;
 pub(crate) use names::Names;
+pub(crate) use names::clips::{Begun, Clips, Limits, Used};
 pub(crate) use names::passes::Passes;
 pub(crate) use names::plus::{Answer, Standing};
 pub use names::push::{
@@ -49,6 +50,8 @@ const RENEW_BEFORE: i64 = 30 * 24 * 3600;
 const NAMES_DOMAIN: &str = "spywake.me";
 /// The names service. It isn't under the names' own domain, so that domain's DNS can live with any provider.
 const NAMES_SERVICE: &str = "https://names.spywake.com/";
+/// Where clips sent with a link go, and where they are opened.
+const SHARE_SERVICE: &str = "https://share.spywake.com/";
 /// The automatic name's certificate.
 const CHAIN: &str = "names-cert-chain.json";
 const INSTALL_KEY: &str = "names-install-key.json";
@@ -1280,6 +1283,14 @@ pub(crate) fn now() -> i64 {
 pub(crate) async fn plus_required(remote: &Remote) -> Result<Option<bool>> {
     let (base, _) = remote.state().settings.endpoints()?;
     names::plus::required(&name_client()?, &base).await
+}
+
+/// Where clips sent with a link go. Another names service than ours has them at its own address.
+pub(crate) fn share_service(remote: &Remote) -> Result<Url> {
+    match remote.state().settings.name_service_url.clone() {
+        Some(own) => Ok(own),
+        None => Url::parse(SHARE_SERVICE).map_err(|_| Fault::State),
+    }
 }
 
 /// Whether the names service can send an email when a server is down, as it says it to anybody.

@@ -420,6 +420,7 @@ fn duplicate_token_retires_the_old_session_even_across_accounts() {
                 role: Role::Admin,
                 grants: vec![],
                 can_switch_mode: None,
+                may_send_links: None,
             },
         )?;
         a.pair(&user, receipt("/v0/pairings"))

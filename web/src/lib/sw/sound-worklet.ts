@@ -8,8 +8,11 @@ declare const currentFrame: number;
 declare class AudioWorkletProcessor { readonly port: MessagePort }
 declare function registerProcessor(name: string, processor: new () => AudioWorkletProcessor): void;
 
-/** From the media worker. `lagUs`: the server time of the picture on screen less the time now. */
-export type SoundFeedMessage = { type: 'pcm'; pcm: SoundPcm } | { type: 'lag'; lagUs: number } | { type: 'clear' };
+/**
+ * From the media worker. `lagUs`: the server time of the picture on screen less the time now; null while a recording stands
+ * still. `recorded`: the picture is a recording's (`SoundTiming.recorded`).
+ */
+export type SoundFeedMessage = { type: 'pcm'; pcm: SoundPcm } | { type: 'lag'; lagUs: number | null; recorded: boolean } | { type: 'clear' };
 /** From the page. `zeroUs`: when the first sample of the context was heard. */
 export type SoundPageMessage = { type: 'feed'; port: MessagePort } | { type: 'zero'; zeroUs: number } | { type: 'probe' };
 /** To the page, in the test build. */
@@ -21,12 +24,20 @@ registerProcessor('sw-sound', class extends AudioWorkletProcessor {
   private zeroUs: number | null = null;
   private readonly onsets: number[] = [];
   private quiet = Infinity;
+  /** The view that is heard. What one before it still sends is no longer played. */
+  private feed: MessagePort | null = null;
 
   constructor() {
     super();
     this.port.onmessage = ({ data }: MessageEvent<SoundPageMessage>) => {
       if (data.type === 'zero') this.zeroUs = data.zeroUs;
-      else if (data.type === 'feed') data.port.onmessage = ({ data: message }: MessageEvent<SoundFeedMessage>) => this.fed(message);
+      else if (data.type === 'feed') {
+        const { port } = data;
+        this.feed = port;
+        this.clear();
+        this.timing.picture = null;
+        port.onmessage = ({ data: message }: MessageEvent<SoundFeedMessage>) => { if (this.feed === port) this.fed(message); };
+      }
       else if (__SW_TEST_HOOKS__) {
         const { jumps, silent, offUs } = this.player;
         this.port.postMessage({ jumps, silent, offUs, behindUs: (this.timing.picture ?? 0) - (this.timing.lag() ?? 0), onsets: this.onsets } satisfies SoundProbe);
@@ -45,9 +56,16 @@ registerProcessor('sw-sound', class extends AudioWorkletProcessor {
 
   private get heardUs() { return this.zeroUs === null ? null : this.zeroUs + (currentFrame * 1e6) / sampleRate; }
 
+  private clear() {
+    this.player.clear();
+    this.timing.restart();
+  }
+
   private fed(message: SoundFeedMessage) {
-    if (message.type === 'lag') this.timing.picture = message.lagUs;
-    else if (message.type === 'clear') { this.player.clear(); this.timing.restart(); }
+    if (message.type === 'lag') {
+      this.timing.picture = message.lagUs;
+      this.timing.recorded = message.recorded;
+    } else if (message.type === 'clear') this.clear();
     else {
       if (!message.pcm.follows) this.timing.restart();
       if (this.heardUs !== null) this.timing.arrived(message.pcm.startUs, this.heardUs);
@@ -57,8 +75,8 @@ registerProcessor('sw-sound', class extends AudioWorkletProcessor {
 
   process(_inputs: Float32Array[][], [output]: Float32Array[][]) {
     const lag = this.timing.lag();
-    if (this.heardUs === null || lag === null) return true;
-    this.player.render(output[0], this.heardUs + lag);
+    if (this.heardUs === null || (lag === null && !this.player.sounding)) return true;
+    this.player.render(output[0], lag === null ? null : this.heardUs + lag);
     if (__SW_TEST_HOOKS__) this.listenForTests(output[0]);
     for (let channel = 1; channel < output.length; channel++) output[channel].set(output[0]);
     return true;

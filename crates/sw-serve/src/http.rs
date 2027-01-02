@@ -1,5 +1,6 @@
 mod accounts;
 pub(crate) mod backup;
+mod clip_links;
 mod credentials;
 mod down_watch;
 mod notifications;
@@ -8,6 +9,7 @@ mod peer;
 mod plans;
 mod plus;
 mod receipts;
+mod recorded_sound;
 pub(crate) mod removal;
 pub(crate) mod reruns;
 mod resources;
@@ -73,6 +75,7 @@ pub(crate) fn routes() -> Router<Arc<Shared>> {
         .merge(plus::routes())
         .merge(own_name::routes())
         .merge(down_watch::routes())
+        .merge(clip_links::routes())
         .merge(accounts::routes())
         .route("/v0/recorder/actions", post(handle))
         .route("/v0/cameras/{id}/export", get(handle))
@@ -85,6 +88,8 @@ pub(crate) fn routes() -> Router<Arc<Shared>> {
         .route("/v0/cameras/{id}/frame", get(handle))
         .route("/v0/cameras/{id}/enhanced", get(handle).post(handle))
         .route("/v0/cameras/{id}/sound-levels", get(handle).put(handle))
+        .route("/v0/cameras/{id}/sound/coverage", get(handle))
+        .route("/v0/cameras/{id}/sound/delete", post(handle))
         .route("/v0/cameras/{id}/tracks", get(handle))
         .route(
             "/v0/cameras/{id}/talk",
@@ -815,6 +820,7 @@ fn route_allowed(a: &Authorized<'_>, path: &str, method: &Method) -> Result<()> 
         "/v0/viewing" | "/v0/camera-order" if method == Method::GET => Ok(()),
         // Who may read and who may switch the mode is sw-control's to say.
         "/v0/mode" => Ok(()),
+        _ if clip_links::handles(path) => clip_links::allowed(a),
         "/v0/logout" | "/v0/devices" | peer::KEYS => {
             if matches!(a.session().kind, PrincipalKind::Device) {
                 Ok(())
@@ -1054,6 +1060,12 @@ async fn process(s: Arc<Shared>, peer: Peer, req: Request) -> Result<Response> {
         };
         return crate::recorder::summary(s, proof, q).await;
     }
+    if let Some(camera) = (parts.uri.path().strip_prefix("/v0/cameras/"))
+        .and_then(|p| p.strip_suffix("/sound/coverage"))
+    {
+        let query = parts.uri.query().unwrap_or("");
+        return recorded_sound::coverage(s, proof, camera, query).await;
+    }
     if let Some(camera) = parts.uri.path().strip_prefix("/v0/cameras/").and_then(|p| {
         p.strip_suffix("/coverage")
             .or_else(|| p.strip_suffix("/export"))
@@ -1156,6 +1168,9 @@ async fn process(s: Arc<Shared>, peer: Peer, req: Request) -> Result<Response> {
     }
     if input.uri.path() == down_watch::PATH {
         return down_watch::write(s, proof, input).await;
+    }
+    if clip_links::handles(input.uri.path()) {
+        return clip_links::answer(s, proof, input).await;
     }
     if input.method == Method::PUT
         && input.uri.path().starts_with("/v0/apple-push/")
@@ -1286,6 +1301,12 @@ async fn process(s: Arc<Shared>, peer: Peer, req: Request) -> Result<Response> {
         {
             let raw = raw.to_owned();
             return removal::remove(s, proof, input, &raw).await;
+        }
+        if input.method == Method::POST
+            && let Some(raw) = rest.strip_suffix("/sound/delete")
+        {
+            let raw = raw.to_owned();
+            return recorded_sound::delete(s, proof, input, &raw).await;
         }
         if input.method == Method::POST
             && let Some(raw) = rest.strip_suffix("/speaker/check")
@@ -1666,6 +1687,7 @@ fn dispatch(s: &Shared, proof: &Proof, i: &Input, a: &mut Authorized<'_>) -> Res
                 sw_api::NOTIFICATIONS_APPLE_PICTURES,
                 sw_api::NOTIFICATIONS_MQTT,
                 sw_api::MEDIA_SOUND,
+                sw_api::MEDIA_SOUND_RECORDED,
                 sw_api::CAMERAS_SOUND_LEVELS,
                 sw_api::MEDIA_CONNECTIONS,
                 sw_api::CAMERA_TALK,
@@ -1723,6 +1745,12 @@ fn dispatch(s: &Shared, proof: &Proof, i: &Input, a: &mut Authorized<'_>) -> Res
             }
             if s.frames.available() && crate::analysis::get_routes(s).is_ok() {
                 capabilities.push(sw_api::STILLS_TIMED.into());
+            }
+            if s.clip_links.available(&s.plus) {
+                capabilities.push(sw_api::SERVER_CLIP_LINKS_V1.into());
+                capabilities.push(sw_api::SERVER_CLIP_LINKS_LIST_V1.into());
+            } else if s.clip_links.any_out() {
+                capabilities.push(sw_api::SERVER_CLIP_LINKS_LIST_V1.into());
             }
             if a.visiting() {
                 capabilities.retain(|c| !crate::visits::WITHHELD.contains(&c.as_str()));

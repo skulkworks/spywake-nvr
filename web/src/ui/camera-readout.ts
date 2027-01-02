@@ -1,10 +1,11 @@
 // The camera screen's performance figures as lines of words: what the live picture plays and how well, the same figures
-// a grid tile shows (`readout.ts`), and how long the picture is held for its boxes. Plain TypeScript, tested without a
+// a grid tile shows (`readout.ts`), and how long the picture is held for its boxes, or for a slow connection. Plain TypeScript, tested without a
 // browser; CameraReadout.svelte draws them.
+import { LINE_HOLD } from '../lib/sw/live-hold';
 import type { ViewFigures } from './readout';
 
 /** The live hold for boxes, in µs, as the view reports it (`LiveStats.boxHold`). */
-export type Hold = { readonly us: number; readonly targetUs: number; readonly neededUs: number; readonly capUs: number };
+export type Hold = { readonly us: number; readonly targetUs: number; readonly neededUs: number; readonly capUs: number; readonly lineUs?: number | null };
 
 export type ReadoutPart = { readonly text: string; /** Out of the ordinary: drawn in amber. */ readonly warn?: boolean };
 export type ReadoutLine = readonly ReadoutPart[];
@@ -18,6 +19,10 @@ export function cameraReadoutLines(figures: ViewFigures, hold: Hold): ReadoutLin
     [{ text: figures.fps }, { text: figures.mbps }],
     [{ text: figures.late, warn: figures.lateWarn }, { text: figures.dropped, warn: figures.droppedWarn }],
   ];
+  if (hold.lineUs != null) {
+    lines.push([{ text: `Held ${ms(hold.us)} ms for the connection` }, { text: `needs ${ms(hold.lineUs)}` }, { text: `limit ${ms(LINE_HOLD.cap)}` }]);
+    return lines;
+  }
   // Boxes off or "Picture soonest" hold nothing, though the server's boxes would still need a hold.
   if (hold.neededUs > 0 && (hold.targetUs > 0 || hold.us > 0)) {
     lines.push([

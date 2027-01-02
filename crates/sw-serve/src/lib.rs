@@ -1,8 +1,10 @@
 //! Authenticated HTTPS and owner-only local control transports.
 #![deny(missing_docs)]
 
+mod clip_links;
 mod down_watch;
 mod own_name;
+mod playable;
 mod plus;
 mod remote;
 pub use remote::{PushDelivery, PushEnvironment, PushError, PushOutcome, PushRelay, send_push};
@@ -83,6 +85,10 @@ pub use http::backup::Backups;
 pub use http::reruns::{Later, RerunMaker};
 pub use http::trials::{Prepared, TrialMaker, TrialResult, TrialWork, Tried, VideoCheck};
 pub use live_tracks::{AnalysedCamera, LiveTracks};
+pub use playable::{
+    PLAYABLE_BITS, PLAYABLE_FPS, PLAYABLE_LONG, PLAYABLE_SHORT, Playable, PlayableError,
+    PlayableMaker,
+};
 pub use recorder::Recorder;
 pub use renditions::{RenditionStore, WIDTH as RENDITION_WIDTH};
 use std::{
@@ -215,6 +221,8 @@ struct Shared {
     plus: Arc<plus::Plus>,
     /// The email our service sends when this server is down.
     down_watch: down_watch::DownWatcher,
+    /// Clips sent with a link.
+    clip_links: clip_links::ClipLinks,
     operations: Arc<Semaphore>,
     origin: String,
     /// The address the TLS listener is bound to, as `GET /v0/server-settings` reports it.

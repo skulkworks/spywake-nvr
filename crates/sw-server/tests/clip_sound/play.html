@@ -1,0 +1,93 @@
+<!doctype html><meta charset="utf-8"><video id="v" playsinline></video>
+<script>
+// Plays a file and says, for each tone, how many milliseconds after its white picture's place in the film it sounded. What
+// goes on to the speaker is silence. `type` feeds it through MediaSource, as the page for shared clips does.
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+async function listen(v) {
+  const ctx = new AudioContext();
+  const code = `registerProcessor('ear', class extends AudioWorkletProcessor {
+    constructor() { super(); this.quiet = 1e6; }
+    process([input]) {
+      const d = input[0];
+      if (!d) { this.quiet += 128; return true; }
+      for (let i = 0; i < d.length; i++) {
+        if (Math.abs(d[i]) > 0.1) { if (this.quiet > sampleRate * 0.3) this.port.postMessage(currentTime + i / sampleRate); this.quiet = 0; }
+        else this.quiet++;
+      }
+      return true;
+    } });`;
+  await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([code], { type: 'text/javascript' })));
+  const ear = new AudioWorkletNode(ctx, 'ear'), tones = [];
+  ear.port.onmessage = e => tones.push(e.data);
+  ctx.createMediaElementSource(v).connect(ear).connect(ctx.destination);
+  await ctx.resume();
+  return { ctx, tones };
+}
+async function feed(v, file, type) {
+  const Media = window.MediaSource ?? window.ManagedMediaSource, media = new Media();
+  if (!Media.isTypeSupported(type)) throw new Error('not supported: ' + type);
+  v.disableRemotePlayback = true;
+  v.src = URL.createObjectURL(media);
+  await new Promise(r => media.addEventListener('sourceopen', r, { once: true }));
+  const buffer = media.addSourceBuffer(type), data = new Uint8Array(await (await fetch(file)).arrayBuffer());
+  for (let at = 0; at < data.length; at += 60_000) {
+    buffer.appendBuffer(data.subarray(at, at + 60_000));
+    await new Promise(r => buffer.addEventListener('updateend', r, { once: true }));
+    if (v.error) throw new Error(v.error.message);
+  }
+  const pieces = Array.from({ length: v.buffered.length }, (_, i) => [+v.buffered.start(i).toFixed(2), +v.buffered.end(i).toFixed(2)]);
+  media.endOfStream();
+  return pieces;
+}
+async function check(file, type, seconds) {
+  const v = document.getElementById('v'), out = {};
+  try {
+    const { ctx, tones } = await listen(v);
+    if (type) out.loaded = await feed(v, file, type);
+    else {
+      v.src = file;
+      await new Promise((r, no) => { v.addEventListener('loadeddata', r, { once: true }); v.addEventListener('error', () => no(v.error.message), { once: true }); });
+    }
+    const clock = [];
+    const watch = setInterval(() => { if (!v.paused && !v.seeking) clock.push([performance.now(), v.currentTime]); }, 10);
+    const run = async (from, long) => {
+      if (from) { v.currentTime = from; await new Promise(r => v.addEventListener('seeked', r, { once: true })); }
+      clock.length = tones.length = 0;
+      await v.play();
+      const until = performance.now() + long * 1000 + 3000;
+      while (v.currentTime < from + long && !v.ended && !v.error && performance.now() < until) await sleep(20);
+      await sleep(150);
+      v.pause();
+      const { contextTime, performanceTime } = ctx.getOutputTimestamp();
+      const late = tones.map(tone => {
+        // When it left the speaker, and where the film was then, by the clock on both sides of it.
+        const at = performanceTime + (tone - contextTime) * 1000;
+        const near = clock.map(([t, film]) => [Math.abs(t - at), film - (t - at) / 1000]).sort((a, b) => a[0] - b[0]).slice(0, 20).map(([, film]) => film).sort((a, b) => a - b);
+        const film = near[near.length >> 1];
+        return [Math.floor(film), Math.round((film % 1 - 0.5) * 1000)];
+      });
+      return { reached: +v.currentTime.toFixed(1), at: late.map(([at]) => at), late: late.map(([, ms]) => ms) };
+    };
+    out.play = await run(0, seconds);
+    out.seek = await run(1.2, 1.7);
+    clearInterval(watch);
+    // WebKit gives Web Audio nothing of what is fed in pieces. There it only shows that it plays to the end.
+    if (v.error) out.error = v.error.message;
+  } catch (e) { out.error = String(e); }
+  return out;
+}
+// For a browser that nothing drives: #[seconds, [[file, type], …]] plays them all at once and posts what was heard.
+if (parent === window && location.hash) (async () => {
+  const [seconds, files] = JSON.parse(decodeURIComponent(location.hash.slice(1)));
+  const heard = {};
+  await Promise.all(files.map(async ([file, type]) => {
+    const frame = document.body.appendChild(document.createElement('iframe'));
+    frame.allow = 'autoplay';
+    frame.src = location.pathname;
+    await new Promise(r => { frame.onload = r; });
+    heard[file + '|' + type] = await frame.contentWindow.check(file, type, seconds);
+    frame.remove();
+  }));
+  await fetch('/heard', { method: 'POST', body: JSON.stringify(heard) });
+})();
+</script>

@@ -9,6 +9,7 @@
 use super::items::Condition;
 use super::resources::next_version;
 use super::*;
+use rusqlite::{Connection, OptionalExtension};
 use serde_json::{Value, json};
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -32,7 +33,8 @@ pub(crate) fn seed(
     installation: &str,
     changes: &mut Vec<Value>,
 ) -> Result<()> {
-    let settings = serde_json::to_value(BackupSettings::default())?;
+    let mut settings = serde_json::to_value(BackupSettings::default())?;
+    take(SETTINGS, &mut settings);
     if tx.execute(
         "INSERT OR IGNORE INTO control_items(kind,id,version,value) VALUES(?,?,1,?)",
         params![SETTINGS, installation, serde_json::to_string(&settings)?],
@@ -41,6 +43,35 @@ pub(crate) fn seed(
         changes.push(json!({"op":"upsert","entry":{"id":installation,"version":1,"resource":{"kind":SETTINGS,"data":settings}}}));
     }
     Ok(())
+}
+
+/// What says whether copies have sound. It is never in the stored item, as an older server would refuse that whole.
+const SOUND: &str = "sound";
+
+fn has_sound(db: &Connection, id: &str) -> Result<bool> {
+    let said = db
+        .prepare_cached("SELECT sound FROM control_backup_sound WHERE id=?")?
+        .query_row([id], |r| r.get(0))
+        .optional()?;
+    Ok(said.unwrap_or(true))
+}
+
+/// Puts whether copies have sound into the settings.
+pub(crate) fn fill(db: &Connection, kind: &str, id: &str, value: &mut Value) -> Result<()> {
+    if kind == SETTINGS
+        && let Some(object) = value.as_object_mut()
+    {
+        object.insert(SOUND.into(), has_sound(db, id)?.into());
+    }
+    Ok(())
+}
+
+/// Takes it out of the settings before they are stored.
+pub(crate) fn take(kind: &str, value: &mut Value) -> Option<bool> {
+    match value.as_object_mut() {
+        Some(object) if kind == SETTINGS => object.remove(SOUND)?.as_bool(),
+        _ => None,
+    }
 }
 
 /// What an import changes of the copies.
@@ -334,6 +365,42 @@ impl Authorized<'_> {
             version: item.version,
             value: serde_json::from_value(item.value)?,
         })
+    }
+
+    /// Keeps whether copies have sound, where the item that was written says it.
+    pub(crate) fn save_copied_sound(&self, id: &Id, sound: Option<bool>) -> Result<()> {
+        if let Some(sound) = sound {
+            self.tx.execute(
+                "INSERT OR REPLACE INTO control_backup_sound VALUES(?,?)",
+                params![id.as_str(), sound],
+            )?;
+        }
+        Ok(())
+    }
+
+    /// The settings a client sends. One that doesn't know of sound leaves it out, and it stays as it is. Admin only.
+    pub fn sent_backup_settings(&self, mut sent: Value) -> Result<BackupSettings> {
+        self.admin()?;
+        if let Some(object) = sent.as_object_mut()
+            && !object.contains_key(SOUND)
+        {
+            object.insert(
+                SOUND.into(),
+                has_sound(self.tx, self.installation.as_str())?.into(),
+            );
+        }
+        serde_json::from_value(sent).map_err(|_| Error::Rule("malformed"))
+    }
+
+    /// The same for a settings file.
+    pub(crate) fn keep_copied_sound(&self, file: &mut toml::Table) -> Result<()> {
+        if let Some(settings) = file.get_mut(SETTINGS).and_then(toml::Value::as_table_mut)
+            && !settings.contains_key(SOUND)
+        {
+            let now = has_sound(self.tx, self.installation.as_str())?;
+            settings.insert(SOUND.into(), now.into());
+        }
+        Ok(())
     }
 
     /// Replace which events are copied, admin only, with the version it was read at.

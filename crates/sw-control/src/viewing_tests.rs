@@ -124,6 +124,7 @@ fn viewer(c: &mut Control, grants: Vec<PutGrant>) -> (Id, IssuedToken) {
                 role: Role::Viewer,
                 grants,
                 can_switch_mode: None,
+                may_send_links: None,
             },
         )?;
         a.pair(&user, receipt(&id()?))
@@ -601,6 +602,7 @@ fn a_revoked_grant_takes_the_camera_out_of_the_viewers_order_after_a_reset() {
                 role: Role::Viewer,
                 grants: vec![grant(&a, true, true)],
                 can_switch_mode: None,
+                may_send_links: None,
             },
         )
     })

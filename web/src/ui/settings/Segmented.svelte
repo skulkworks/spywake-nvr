@@ -11,7 +11,8 @@
     name: string;
     /** The ID of the element that names the group. */
     labelledby: string;
-    options: readonly { readonly value: V; readonly label: string }[];
+    /** `off`: why it can't be chosen now. */
+    options: readonly { readonly value: V; readonly label: string; readonly off?: string | null }[];
     value: V | null;
     onchange: (value: V) => void;
     /** Data attributes for tests, such as `data-rule-events`. */
@@ -22,8 +23,8 @@
 <div class="nf-seg" role="radiogroup" aria-labelledby={labelledby} {...rest}>
   {#each options as option, index (option.value)}
     {@const stop = value === option.value || (index === 0 && !options.some((each) => each.value === value))}
-    <label class="nf-seg-option">
-      <input type="radio" {name} value={option.value} tabindex={stop ? 0 : -1} checked={value === option.value} onchange={() => onchange(option.value)} />
+    <label class="nf-seg-option" title={option.off ?? undefined}>
+      <input type="radio" {name} value={option.value} tabindex={stop ? 0 : -1} checked={value === option.value} disabled={Boolean(option.off)} onchange={() => onchange(option.value)} />
       <span>{option.label}</span>
     </label>
   {/each}

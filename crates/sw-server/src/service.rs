@@ -147,6 +147,7 @@ pub async fn run(
         crate::computer_name::read()
     };
     api.set_computer_name(computer.clone());
+    api.set_playable_maker(crate::playable::maker());
     // Each camera's recent frame, where this platform has a decoder.
     if let Some(maker) = crate::frames::maker(data.to_owned()) {
         api.set_frame_maker(maker);

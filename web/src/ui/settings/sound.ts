@@ -2,17 +2,21 @@
 import type { SoundMode, StreamHealth } from '../../lib/sw/api';
 import { unsupportedSound } from '../camera-sound';
 
-export const SOUND_CHOICES: readonly { readonly value: SoundMode; readonly label: string }[] = [
+const SOUND_CHOICES: readonly { readonly value: SoundMode; readonly label: string }[] = [
   { value: 'off', label: 'Off' },
   { value: 'live', label: 'Live only' },
+  { value: 'recorded', label: 'Live and recorded' },
 ];
-/** Live only unless somebody said Off. */
-export const soundMode = (mode: string | null | undefined): SoundMode => (mode === 'off' ? 'off' : 'live');
-export const soundLabel = (mode: string | null | undefined): string => (soundMode(mode) === 'off' ? 'Off' : 'Live only');
+/** The choices there are: a server that can't record sound has two. */
+export const soundChoices = (records: boolean) => SOUND_CHOICES.filter(({ value }) => records || value !== 'recorded');
+/** Live only unless somebody said otherwise, in a word this page knows. */
+export const soundMode = (mode: string | null | undefined): SoundMode => (mode === 'off' || mode === 'recorded' ? mode : 'live');
+export const soundLabel = (mode: string | null | undefined): string => SOUND_CHOICES.find(({ value }) => value === soundMode(mode))!.label;
 
 export const SOUND_HELP: Readonly<Record<SoundMode, string>> = {
   off: 'Nothing is taken from the camera’s microphone while this is off.',
-  live: 'Nothing is recorded, and a camera always opens muted.',
+  live: 'You can listen live, but no sound is recorded. A camera always opens muted.',
+  recorded: 'The sound is recorded with the video and kept as long as the video is. A camera always opens muted.',
 };
 
 /** The same where the camera says it has sound. */

@@ -9,6 +9,7 @@
 // `X-Gaps` and the exported interval are known before the download starts.
 import type { ExportQuery, Range, ServerLimits } from '../lib/sw/api';
 import type { EventTarget } from './camera-event-route';
+import { WITHOUT_SOUND } from './recorded-sound';
 import { isPlainMotion, type TimelineEvent } from './timeline/events';
 import { formatDayLabel, formatTime, zonedParts } from './timeline/timezone';
 import { MIN_US, SEC_US } from './timeline/units';
@@ -57,10 +58,11 @@ export function clipFits(lengthUs: number, ability: ExportAbility): boolean {
   return lengthUs <= (ability.skipGaps ? maxSpan : maxDuration);
 }
 
-/** The export request: the main stream (the whole picture), the range, and `gaps=skip` only when advertised. */
-export function exportQuery(range: Range, ability: ExportAbility): ExportQuery {
+/** The export request: the main stream (the whole picture), the range, `gaps=skip` only when advertised, and `sound=1` when its sound is wanted. */
+export function exportQuery(range: Range, ability: ExportAbility, sound = false): ExportQuery {
   const query: ExportQuery = { stream: 'main', start_us: range.start_us, end_us: range.end_us };
   if (ability.skipGaps) query.gaps = 'skip';
+  if (sound) query.sound = 1;
   return query;
 }
 
@@ -68,6 +70,7 @@ export function exportQuery(range: Range, ability: ExportAbility): ExportQuery {
 export function exportPath(cameraId: string, query: ExportQuery): string {
   const search = new URLSearchParams({ stream: query.stream, start_us: String(query.start_us), end_us: String(query.end_us) });
   if (query.gaps) search.set('gaps', query.gaps);
+  if (query.sound) search.set('sound', String(query.sound));
   return `/v0/cameras/${encodeURIComponent(cameraId)}/export?${search}`;
 }
 
@@ -168,6 +171,8 @@ export type SaveRequest = {
   readonly ability: ExportAbility;
   readonly nowUs: number;
   readonly timeZone: string;
+  /** Asked for with its sound. */
+  readonly sound?: boolean;
   /** This screen had an export accepted less than 10 s ago: a 429 may be that clip's own reservation (api.md). */
   readonly askedMomentsAgo?: boolean;
 };
@@ -179,11 +184,11 @@ export type SaveDeps = {
   download(path: string, fileName: string): void;
 };
 
-/** The sentence while a clip saves: its camera and the interval exported, and what was left out. */
-export function savingText(name: string, exported: Range, gaps: readonly Range[], nowUs: number, timeZone: string): string {
+/** The sentence while a clip saves: its camera and the interval exported, and what was left out. `sound`: the answer's `X-Sound`. */
+export function savingText(name: string, exported: Range, gaps: readonly Range[], nowUs: number, timeZone: string, sound: string | null = null): string {
   const left = leftOutUs(gaps);
   const skipped = left > 0 ? ` · ${lengthText(left)} with no recording left out` : '';
-  return `Saving ${name} ${spanText(exported, nowUs, timeZone)} · MP4${skipped}`;
+  return `Saving ${name} ${spanText(exported, nowUs, timeZone)} · MP4${skipped}${sound === 'withheld' ? WITHOUT_SOUND : ''}`;
 }
 
 /** Bytes as people read them: "4.3 GB", "512 MB". */
@@ -239,7 +244,7 @@ export function refusalText(answer: Exclude<ExportAnswer, { kind: 'ok' }>, reque
  * nothing more is asked (an accepted HEAD would hold this device's export slot for its GET, api.md).
  */
 export async function saveClip(deps: SaveDeps, request: SaveRequest): Promise<SaveOutcome> {
-  const query = exportQuery(request.range, request.ability);
+  const query = exportQuery(request.range, request.ability, request.sound);
   const path = exportPath(request.cameraId, query);
   const answer = await deps.check(query);
   if (answer.kind === 'ok') {
@@ -250,7 +255,7 @@ export async function saveClip(deps: SaveDeps, request: SaveRequest): Promise<Sa
       ? { start_us: start, end_us: end } : request.range;
     const fileName = clipFileName(request.cameraName, exported.start_us, request.timeZone);
     deps.download(path, fileName);
-    return { kind: 'saving', text: savingText(request.cameraName, exported, gaps, request.nowUs, request.timeZone), fileName, gaps };
+    return { kind: 'saving', text: savingText(request.cameraName, exported, gaps, request.nowUs, request.timeZone, answer.header('X-Sound')), fileName, gaps };
   }
   const text = refusalText(answer, request);
   if (!(answer.kind === 'refused' && answer.status === 409 && answer.code === 'format_change')) return { kind: 'failed', text, offer: null };
@@ -346,6 +351,43 @@ export function snapshotItems(input: { readonly still: boolean; readonly detects
   const own = { label: 'Snapshot', boxes: null };
   return input.detects ? [own, { label: input.boxesOn ? 'Snapshot without boxes' : 'Snapshot with boxes', boxes: !input.boxesOn }] : [own];
 }
+
+/** A Save clip length. `off`: why the length cannot be saved now (too long, its footage gone), or null when it can. */
+export type SaveLength = { readonly label: string; readonly us: number; readonly off: string | null };
+
+/** What the Save menu offers and does, in the timeline's row and in the play bar alike (`SaveMenu.svelte`). */
+export type SaveOffer = {
+  /** The time the lengths are saved around, as the timeline says it. */
+  readonly time: string;
+  /** A still is on screen: the menu says it saves the recorded video around this time, not the still. */
+  readonly overStill: boolean;
+  readonly snapshots: readonly SnapshotItem[];
+  /** A picture is on screen, and no snapshot under way. */
+  readonly canSnapshot: boolean;
+  readonly onsnapshot: (from?: HTMLElement, boxes?: boolean, whole?: boolean) => void;
+  /**
+   * Save event's item, first of the clips ("Event 11:44:05–11:44:47"), while an event is selected or playing; null when
+   * there is none. `eventOff`: why it cannot be saved now (its footage no longer kept, longer than the server saves in
+   * one clip), shown as its tooltip, or null when it can. `eventHint`: its tooltip when it can, when not the whole
+   * event's (a later part's).
+   */
+  readonly eventLabel: string | null;
+  readonly eventOff: string | null;
+  readonly eventHint: string | null;
+  readonly onevent: () => void;
+  readonly lengths: readonly SaveLength[];
+  readonly onlength: (lengthUs: number) => void;
+  /** With sound, or null where there is none to save; `soundNote` is said in its place where the camera records its sound and there is none here. */
+  readonly sound: boolean | null;
+  readonly soundNote: string | null;
+  readonly onsound: (on: boolean) => void;
+  /** Opens the sheet that sends a clip with a link; missing where this person can't, or there is nothing to send. */
+  readonly onsendlink?: () => void;
+  /** A save is under way: the button waits. */
+  readonly busy: boolean;
+  /** The menu opens: what it knows of the sound is brought up to now. */
+  readonly onopen: () => void;
+};
 
 /** The Save menu's item for the event: "Event 11:44:05–11:44:47", the day first when not today, "–now" while going on. */
 export function eventItemText(event: SavedEvent, nowUs: number, timeZone: string): string {

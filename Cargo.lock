@@ -4790,7 +4790,7 @@ dependencies = [
 
 [[package]]
 name = "sw-serve"
-version = "0.9.6"
+version = "0.9.7"
 dependencies = [
  "async-trait",
  "axum",
@@ -4807,6 +4807,7 @@ dependencies = [
  "netdev 0.31.0",
  "rcgen",
  "reqwest 0.12.28",
+ "ring",
  "rusqlite",
  "rustix",
  "serde",
@@ -4841,7 +4842,7 @@ dependencies = [
 
 [[package]]
 name = "sw-server"
-version = "0.9.6"
+version = "0.9.7"
 dependencies = [
  "anyhow",
  "axum",
@@ -4851,6 +4852,7 @@ dependencies = [
  "fs2",
  "jiff 1.1.0",
  "libc",
+ "mp4-atom",
  "rcgen",
  "reqwest 0.12.28",
  "rusqlite",
@@ -4882,6 +4884,7 @@ dependencies = [
  "time",
  "tokio",
  "tokio-rustls",
+ "tokio-util",
  "toml 1.2.3+spec-1.1.0",
  "tungstenite",
  "url",

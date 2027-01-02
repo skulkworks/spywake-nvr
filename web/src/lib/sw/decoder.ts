@@ -194,12 +194,22 @@ export class Decoder {
    */
   constructor(private readonly output: (frame: VideoFrame, info: FrameInfo) => void,
     private readonly failure: (error: Error, diagnostic?: DecoderDiagnostic) => void,
-    private readonly spent: (ms: number) => void = () => {}, private readonly canFeed: (submitted: number) => boolean = () => true,
+    private readonly spent: (ms: number) => void = () => {}, private readonly canFeed: (submitted: number, next: Picture) => boolean = () => true,
     private readonly allowReorder = false, private readonly skipped?: (info: FrameInfo) => void,
     private readonly diagnostics = false, private readonly repaired?: (leftOut: FrameInfo) => void) {}
 
   get length() { return this.queue.length + this.pendingCount; }
   get retainedBytes() { return this.bytes; }
+  /** The first picture that can go on waiting when those not yet given to the decoder are more than `limit` bytes: the ones before it are due now. */
+  staysWithin(limit: number): Picture | undefined {
+    let left = this.queue.reduce((sum, { data }) => sum + data.buffer.byteLength, 0);
+    if (left <= limit) return undefined;
+    for (const picture of this.queue) {
+      if (left <= limit) return picture;
+      left -= picture.data.buffer.byteLength;
+    }
+    return this.queue.at(-1);
+  }
   /** Bytes of the pictures kept for `repair`; those still to be decoded are in `retainedBytes` too. */
   get keptBytes() { return this.groupBytes; }
 
@@ -562,7 +572,7 @@ export class Decoder {
     if (!decoder || decoder.state !== 'configured' || this.changing) return;
     if (this.owesOutputSince !== undefined || this.owesOutput()) this.watchOutput(performance.now());
     try {
-      while (this.queue.length && decoder.decodeQueueSize < DECODE_AHEAD && this.canFeed(this.pendingCount)) {
+      while (this.queue.length && decoder.decodeQueueSize < DECODE_AHEAD && this.canFeed(this.pendingCount, this.queue[0])) {
         const started = performance.now();
         if (this.pendingCount >= 64) throw new Error('The decoder is retaining inputs without producing pictures.');
         const next = this.queue[0];

@@ -1,7 +1,18 @@
 //! Exact-size MP4 export with no staged file, long SQLite transaction or retained media handle.
+#[cfg(any(test, feature = "test-fixtures"))]
+mod fake;
+mod sound;
+#[cfg(test)]
+mod tests;
 use super::*;
+use crate::soundtrack;
 use bytes::Bytes;
+#[cfg(any(test, feature = "test-fixtures"))]
+pub use fake::fake_sound;
+use sound::ExportSound;
+pub use sound::{SoundFit, SoundPart};
 use std::collections::VecDeque;
+use sw_media::{AccessUnit, Recorded, SoundRun, SoundTrack};
 
 /// Limits applied to the actual key-aligned interval and complete response.
 #[derive(Clone, Copy)]
@@ -35,7 +46,56 @@ pub struct ExportStream {
     next: Option<Frame>,
     tick: u64,
     seq: u32,
+    /// Bytes of the beginning and the pictures that are still to come.
     remaining: u64,
+    sound: Option<ExportSound>,
+}
+
+enum Part {
+    /// With the tick it begins at.
+    Picture(Frame, Bytes, u64),
+    Sound(SoundRun),
+    Filler,
+}
+
+impl ExportPart {
+    /// The same for whoever makes another file of it. Beside sound a picture's time is the one in the file, which is where the
+    /// sound belongs to it; without sound it is when it was taken.
+    pub fn recorded(self) -> impl Iterator<Item = Recorded> {
+        let (first, second) = match self {
+            Self::Picture {
+                mut unit,
+                at_us,
+                begins,
+            } => {
+                if let Some(at_us) = at_us {
+                    unit.wall_us = at_us;
+                }
+                let begins = begins.then_some(Recorded::Begins);
+                (begins, Some(Recorded::Picture(unit)))
+            }
+            Self::Sound(run) => (None, Some(Recorded::Sound(run))),
+            Self::Filler => (None, None),
+        };
+        first.into_iter().chain(second)
+    }
+}
+
+/// What is in a fragment of the file.
+pub enum ExportPart {
+    /// One picture, as it was recorded.
+    Picture {
+        /// The picture.
+        unit: AccessUnit,
+        /// Its time in a file with sound, in microseconds.
+        at_us: Option<i64>,
+        /// Whether a stretch without a gap begins with it. Known only of a file with sound.
+        begins: bool,
+    },
+    /// Sound that begins no earlier than the picture before it, and before the next one does.
+    Sound(SoundRun),
+    /// Nothing: bytes at the end that stand for sound which is gone since the file was begun.
+    Filler,
 }
 
 // Keep the tfdt at version 1 for every picture. Header length then does not change
@@ -270,42 +330,173 @@ impl RecordingRange {
             remaining: bytes,
             seq: 1,
             tick: 0,
+            sound: None,
         })
     }
 }
 impl ExportStream {
+    /// Puts the sound that was recorded with these pictures beside them, as a second track, and counts it in
+    /// `content_length`. Called before anything of the file is taken. Where there is no sound at all the file stays what it
+    /// was. What can't be read is silence. The pictures' times go by when they were taken then, as the sound's do.
+    pub fn with_sound(mut self, limits: ExportLimits, fit: SoundFit) -> Result<ExportStream> {
+        let mut stretches: Vec<(i64, i64)> = vec![];
+        for run in &self.runs {
+            let (from, to) = (run.first.pos.wall_us, run.last.end());
+            match stretches.last_mut() {
+                Some((_, end)) if from <= end.saturating_add(playback::CONTIGUITY_US) => {
+                    *end = to.max(*end);
+                }
+                _ => stretches.push((from, to)),
+            }
+        }
+        let keys = match fit {
+            SoundFit::Whole => vec![],
+            SoundFit::Part(_) => self.keys()?,
+        };
+        let planned = ExportSound::plan(&self.range, &stretches, fit, &keys);
+        let planned = planned.unwrap_or_else(|error| {
+            eprintln!("an export goes without its sound: {error}");
+            None
+        });
+        let (Some(sound), Some(pictures)) = (planned, &self.init) else {
+            return Ok(self);
+        };
+        let init = soundtrack::init(pictures, &sound.track)?;
+        self.remaining = self.remaining - pictures.len() as u64 + init.len() as u64;
+        self.content_length = self
+            .remaining
+            .checked_add(sound.left())
+            .filter(|bytes| *bytes <= limits.bytes)
+            .ok_or(Error::LimitExceeded)?;
+        self.init = Some(init);
+        self.sound = Some(sound);
+        Ok(self)
+    }
+    /// When each whole picture was taken.
+    fn keys(&self) -> Result<Vec<i64>> {
+        let mut keys = vec![];
+        for run in &self.runs {
+            let mut next = run.first.sample.key.then(|| run.first.clone());
+            let mut at = run.first.pos;
+            loop {
+                if let Some(key) = next {
+                    keys.push(key.pos.wall_us);
+                    at = key.pos;
+                }
+                next = self.range.find_in(run.segment, at, true, false, true)?;
+                if next.as_ref().is_none_or(|key| key.pos > run.last.pos) {
+                    break;
+                }
+            }
+        }
+        Ok(keys)
+    }
+    /// The file's sound track, if it has one.
+    pub fn sound(&self) -> Option<&SoundTrack> {
+        self.sound.as_ref().map(|sound| &sound.track)
+    }
+    /// Whether the sound handed out so far has no hole. Of a part whose file is complete: whether the next part's sound fits
+    /// to it.
+    pub fn sound_fits(&self) -> bool {
+        self.sound.as_ref().is_none_or(ExportSound::fits)
+    }
+    /// How much of `content_length` is sound that is still to come.
+    pub fn sound_bytes(&self) -> u64 {
+        self.sound.as_ref().map_or(0, ExportSound::left)
+    }
     /// Initialization first, then one bounded moof/mdat fragment per call. Errors
     /// after headers mean the transport must abort the response.
     pub fn next_chunk(&mut self) -> Result<Option<Bytes>> {
-        if let Some(init) = self.init.take() {
-            self.remaining -= init.len() as u64;
-            return Ok(Some(init.into()));
+        if let Some(init) = self.take_init() {
+            return Ok(Some(init));
         }
-        let Some(run) = self.runs.front() else {
-            return if self.remaining == 0 {
-                Ok(None)
-            } else {
-                Err(Error::Pruned)
-            };
+        Ok(self.advance()?.map(|(fragment, _)| fragment))
+    }
+    /// The file's beginning and the decoder parameters of every picture in it, for a caller that wants what is in it too
+    /// (`next_part`). None once it was taken.
+    pub fn begin(&mut self) -> Result<Option<(Bytes, Arc<Parameters>)>> {
+        let Some(init) = self.take_init() else {
+            return Ok(None);
         };
-        let f = self.next.take().unwrap_or_else(|| run.first.clone());
+        let parameters = Arc::new(mp4::parameters(&init)?);
+        Ok(Some((init, parameters)))
+    }
+    /// The next fragment of the file, as `next_chunk` gives it, with what is in it. `parameters` are those of `begin`.
+    pub fn next_part(
+        &mut self,
+        parameters: &Arc<Parameters>,
+    ) -> Result<Option<(Bytes, ExportPart)>> {
+        let Some((fragment, part)) = self.advance()? else {
+            return Ok(None);
+        };
+        let begins = |wall| self.sound.as_ref().is_some_and(|s| s.begins(wall));
+        let part = match part {
+            Part::Sound(run) => ExportPart::Sound(run),
+            Part::Filler => ExportPart::Filler,
+            Part::Picture(frame, data, tick) => ExportPart::Picture {
+                unit: AccessUnit {
+                    data,
+                    parameters: parameters.clone(),
+                    key: frame.sample.key,
+                    wall_us: frame.pos.wall_us,
+                    arrival_us: frame.pos.wall_us,
+                    camera_tick: frame.tick,
+                    sequence: frame.pos.sequence,
+                    nominal_ticks: frame.sample.duration,
+                },
+                at_us: self
+                    .sound
+                    .as_ref()
+                    .map(|_| (tick.saturating_mul(100) / 9) as i64),
+                begins: begins(frame.pos.wall_us),
+            },
+        };
+        Ok(Some((fragment, part)))
+    }
+    /// How long what was read so far plays, in microseconds.
+    pub fn played_us(&self) -> u64 {
+        self.tick.saturating_mul(100) / 9
+    }
+    fn take_init(&mut self) -> Option<Bytes> {
+        let init = self.init.take()?;
+        self.remaining -= init.len() as u64;
+        Some(init.into())
+    }
+    fn advance(&mut self) -> Result<Option<(Bytes, Part)>> {
+        if let Some((fragment, run)) = self.advance_sound()? {
+            self.seq = self.seq.checked_add(1).ok_or(Error::LimitExceeded)?;
+            return Ok(Some((fragment, Part::Sound(run))));
+        }
+        if !self.runs.is_empty() {
+            return self.advance_pictures();
+        }
+        if self.remaining > 0 {
+            return Err(Error::Pruned);
+        }
+        let filler = self.sound.as_mut().and_then(ExportSound::filler);
+        Ok(filler.map(|filler| (filler, Part::Filler)))
+    }
+    /// The next sound, if it begins before the next picture. Sound that begins with a picture comes after it, so that
+    /// whoever goes on from a key picture has both.
+    fn advance_sound(&mut self) -> Result<Option<(Bytes, SoundRun)>> {
+        let Some(sound) = &mut self.sound else {
+            return Ok(None);
+        };
+        // The next picture begins where the one before it ended.
+        let before = (!self.runs.is_empty()).then_some(self.tick);
+        sound.fragment(&self.range, before, self.seq)
+    }
+    fn advance_pictures(&mut self) -> Result<Option<(Bytes, Part)>> {
+        let Some(run) = self.runs.front() else {
+            return Ok(None);
+        };
+        let mut f = self.next.take().unwrap_or_else(|| run.first.clone());
         let data = self.range.payload(&Located {
             segment: run.segment,
             frame: f.clone(),
         })?;
-        let mut out = header(self.seq, self.tick, f.sample)?;
-        out.extend_from_slice(&data);
-        self.remaining = self
-            .remaining
-            .checked_sub(out.len() as u64)
-            .ok_or(Error::Pruned)?;
-        self.tick = self
-            .tick
-            .checked_add(u64::from(f.sample.duration))
-            .ok_or(Error::LimitExceeded)?;
-        self.seq = self.seq.checked_add(1).ok_or(Error::LimitExceeded)?;
-        if f.pos == run.last.pos {
-            self.runs.pop_front();
+        let next = if f.pos == run.last.pos {
+            None
         } else {
             let next = self
                 .range
@@ -314,8 +505,31 @@ impl ExportStream {
             if next.pos.sequence != f.pos.sequence.saturating_add(1) {
                 return Err(Error::Pruned);
             }
-            self.next = Some(next);
+            Some(next)
+        };
+        if let Some(sound) = &self.sound {
+            let after = next.as_ref().or(self.runs.get(1).map(|run| &run.first));
+            if let Some(ends) = sound.tick(after.map_or(f.end(), |next| next.pos.wall_us)) {
+                let long = ends.saturating_sub(self.tick).max(1);
+                f.sample.duration = u32::try_from(long).unwrap_or(u32::MAX);
+            }
         }
-        Ok(Some(out.into()))
+        let mut out = header(self.seq, self.tick, f.sample)?;
+        out.extend_from_slice(&data);
+        self.remaining = self
+            .remaining
+            .checked_sub(out.len() as u64)
+            .ok_or(Error::Pruned)?;
+        let begins = self.tick;
+        self.tick = self
+            .tick
+            .checked_add(u64::from(f.sample.duration))
+            .ok_or(Error::LimitExceeded)?;
+        self.seq = self.seq.checked_add(1).ok_or(Error::LimitExceeded)?;
+        if next.is_none() {
+            self.runs.pop_front();
+        }
+        self.next = next;
+        Ok(Some((out.into(), Part::Picture(f, data, begins))))
     }
 }

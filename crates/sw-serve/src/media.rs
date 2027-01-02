@@ -84,6 +84,21 @@ enum Stored {
     Ended,
 }
 impl Binding {
+    /// Whether it has the sound it may have asked for.
+    fn hears(&self) -> bool {
+        self.sound.is_some() || self.archive.as_ref().is_some_and(|a| a.sound.is_some())
+    }
+    /// Takes its sound up, or leaves it. Its pictures go on untouched.
+    fn listen(&mut self, shared: &Shared, on: bool) -> Result<()> {
+        self.spec.sound = on;
+        match &mut self.archive {
+            Some(a) => {
+                a.listen(on);
+            }
+            None => self.sound = lane_sound(shared, &self.spec, &self.key)?,
+        }
+        Ok(())
+    }
     /// The lane reached the end of its binding. A recorded lane with tracks in an epoch drains them first: it reads no
     /// more pictures, finishes its store reads up to its last picture and sends the records due, for at most
     /// `stored::DRAIN`. Returns whether it does; otherwise it closes now.
@@ -192,14 +207,6 @@ fn allowed(conn: &MediaConnection, set: &Subscriptions, still_offered: bool) -> 
     }) {
         return Err(Error::Rule("invalid_value"));
     }
-    // Nothing is recorded with sound.
-    if set
-        .lanes
-        .iter()
-        .any(|l| l.sound && !matches!(l.source, sw_api::Source::Live {}))
-    {
-        return Err(Error::Rule("unsupported_feature"));
-    }
     // Tracks are sent on live and recorded lanes (whether or not analysis.v1 is advertised yet: a lane for a camera
     // with no analysis simply gets none). A recorded lane draws the live runs; choosing a run (analysis.runs) is not
     // offered.
@@ -219,19 +226,26 @@ fn allowed(conn: &MediaConnection, set: &Subscriptions, still_offered: bool) -> 
     }
     Ok(())
 }
-/// Resolve new lanes, and check the cameras of open ones whose sound is asked for now (`listen`).
+/// Whether the caller may hear what this lane asks for: the camera now, or what it recorded.
+fn may_listen(a: &sw_control::Authorized<'_>, lane: &Lane) -> Result<()> {
+    match lane.source {
+        sw_api::Source::Live {} => a.camera_sound(&lane.camera_id),
+        sw_api::Source::Recorded { .. } => a.recorded_sound(&lane.camera_id),
+    }
+}
+/// Resolve new lanes, and check open ones whose sound is asked for now (`listen`).
 async fn resolve(
     shared: &Shared,
     proof: &Proof,
     specs: Vec<Lane>,
-    listen: Vec<Id>,
+    listen: Vec<Lane>,
 ) -> Result<(Id, Vec<(Lane, StreamKey, u64)>)> {
     let proof = proof.clone();
     shared
         .read(move |c| {
             proof.read_only(c, |a| {
-                for camera in &listen {
-                    a.camera_sound(camera)?;
+                for lane in &listen {
+                    may_listen(a, lane)?;
                 }
                 let lanes = specs
                     .into_iter()
@@ -239,7 +253,7 @@ async fn resolve(
                         let key = a.media_stream(&spec)?;
                         let generation = a.lifecycle_generation(&spec.camera_id)?;
                         if spec.sound {
-                            a.camera_sound(&spec.camera_id)?;
+                            may_listen(a, &spec)?;
                         }
                         Ok((spec, key, generation))
                     })
@@ -249,16 +263,16 @@ async fn resolve(
         })
         .await
 }
-/// Those of `lanes` whose camera this caller may hear now.
-async fn may_hear(shared: &Shared, proof: &Proof, lanes: Vec<(u16, Id)>) -> Result<Vec<(u16, Id)>> {
+/// Those of `lanes` that this caller may hear now.
+async fn may_hear(shared: &Shared, proof: &Proof, lanes: Vec<Lane>) -> Result<Vec<Lane>> {
     let proof = proof.clone();
     shared
         .read(move |c| {
             proof.read_only(c, |a| {
                 let mut heard = Vec::new();
-                for (lane, camera) in lanes {
-                    match a.camera_sound(&camera) {
-                        Ok(()) => heard.push((lane, camera)),
+                for lane in lanes {
+                    match may_listen(a, &lane) {
+                        Ok(()) => heard.push(lane),
                         Err(Error::Rule(_)) => {}
                         Err(e) => return Err(e),
                     }
@@ -459,7 +473,7 @@ async fn apply(
             .flatten();
         let sound = lane_sound(shared, &spec, &key)?;
         let mut stored = None;
-        let archive = if let sw_api::Source::Recorded { range, follow, .. } = &spec.source {
+        let mut archive = if let sw_api::Source::Recorded { range, follow, .. } = &spec.source {
             let (start, end) = (i64::from(range.start_us), i64::from(range.end_us));
             // A binding's memory counts against this connection's budget and the installation's, its tracks included.
             let mut cost =
@@ -491,6 +505,9 @@ async fn apply(
         } else {
             None
         };
+        if let Some(a) = archive.as_mut() {
+            a.listen(spec.sound);
+        }
         lanes.insert(
             id,
             Binding {
@@ -544,10 +561,10 @@ async fn replacement(
             if old.spec.sound != spec.sound {
                 turned.push((spec.lane, spec.sound));
                 if spec.sound {
-                    listen.push(spec.camera_id.clone());
+                    listen.push(spec.clone());
                 }
-            } else if spec.sound && old.sound.is_none() && !old.closed {
-                silenced.push((spec.lane, spec.camera_id.clone()));
+            } else if spec.sound && !old.hears() && !old.closed {
+                silenced.push(spec.clone());
             }
             keep.push((spec, old.key.clone(), old.generation));
         } else {
@@ -556,12 +573,12 @@ async fn replacement(
     }
     if fresh.is_empty() && turned.is_empty() && keep.len() == lanes.len() {
         // Nothing else is asked for, so it is the sound that is asked for again.
-        listen.extend(silenced.iter().map(|(_, camera)| camera.clone()));
+        listen.extend(silenced.iter().cloned());
     } else if !silenced.is_empty() {
         // A change of pictures is never refused for it: a lane that still may not be heard stays silent.
         silenced = may_hear(shared, proof, silenced).await?;
     }
-    turned.extend(silenced.into_iter().map(|(lane, _)| (lane, true)));
+    turned.extend(silenced.into_iter().map(|spec| (spec.lane, true)));
     let (_, mut desired) = resolve(shared, proof, fresh, listen).await?;
     desired.extend(keep);
     if let Some(watching) = watching {
@@ -570,8 +587,7 @@ async fn replacement(
     *lanes = apply(shared, lanes, desired).await?;
     for (id, on) in turned {
         if let Some(b) = lanes.get_mut(&id).filter(|b| !b.closed) {
-            b.spec.sound = on;
-            b.sound = lane_sound(shared, &b.spec, &b.key)?;
+            b.listen(shared, on)?;
         }
     }
     Ok(())
@@ -661,9 +677,9 @@ struct Session {
     /// What this socket has open, for a visit to a demo.
     watching: Option<crate::visits::Watching>,
 }
-/// The sound of a live lane, if it asks for it.
+/// The sound of a live lane, if it asks for it. A recorded one has its own in its archive.
 fn lane_sound(shared: &Shared, spec: &Lane, key: &StreamKey) -> Result<Option<sound::LaneSound>> {
-    if !spec.sound {
+    if !spec.sound || !matches!(spec.source, sw_api::Source::Live {}) {
         return Ok(None);
     }
     let bus = shared.recorder.sound(&key.to_string())?;
@@ -1002,7 +1018,7 @@ impl Session {
                         }
                         match a.media_stream(&spec) {
                             // Hearing may be withdrawn while seeing goes on, and the camera's sound turned off.
-                            Ok(_) if spec.sound => match a.camera_sound(&spec.camera_id) {
+                            Ok(_) if spec.sound => match may_listen(a, &spec) {
                                 Ok(()) => {}
                                 Err(Error::Rule(_)) => silent.push(spec.lane),
                                 Err(e) => return Err(e),
@@ -1025,16 +1041,17 @@ impl Session {
             self.close_lane_rejecting(w, lane, reason, pending).await?;
         }
         for lane in silent {
-            if let Some(b) = self.lanes.get_mut(&lane)
-                && let Some(sound) = b.sound.take()
-                && b.epoch > 0
-            {
-                // Nothing more of it goes out. The client has to ask again.
-                send(
-                    w,
-                    Message::Binary(picture::sound(&b.spec, b.epoch, sound.end())?),
-                )
-                .await?;
+            let Some(b) = self.lanes.get_mut(&lane) else {
+                continue;
+            };
+            // Nothing more of it goes out. The client has to ask again.
+            let recorded = b.archive.as_mut().and_then(|a| a.listen(false));
+            let Some(end) = b.sound.take().map(|live| live.end()).or(recorded) else {
+                continue;
+            };
+            if b.epoch > 0 {
+                let record = picture::sound(&b.spec, b.epoch, end)?;
+                send(w, Message::Binary(record)).await?;
             }
         }
         self.recheck_owed = false;

@@ -18,6 +18,7 @@ mod engine;
 mod enhance;
 mod footage;
 mod frames;
+mod giving_way;
 #[cfg(all(target_os = "linux", target_env = "gnu"))]
 mod heap;
 mod kept_video;
@@ -28,6 +29,7 @@ mod mac_network;
 mod model_pull;
 mod notify;
 mod overlays;
+mod playable;
 mod purge;
 mod push;
 mod record;

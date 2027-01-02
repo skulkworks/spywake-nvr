@@ -75,6 +75,13 @@ impl ArchiveReader {
         now_us: i64,
     ) -> Result<Vec<StreamEstimate>> {
         let live = index::reader(&self.cfg.index)?;
+        let sound = match index::has_sounds(&live)? {
+            true => "+coalesce((SELECT sum(bytes) FROM sounds WHERE video=segments.path),0)",
+            false => "",
+        };
+        let sql = format!(
+            "SELECT wall,end_us,bytes{sound},clean FROM segments WHERE stream=? ORDER BY priority,end_us,id"
+        );
         streams
             .iter()
             .map(|p| {
@@ -85,9 +92,7 @@ impl ArchiveReader {
                     return Err(crate::Error::State("injected estimate failure"));
                 }
                 let rows = live
-                    .prepare_cached(
-                        "SELECT wall,end_us,bytes,clean FROM segments WHERE stream=? ORDER BY priority,end_us,id",
-                    )?
+                    .prepare_cached(&sql)?
                     .query_map([name], |r| {
                         Ok(Row {
                             wall: r.get(0)?,
@@ -102,7 +107,8 @@ impl ArchiveReader {
                 let going = || {
                     let gone = anyway.iter().zip(&then);
                     let rows = rows.iter().zip(gone);
-                    rows.filter(|(_, (anyway, then))| **then && !**anyway).map(|(row, _)| row)
+                    rows.filter(|(_, (anyway, then))| **then && !**anyway)
+                        .map(|(row, _)| row)
                 };
                 let bytes: i64 = going().map(|r| r.bytes).sum();
                 let (recorded_us, joined) = join_ranges(going().filter_map(Row::span).collect());

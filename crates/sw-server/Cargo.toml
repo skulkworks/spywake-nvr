@@ -1,6 +1,6 @@
 [package]
 name = "sw-server"
-version = "0.9.6"
+version = "0.9.7"
 edition.workspace = true
 publish.workspace = true
 license.workspace = true
@@ -20,6 +20,7 @@ serde = {version="1",features=["derive"]}
 serde_json = "1"
 rusqlite = {version="0.44",features=["bundled"]}
 tokio = {version="1",features=["rt-multi-thread","macros","net","signal","io-util","sync","time"]}
+tokio-util = "0.7"
 toml = "1"
 url = "2"
 tempfile = "3"
@@ -54,6 +55,8 @@ sha2 = "0.10"
 [dev-dependencies]
 sw-backup = {path="../sw-backup",features=["test-fixtures"]}
 bytes = "1"
+# Reads the recording the measuring example is given; sw-store writes with it.
+mp4-atom = "0.17.1"
 sw-notify = {path="../sw-notify",features=["test-fixtures"]}
 base64 = "0.22"
 time = "0.3"

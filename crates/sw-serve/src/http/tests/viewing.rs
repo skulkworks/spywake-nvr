@@ -20,6 +20,7 @@ pub(super) async fn viewer_device(h: &Harness, grants: Vec<PutGrant>) -> String 
                         role: ApiRole::Viewer,
                         grants,
                         can_switch_mode: None,
+                        may_send_links: None,
                     },
                 )?;
                 let key = id(&fresh_id());

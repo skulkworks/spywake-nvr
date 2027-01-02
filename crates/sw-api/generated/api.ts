@@ -216,6 +216,7 @@ export type BackupSettings = {
   classes: Array<number>;
   left_objects: boolean;
   motion: boolean;
+  sound?: boolean;
 };
 
 export type BackupStatus = {
@@ -424,6 +425,40 @@ export type ChannelTestResult = {
 };
 
 export type ChannelType = ("email" | "webhook" | "ntfy" | "pushover" | "mqtt");
+
+export type ClipLink = {
+  camera_id: Id;
+  camera_name: string;
+  days: number;
+  end_us: TimeUs;
+  id: Id;
+  last_opened_at_us?: TimeUs;
+  link?: string;
+  made_at_us: TimeUs;
+  made_by?: string;
+  mine: boolean;
+  opened: Uint;
+  original_ready: boolean;
+  plays_everywhere: boolean;
+  problem?: ClipLinkProblem;
+  sent_bytes: Uint;
+  sound?: boolean;
+  start_us: TimeUs;
+  state: ClipLinkState;
+  stops_at_us?: TimeUs;
+  total_bytes: Uint;
+};
+
+export type ClipLinkProblem = {
+  code: string;
+  message: string;
+};
+
+export type ClipLinkState = ("preparing" | "uploading" | "ready" | "failed");
+
+export type ClipLinks = {
+  links: Array<ClipLink>;
+};
 
 export type ClockOffset = number;
 
@@ -661,6 +696,7 @@ export type ExportGaps = ("skip");
 export type ExportQuery = {
   end_us: TimeUs;
   gaps?: (ExportGaps | null);
+  sound?: number | null;
   start_us: TimeUs;
   stream: Profile;
 };
@@ -1234,6 +1270,14 @@ export type NamedConnection = {
   host: string;
   port: number;
   spki_sha256: SpkiSha256;
+};
+
+export type NewClipLink = {
+  camera_id: Id;
+  days: number;
+  end_us: TimeUs;
+  sound?: boolean;
+  start_us: TimeUs;
 };
 
 export type NewRerun = {
@@ -1841,6 +1885,7 @@ export type PutUser = {
   can_switch_mode?: boolean | null;
   email?: string | null;
   grants: Array<PutGrant>;
+  may_send_links?: boolean | null;
   name: string;
   role: Role;
 };
@@ -2256,6 +2301,7 @@ export type ServerSettings = {
 export type Session = {
   grants: Array<Grant>;
   kind: PrincipalKind;
+  may_send_links?: boolean;
   principal_id: Id;
   role: Role;
   user_id: Id;
@@ -2362,13 +2408,29 @@ export type SnapshotRef = {
   widths: Array<Uint>;
 };
 
+export type SoundCoverage = {
+  ranges: Array<SoundRange>;
+  truncated: boolean;
+};
+
+export type SoundCoverageQuery = {
+  end_us: TimeUs;
+  start_us: TimeUs;
+  stream: Profile;
+};
+
 export type SoundLevels = {
   microphone?: number | null;
   noise_reduction?: number | null;
   speaker?: number | null;
 };
 
-export type SoundMode = ("off" | "live");
+export type SoundMode = ("off" | "live" | "recorded");
+
+export type SoundRange = {
+  end_us: TimeUs;
+  start_us: TimeUs;
+};
 
 export type Source = ({
   kind: "live";
@@ -2829,6 +2891,7 @@ export type User = {
   can_switch_mode?: boolean;
   email?: string | null;
   grants: Array<Grant>;
+  may_send_links?: boolean;
   name: string;
   role: Role;
 };

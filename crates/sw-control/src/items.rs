@@ -84,10 +84,11 @@ impl Authorized<'_> {
         version: u64,
         data: T,
     ) -> Result<Item<T>> {
-        // What the item and the journal say. Sound, talk and who may hear and talk are kept beside them.
+        // What the item and the journal say. Sound, talk, who may hear and talk and whether copies have sound are kept beside them.
         let mut plain = serde_json::to_value(&data)?;
         let hearing = super::sound::take(kind, &mut plain);
         let talkers = super::talk::take(kind, &mut plain);
+        let copied = super::backup::take(kind, &mut plain);
         let text = serde_json::to_string(&plain)?;
         let mut created = false;
         if kind == "camera" {
@@ -102,6 +103,7 @@ impl Authorized<'_> {
         self.tx.execute("INSERT INTO control_items VALUES(?,?,?,?) ON CONFLICT(kind,id) DO UPDATE SET version=excluded.version,value=excluded.value",params![kind,id.as_str(),version as i64,text])?;
         self.save_hearing(kind, id, &hearing)?;
         self.save_talkers(kind, id, &talkers)?;
+        self.save_copied_sound(id, copied)?;
         if created {
             // A new camera goes to the end of the order; no other camera write touches it.
             self.sync_order()?;
@@ -194,7 +196,7 @@ impl Authorized<'_> {
         let version = self.check("user", id, c)?;
         valid_name(&user.name)?;
         self.grants(&user.grants)?;
-        let can_switch_mode = user.can_switch_mode;
+        let (can_switch_mode, may_send_links) = (user.can_switch_mode, user.may_send_links);
         let mut next: User = serde_json::from_value(serde_json::to_value(user)?)?;
         if !matches!(next.role, Role::Admin) {
             self.preserve_admin(id)?;
@@ -217,13 +219,17 @@ impl Authorized<'_> {
             }
             super::accounts::clear_pending(self.tx, id.as_str())?;
         }
-        // An older client that saves a person says nothing about the switch, and leaves it as it is.
+        // An older client that saves a person says nothing about these two, and leaves them as they are.
+        next.may_send_links =
+            may_send_links.unwrap_or(old.as_ref().is_some_and(|old| old.may_send_links));
         let could_switch = old.as_ref().is_some_and(|old| old.can_switch_mode);
         next.can_switch_mode = can_switch_mode.unwrap_or(could_switch);
         if next.can_switch_mode != could_switch {
             self.tell_mode()?;
         }
-        if old.is_none_or(|old| json!([old.role, old.grants]) != json!([next.role, next.grants])) {
+        // What GET /session says of them: whoever is connected reads it again.
+        let rights = |user: &User| json!([user.role, user.grants, user.may_send_links]);
+        if old.is_none_or(|old| rights(&old) != rights(&next)) {
             self.tx.execute(
                 "INSERT OR REPLACE INTO control_views VALUES(?,?)",
                 params![id.as_str(), super::id()?.as_str()],

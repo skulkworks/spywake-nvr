@@ -228,6 +228,7 @@ async fn a_browser_signed_in_as_someone_else_is_told_so_and_keeps_its_cookie() {
                         role: ApiRole::Admin,
                         grants: vec![],
                         can_switch_mode: None,
+                        may_send_links: None,
                     },
                 )?;
                 a.pair(

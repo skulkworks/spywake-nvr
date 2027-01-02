@@ -101,6 +101,8 @@ pub enum SoundMode {
     /// Heard live by those who may, and never stored (default).
     #[default]
     Live,
+    /// Heard live and recorded with the pictures (capability `media.sound.recorded`). A camera added now starts with it.
+    Recorded,
 }
 
 impl SoundMode {
@@ -109,6 +111,7 @@ impl SoundMode {
         match self {
             Self::Off => "off",
             Self::Live => "live",
+            Self::Recorded => "recorded",
         }
     }
 
@@ -117,6 +120,7 @@ impl SoundMode {
         match value {
             "off" => Some(Self::Off),
             "live" => Some(Self::Live),
+            "recorded" => Some(Self::Recorded),
             _ => None,
         }
     }
@@ -1203,6 +1207,43 @@ pub struct ExportQuery {
     /// refusing a range with a gap.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub gaps: Option<ExportGaps>,
+    /// 1 for the recorded sound beside the pictures (capability `media.sound.recorded`). `X-Sound` in the answer says
+    /// whether there is any.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "schema", schemars(range(min = 0, max = 1)))]
+    pub sound: Option<u8>,
+}
+
+/// Query of GET /cameras/{id}/sound/coverage: at most seven days.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub struct SoundCoverageQuery {
+    /// Selected profile.
+    pub stream: Profile,
+    /// Inclusive lower bound.
+    pub start_us: TimeUs,
+    /// Exclusive upper bound.
+    pub end_us: TimeUs,
+}
+
+/// Where a stream has recorded sound (capability `media.sound.recorded`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub struct SoundCoverage {
+    /// In order, inside the range asked for, breaks of under two seconds joined. At most 1,000.
+    pub ranges: Vec<SoundRange>,
+    /// Whether there are more after the last one.
+    pub truncated: bool,
+}
+
+/// One stretch with sound.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub struct SoundRange {
+    /// Its start.
+    pub start_us: TimeUs,
+    /// Its exclusive end.
+    pub end_us: TimeUs,
 }
 
 /// How an export treats gaps in its range.
@@ -1326,8 +1367,9 @@ pub struct PutCamera {
     /// a new camera). Allowed in schema 2 backups; refused in schema 0 and 1 backups.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub camera_events: Option<CameraEventsMode>,
-    /// What to take of the camera's sound (capability `media.sound`): `off` or `live`. Optional on camera writes;
-    /// omitting it keeps the camera's stored value (live for a new camera). Refused in every configuration backup.
+    /// What to take of the camera's sound (capability `media.sound`): `off`, `live` or, with capability
+    /// `media.sound.recorded`, `recorded`. Optional on camera writes; omitting it keeps the camera's stored value
+    /// (recorded for a new camera, live without that capability). Refused in every configuration backup.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sound: Option<SoundMode>,
     /// Whether the camera may be talked through where it has a speaker (capability `camera.talk`): `on` or `off`. Optional

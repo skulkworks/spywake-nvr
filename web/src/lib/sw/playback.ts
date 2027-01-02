@@ -4,6 +4,9 @@ import { MAX_RECORD } from './wire';
 
 export const ARCHIVE_BYTES_MAX = 64 * 1024 * 1024;
 
+/** 1×, in the quarters speed is counted in. */
+const NORMAL_QUARTERS = 4;
+
 type Position = Extract<MediaReply, { type: 'positioned' }>;
 type Gap = Extract<MediaReply, { type: 'gap' }>;
 type PositionAction = Extract<Playback, { op: 'play' | 'seek' | 'step' | 'scrub' }>;
@@ -206,6 +209,8 @@ export class PlaybackState {
   }
   get mayPresent() { return !this.pending && !this.held; }
   get keyOnly() { return this.isPlay && this.active?.action.op === 'play' && this.active.action.rate_quarters > 16; }
+  /** It plays at 1×, where its sound goes with it: not with another command on its way, held, or at another speed. */
+  get sounds() { return this.isPlay && this.mayPresent && this.status.rateQuarters === NORMAL_QUARTERS; }
   get remainingCredit() { return this.active?.credit ?? 0; }
   get terminal() { return this.closed; }
   get draining() { return this.finishing; }

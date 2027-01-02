@@ -12,7 +12,7 @@ const EXACT: i64 = 9_007_199_254_740_991;
 pub struct StreamFigures {
     /// Indexed segments.
     pub segments: u64,
-    /// Their bytes.
+    /// Their bytes, with those of their sound.
     pub bytes: u64,
     /// Recorded time: the union of the main and sub coverage, so an hour recorded on both counts once.
     pub recorded_us: u64,
@@ -45,11 +45,18 @@ impl ArchiveReader {
     /// The footage of the archive name `name` (its `main` and `sub` streams) this location's index holds now.
     pub fn stream_figures(&self, name: &str) -> Result<StreamFigures> {
         let db = index::reader(&self.cfg.index)?;
-        let (segments, bytes) = db.query_row(
+        let (segments, mut bytes) = db.query_row(
             "SELECT count(*), coalesce(sum(bytes),0) FROM segments WHERE stream IN (?1 || '/main', ?1 || '/sub')",
             [name],
             |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?)),
         )?;
+        if index::has_sounds(&db)? {
+            bytes += db.query_row(
+                "SELECT coalesce(sum(bytes),0) FROM sounds WHERE stream IN (?1 || '/main', ?1 || '/sub')",
+                [name],
+                |r| r.get::<_, i64>(0),
+            )?;
+        }
         let mut intervals = vec![];
         for kind in [StreamKind::Main, StreamKind::Sub] {
             let key =
@@ -118,7 +125,10 @@ fn count_camera(camera: &rustix::fd::OwnedFd) -> Result<u64> {
             };
             for file in Dir::read_from(&day).map_err(std::io::Error::from)? {
                 let file = file.map_err(std::io::Error::from)?;
-                if file.file_type() == FileType::RegularFile {
+                // Sound that was set aside with its pictures isn't counted beside them.
+                if file.file_type() == FileType::RegularFile
+                    && !file.file_name().to_bytes().ends_with(b".m4a")
+                {
                     files += 1;
                 }
             }

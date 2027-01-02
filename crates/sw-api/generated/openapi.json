@@ -1262,6 +1262,11 @@
           "motion": {
             "description": "Whether events with only motion are copied.",
             "type": "boolean"
+          },
+          "sound": {
+            "default": true,
+            "description": "Whether copies have the recorded sound (capability `media.sound.recorded`). Yes unless somebody said no.",
+            "type": "boolean"
           }
         },
         "required": [
@@ -2605,6 +2610,177 @@
           }
         ]
       },
+      "ClipLink": {
+        "description": "A clip that is being sent, or was, and its link.",
+        "properties": {
+          "camera_id": {
+            "$ref": "#/components/schemas/Id",
+            "description": "The camera."
+          },
+          "camera_name": {
+            "description": "What the camera was called when the link was made; the page says the same.",
+            "type": "string"
+          },
+          "days": {
+            "description": "How many days it works.",
+            "format": "uint8",
+            "minimum": 0.0,
+            "type": "integer"
+          },
+          "end_us": {
+            "$ref": "#/components/schemas/TimeUs",
+            "description": "End of the clip: as asked for, and from `uploading` on that of its last picture."
+          },
+          "id": {
+            "$ref": "#/components/schemas/Id",
+            "description": "This server's own ID for it, which is no part of the link."
+          },
+          "last_opened_at_us": {
+            "$ref": "#/components/schemas/TimeUs",
+            "description": "When it was last opened."
+          },
+          "link": {
+            "description": "The link, which is a password: whoever has it can watch. There from `ready` on. Missing for somebody who may no longer play this camera back.",
+            "type": "string"
+          },
+          "made_at_us": {
+            "$ref": "#/components/schemas/TimeUs",
+            "description": "When the link was asked for."
+          },
+          "made_by": {
+            "description": "The name of the person who made it. Missing once that person is gone.",
+            "type": "string"
+          },
+          "mine": {
+            "description": "Whether the caller made it.",
+            "type": "boolean"
+          },
+          "opened": {
+            "$ref": "#/components/schemas/Uint",
+            "description": "How often it was opened."
+          },
+          "original_ready": {
+            "description": "Whether the recording as the camera made it is there too, or is what plays. It follows after `ready`.",
+            "type": "boolean"
+          },
+          "plays_everywhere": {
+            "description": "Whether every browser plays it. False where this server can't make such a version: only the original is sent then.",
+            "type": "boolean"
+          },
+          "problem": {
+            "$ref": "#/components/schemas/ClipLinkProblem",
+            "description": "Why it failed; before that, what holds it up while it is tried again."
+          },
+          "sent_bytes": {
+            "$ref": "#/components/schemas/Uint",
+            "description": "Bytes sent so far, of both versions."
+          },
+          "sound": {
+            "description": "Whether the clip has the camera's sound.",
+            "type": "boolean"
+          },
+          "start_us": {
+            "$ref": "#/components/schemas/TimeUs",
+            "description": "Start of the clip: as asked for, and from `uploading` on that of its first picture."
+          },
+          "state": {
+            "$ref": "#/components/schemas/ClipLinkState",
+            "description": "How far it is."
+          },
+          "stops_at_us": {
+            "$ref": "#/components/schemas/TimeUs",
+            "description": "When it stops. Missing while the clip is being prepared."
+          },
+          "total_bytes": {
+            "$ref": "#/components/schemas/Uint",
+            "description": "Bytes to send, of both versions. 0 while the clip is being prepared."
+          }
+        },
+        "required": [
+          "camera_id",
+          "camera_name",
+          "days",
+          "end_us",
+          "id",
+          "made_at_us",
+          "mine",
+          "opened",
+          "original_ready",
+          "plays_everywhere",
+          "sent_bytes",
+          "start_us",
+          "state",
+          "total_bytes"
+        ],
+        "type": "object"
+      },
+      "ClipLinkProblem": {
+        "description": "What is wrong, in words for the person.",
+        "properties": {
+          "code": {
+            "description": "A stable code, an open string: `unreachable` and `no_drive` while it is tried again; `needs_plus`, `not_offered`, `share_limit`, `footage_gone`, `no_space`, `not_allowed`, `restarted`, `too_late`, `stopped` and `failed` for good.",
+            "type": "string"
+          },
+          "message": {
+            "description": "What to show.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ],
+        "type": "object"
+      },
+      "ClipLinkState": {
+        "description": "How far a clip is on its way.",
+        "oneOf": [
+          {
+            "description": "It waits for its turn, or is being read, made ready for every browser and locked.",
+            "enum": [
+              "preparing"
+            ],
+            "type": "string"
+          },
+          {
+            "description": "It is being sent to our service.",
+            "enum": [
+              "uploading"
+            ],
+            "type": "string"
+          },
+          {
+            "description": "The link works. The original may still be on its way (`original_ready`).",
+            "enum": [
+              "ready"
+            ],
+            "type": "string"
+          },
+          {
+            "description": "There is no link, and `problem` says why.",
+            "enum": [
+              "failed"
+            ],
+            "type": "string"
+          }
+        ]
+      },
+      "ClipLinks": {
+        "description": "The caller's own links, or everybody's for an administrator, newest first. A link that has stopped isn't in it.",
+        "properties": {
+          "links": {
+            "description": "The links, those still being made among them.",
+            "items": {
+              "$ref": "#/components/schemas/ClipLink"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "links"
+        ],
+        "type": "object"
+      },
       "ClockOffset": {
         "description": "Signed camera-minus-server clock offset in microseconds.",
         "format": "int64",
@@ -3887,6 +4063,16 @@
               }
             ],
             "description": "`skip` (capability export.skip_gaps): one file of every run in the range with the gaps left out, instead of refusing a range with a gap."
+          },
+          "sound": {
+            "description": "1 for the recorded sound beside the pictures (capability `media.sound.recorded`). `X-Sound` in the answer says whether there is any.",
+            "format": "uint8",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "type": [
+              "integer",
+              "null"
+            ]
           },
           "start_us": {
             "$ref": "#/components/schemas/TimeUs",
@@ -6223,7 +6409,7 @@
             "type": "integer"
           },
           "sound": {
-            "description": "Send the camera's sound beside its pictures, in records of kind 4 (media.sound). Live lanes only. The one member that may change on a lane that stays: its pictures go on untouched.",
+            "description": "Send the camera's sound beside its pictures, in records of kind 4 (media.sound; on a recorded lane media.sound.recorded, and there only while it plays at 1×). The one member that may change on a lane that stays: its pictures go on untouched.",
             "type": "boolean"
           },
           "source": {
@@ -7241,6 +7427,41 @@
           "host",
           "port",
           "spki_sha256"
+        ],
+        "type": "object"
+      },
+      "NewClipLink": {
+        "additionalProperties": false,
+        "description": "Make a link for a stretch of a camera's recording.",
+        "properties": {
+          "camera_id": {
+            "$ref": "#/components/schemas/Id",
+            "description": "The camera, which the caller may play back."
+          },
+          "days": {
+            "description": "How many days the link works: 1, 7 or 30.",
+            "format": "uint8",
+            "minimum": 0.0,
+            "type": "integer"
+          },
+          "end_us": {
+            "$ref": "#/components/schemas/TimeUs",
+            "description": "Its exclusive end, at most 10 minutes later. Time without a recording is left out."
+          },
+          "sound": {
+            "description": "Send the recorded sound too, which needs the right to hear the camera (capability `media.sound.recorded`).",
+            "type": "boolean"
+          },
+          "start_us": {
+            "$ref": "#/components/schemas/TimeUs",
+            "description": "Start of the clip."
+          }
+        },
+        "required": [
+          "camera_id",
+          "days",
+          "end_us",
+          "start_us"
         ],
         "type": "object"
       },
@@ -10072,7 +10293,7 @@
                 "type": "null"
               }
             ],
-            "description": "What to take of the camera's sound (capability `media.sound`): `off` or `live`. Optional on camera writes; omitting it keeps the camera's stored value (live for a new camera). Refused in every configuration backup."
+            "description": "What to take of the camera's sound (capability `media.sound`): `off`, `live` or, with capability `media.sound.recorded`, `recorded`. Optional on camera writes; omitting it keeps the camera's stored value (recorded for a new camera, live without that capability). Refused in every configuration backup."
           },
           "speaker": {
             "anyOf": [
@@ -10698,6 +10919,13 @@
               "$ref": "#/components/schemas/PutGrant"
             },
             "type": "array"
+          },
+          "may_send_links": {
+            "description": "May send a clip with a link (capability server.clip_links.v1). Omit or send null to keep what is there; no for a new person.",
+            "type": [
+              "boolean",
+              "null"
+            ]
           },
           "name": {
             "description": "Display name.",
@@ -13039,6 +13267,10 @@
             "$ref": "#/components/schemas/PrincipalKind",
             "description": "Authentication method."
           },
+          "may_send_links": {
+            "description": "Whether the caller may send a clip with a link (capability server.clip_links.v1), of the cameras they may play back. Absent means no.",
+            "type": "boolean"
+          },
           "principal_id": {
             "$ref": "#/components/schemas/Id",
             "description": "Paired device or API key ID."
@@ -13714,6 +13946,50 @@
         ],
         "type": "object"
       },
+      "SoundCoverage": {
+        "description": "Where a stream has recorded sound (capability `media.sound.recorded`).",
+        "properties": {
+          "ranges": {
+            "description": "In order, inside the range asked for, breaks of under two seconds joined. At most 1,000.",
+            "items": {
+              "$ref": "#/components/schemas/SoundRange"
+            },
+            "type": "array"
+          },
+          "truncated": {
+            "description": "Whether there are more after the last one.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ranges",
+          "truncated"
+        ],
+        "type": "object"
+      },
+      "SoundCoverageQuery": {
+        "description": "Query of GET /cameras/{id}/sound/coverage: at most seven days.",
+        "properties": {
+          "end_us": {
+            "$ref": "#/components/schemas/TimeUs",
+            "description": "Exclusive upper bound."
+          },
+          "start_us": {
+            "$ref": "#/components/schemas/TimeUs",
+            "description": "Inclusive lower bound."
+          },
+          "stream": {
+            "$ref": "#/components/schemas/Profile",
+            "description": "Selected profile."
+          }
+        },
+        "required": [
+          "end_us",
+          "start_us",
+          "stream"
+        ],
+        "type": "object"
+      },
       "SoundLevels": {
         "additionalProperties": false,
         "description": "A camera's own sound settings, each from 0 to 100 (capability `cameras.sound_levels`). The camera holds them: GET /cameras/{id}/sound-levels reads them from it, without those it doesn't have. A PUT names exactly one, and is answered with that one as the camera has it then, which may differ from what was asked for.",
@@ -13767,8 +14043,33 @@
               "live"
             ],
             "type": "string"
+          },
+          {
+            "description": "Heard live and recorded with the pictures (capability `media.sound.recorded`). A camera added now starts with it.",
+            "enum": [
+              "recorded"
+            ],
+            "type": "string"
           }
         ]
+      },
+      "SoundRange": {
+        "description": "One stretch with sound.",
+        "properties": {
+          "end_us": {
+            "$ref": "#/components/schemas/TimeUs",
+            "description": "Its exclusive end."
+          },
+          "start_us": {
+            "$ref": "#/components/schemas/TimeUs",
+            "description": "Its start."
+          }
+        },
+        "required": [
+          "end_us",
+          "start_us"
+        ],
+        "type": "object"
       },
       "Source": {
         "description": "Media source for one lane.",
@@ -16632,6 +16933,10 @@
               "$ref": "#/components/schemas/Grant"
             },
             "type": "array"
+          },
+          "may_send_links": {
+            "description": "May send a clip with a link (capability server.clip_links.v1), of cameras the person may play back. Administrators may whatever this says. Absent means no.",
+            "type": "boolean"
           },
           "name": {
             "description": "Display name.",
@@ -19658,6 +19963,18 @@
           },
           {
             "in": "query",
+            "name": "sound",
+            "required": false,
+            "schema": {
+              "description": "1 for the recorded sound beside the pictures (capability `media.sound.recorded`). `X-Sound` in the answer says whether there is any.",
+              "format": "uint8",
+              "maximum": 1.0,
+              "minimum": 0.0,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
             "name": "start_us",
             "required": true,
             "schema": {
@@ -19706,6 +20023,17 @@
                 "required": false,
                 "schema": {
                   "type": "string"
+                }
+              },
+              "X-Sound": {
+                "description": "With sound=1 only: included, none (none was recorded there) or withheld (the caller may not hear the camera, and the file is without)",
+                "required": false,
+                "schema": {
+                  "enum": [
+                    "included",
+                    "none",
+                    "withheld"
+                  ]
                 }
               },
               "X-Start-Us": {
@@ -20492,6 +20820,121 @@
           }
         },
         "summary": "Change one of a camera's own sound settings and read it back (admin; capability cameras.sound_levels)"
+      }
+    },
+    "/cameras/{id}/sound/coverage": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "end_us",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/TimeUs",
+              "description": "Exclusive upper bound."
+            }
+          },
+          {
+            "in": "query",
+            "name": "start_us",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/TimeUs",
+              "description": "Inclusive lower bound."
+            }
+          },
+          {
+            "in": "query",
+            "name": "stream",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Profile",
+              "description": "Selected profile."
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SoundCoverage"
+                }
+              }
+            },
+            "description": "Where a stream has recorded sound (needs the rights to play the camera back and to hear it; capability media.sound.recorded)"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Typed request failure; see API v0 status codes"
+          }
+        },
+        "summary": "Where a stream has recorded sound (needs the rights to play the camera back and to hear it; capability media.sound.recorded)"
+      }
+    },
+    "/cameras/{id}/sound/delete": {
+      "post": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "null"
+                }
+              }
+            },
+            "description": "Delete the sound recorded so far, of both streams, and keep the video (admin; capability media.sound.recorded). It goes on in the background"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Typed request failure; see API v0 status codes"
+          }
+        },
+        "summary": "Delete the sound recorded so far, of both streams, and keep the video (admin; capability media.sound.recorded). It goes on in the background"
       }
     },
     "/cameras/{id}/speaker/check": {
@@ -21344,6 +21787,163 @@
           }
         },
         "summary": "List authorized cameras without endpoint details"
+      }
+    },
+    "/clip-links": {
+      "get": {
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClipLinks"
+                }
+              }
+            },
+            "description": "List the clips the caller sent with a link, for an administrator everybody's (capability server.clip_links.v1)"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Typed request failure; see API v0 status codes"
+          }
+        },
+        "summary": "List the clips the caller sent with a link, for an administrator everybody's (capability server.clip_links.v1)"
+      },
+      "post": {
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewClipLink"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClipLink"
+                }
+              }
+            },
+            "description": "Make a link for a stretch of a camera's recording, which needs the right to send links and to play the camera back"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Typed request failure; see API v0 status codes"
+          }
+        },
+        "summary": "Make a link for a stretch of a camera's recording, which needs the right to send links and to play the camera back"
+      }
+    },
+    "/clip-links/{id}": {
+      "delete": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "null"
+                }
+              }
+            },
+            "description": "End a link, also one that is still being made; it stops at once"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Typed request failure; see API v0 status codes"
+          }
+        },
+        "summary": "End a link, also one that is still being made; it stops at once"
+      },
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClipLink"
+                }
+              }
+            },
+            "description": "How a clip and its link stand"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Typed request failure; see API v0 status codes"
+          }
+        },
+        "summary": "How a clip and its link stand"
       }
     },
     "/config/import-preview": {

@@ -6,7 +6,7 @@ type DeviceRow = { readonly title: string; readonly help: string };
 
 /** Live picture's help, with how long live is held: this browser's own measure once it has one. */
 export const livePictureHelp = (held = 'about 0.2 s'): string =>
-  `Boxes exact holds live back as long as boxes take to arrive, ${held}. Picture soonest never holds it, and boxes trail moving things.`;
+  `Boxes exact holds live back as long as boxes take to arrive, ${held}. On a slow connection it holds it up to 2 s, so that it plays evenly. Picture soonest never holds it, and boxes trail moving things.`;
 
 /** Where this device's grid layout is kept; the page follows it with what the layout is. */
 export const LAYOUT_KEPT = 'Yours on this server, on this device';

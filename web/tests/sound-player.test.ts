@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FADE_S, SoundPlayer } from '../src/lib/sw/sound-player';
+import { FADE_S, SoundPlayer, SoundTiming } from '../src/lib/sw/sound-player';
 
 const OUT = 48_000;
 const RUN = 128;
@@ -39,6 +39,50 @@ function camera(player: SoundPlayer, wobble: (n: number) => number = () => 0, sk
   };
 }
 
+describe('the clock of a recording', () => {
+  const quiet = (out: { value: number }[]) => out.every(({ value }) => value === 0);
+
+  it('fades out when it stands still, keeps what it has, and goes on from there', () => {
+    const player = new SoundPlayer(OUT);
+    const feed = camera(player);
+    const before = play(player, 0.5, (us) => us, feed);
+    const buffer = new Float32Array(OUT / 10);
+    player.render(buffer, null);
+    const held = [...buffer].map((value) => ({ value }));
+    expect(step([before.at(-1)!, ...held])).toBeLessThan(0.05);
+    expect(quiet(held.slice(FADE_S * OUT + 1))).toBe(true);
+    expect(player.sounding).toBe(false);
+    const after = play(player, 0.1, (us) => us, () => {}, 500_000);
+    for (const { us, value } of after.filter(({ us }) => us > 515_000)) expect(Math.abs(value - tone(us))).toBeLessThan(0.002);
+    expect(step(after)).toBeLessThan(0.05);
+    expect(player.jumps).toBe(0);
+  });
+
+  it('fades out of what was heard before a jump, and plays nothing old after it', () => {
+    const player = new SoundPlayer(OUT);
+    const before = play(player, 0.5, (us) => us, camera(player));
+    player.clear();
+    player.push({ startUs: 9_000_000, rate: 16_000, samples: block(9_000_000), follows: false });
+    const after = play(player, 0.05, (us) => us, () => {}, 9_000_000);
+    expect(step([before.at(-1)!, ...after])).toBeLessThan(0.05);
+    for (const { us, value } of after.filter(({ us }) => us > 9_025_000)) expect(Math.abs(value - tone(us))).toBeLessThan(0.002);
+    player.clear();
+    player.render(new Float32Array(1_000), 1_000_000);
+    expect(quiet(play(player, 0.1, (us) => us, () => {}, 100_000))).toBe(true);
+  });
+
+  it('is kept to exactly, however late a block came', () => {
+    const timing = new SoundTiming();
+    timing.picture = -1_000_000;
+    timing.arrived(0, 1_200_000);
+    expect(timing.lag()).toBe(-1_225_000);
+    timing.recorded = true;
+    expect(timing.lag()).toBe(-1_000_000);
+    timing.picture = null;
+    expect(timing.lag()).toBeNull();
+  });
+});
+
 describe('the sound of a camera laid out in time', () => {
   it('plays each sample when it is due, whole and without a step between blocks', () => {
     const player = new SoundPlayer(OUT);
@@ -52,6 +96,15 @@ describe('the sound of a camera laid out in time', () => {
   it('plays blocks that follow one another as one, though their times wobble by a millisecond', () => {
     const player = new SoundPlayer(OUT);
     const out = play(player, 3, (us) => us, camera(player, (n) => (n % 2 ? 1_200 : -1_200)));
+    expect(step(out)).toBeLessThan(0.031);
+    expect(player.jumps).toBe(0);
+  });
+
+  // Measured on a camera on 2 January 2027: 14 blocks of 64 ms come 60.1 ms apart, the next one 120 ms.
+  it.each([0, 7, 14])('plays without a gap where a camera makes up for its short times once a second, from block %i', (from) => {
+    const player = new SoundPlayer(OUT);
+    const out = play(player, 20, (us) => us, camera(player, (n) => -3_900 * ((n + from) % 15)));
+    expect(out.filter(({ us, value }) => us > 200_000 && value === 0).length).toBeLessThan(5);
     expect(step(out)).toBeLessThan(0.031);
     expect(player.jumps).toBe(0);
   });
@@ -112,7 +165,9 @@ describe('the sound of a camera laid out in time', () => {
     player.render(buffer, 63_010_000);
     expect(buffer.some((value) => value !== 0)).toBe(true);
     player.clear();
-    player.render(buffer, 63_020_000);
-    expect(buffer.every((value) => value === 0)).toBe(true);
+    // Its end fades, so that it is no click.
+    const end = new Float32Array(OUT / 10);
+    player.render(end, 63_020_000);
+    expect(end.slice(FADE_S * OUT + 1).every((value) => value === 0)).toBe(true);
   });
 });

@@ -66,6 +66,7 @@ fn person(c: &mut Control, name: &str, role: Role, grants: Vec<PutGrant>) -> Id 
     owner(c, |a| {
         let put = PutUser {
             can_switch_mode: None,
+            may_send_links: None,
             name: name.into(),
             email: None,
             role,

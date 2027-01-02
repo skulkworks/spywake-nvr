@@ -4,7 +4,7 @@
   the zoom (−, a logarithmic slider from 5 min to 24 h, +, the span), the transport (back 30 s, the previous event, play or pause, the next event, forward
   30 s, the speed; holding or right-clicking a 30 s button opens its bigger jumps), the day control under the time (‹
   the previous day, the day's name opening a calendar of the last 30 days, › the next day, each at the same time of
-  day) and the actions (Snapshot, Save clip with Save event and the lengths). Laid out wide, narrow or as the phone landscape
+  day) and the actions (Snapshot, Save with its menu, which is SaveMenu.svelte, and Send a link). Laid out wide, narrow or as the phone landscape
   overlay, by the arrangement the screen gives (from the dock's own width). A plain line under it says why the track
   shows what it shows, when there is something to say.
 
@@ -12,7 +12,7 @@
   `oncommit` and `onlive` when a gesture on the track ends (the release rule is the screen's, `camera-dock.ts`),
   `ongolive` for the Go live button, `onzoom` with a new span, `onnote` for the line's button, `onplay` for play or
   pause, `onjump` with a jump (30 s, the hold menu, ‹ ›), `onstep` for the previous or next event, `onpickday` with a day from the calendar, `onspeed` with a
-  speed, `onsnapshot` with its button, `onsave` with a clip length, `onsaveevent` for Save event, and `onscrubchange` with the time under
+  speed, `onsnapshot` with its button, `saving` for what Save and Send a link do, and `onscrubchange` with the time under
   the dragged playhead (null when the drag ends). What a jump does is the screen's (`camera-transport.ts`). The track's own zoom
   (wheel, pinch) writes the view through `view`, and the slider follows it. The preview card's picture slot is the
   screen's `picture` snippet (the sub-stream picture), with `keyPictureTimeUs` the time of the picture in it; over
@@ -24,10 +24,12 @@
   import {
     BACK_30S, calendar as calendarFor, dayControl, FORWARD_30S, holdMenu, HoldPress, holdStepLabel, keyPicturesOnly, SPEEDS, speedLabel, type Jump,
   } from './camera-transport';
-  import { saveHeading, type snapshotItems } from './camera-save';
+  import type { SaveOffer } from './camera-save';
+  import { SEND_TITLE } from './clip-links';
   import type { MoreItem } from './camera-more';
   import { ICONS } from './grid-icons';
   import type { Clock } from './grid-pictures';
+  import SaveMenu from './SaveMenu.svelte';
   import type { Tone } from './tile-state';
   import type { CardPicture, CardSize } from './timeline/card-place';
   import type { CardStill } from './timeline/card';
@@ -47,9 +49,6 @@
   import { formatSpanLabel, zoomInSpanUs, zoomOutSpanUs } from './timeline/zoom';
   import { SEC_US } from './timeline/units';
   import { passFocus } from './pass-focus';
-
-  /** A Save clip length. `off`: why the length cannot be saved now (too long, its footage gone), or null when it can. */
-  type SaveLength = { readonly label: string; readonly us: number; readonly off: string | null };
 
   interface Props {
     arrangement: TimelineLayout;
@@ -102,25 +101,10 @@
     speed: number;
     /** The row has no room for the speed: the screen has it in ⋯ (`openSpeed`). */
     speedInMore: boolean;
-    /** The Save clip menu's lengths. */
-    saveLengths: readonly SaveLength[];
-    /** A still is on screen: the menu says it saves the recorded video around this time, not the still. */
-    saveOverStill: boolean;
-    /** The Save menu's snapshots (`snapshotItems`), and what one of them does. */
-    snapshots: ReturnType<typeof snapshotItems>;
-    onsavesnapshot: (from?: HTMLElement, boxes?: boolean, whole?: boolean) => void;
-    /**
-     * Save event's item in the Save clip menu, first in it ("Event 11:44:05–11:44:47"), while an event is selected or
-     * playing; null when there is none. `saveEventOff`: why it cannot be saved now (its footage no longer kept,
-     * longer than the server saves in one clip), shown as its tooltip, or null when it can.
-     */
-    saveEventLabel: string | null;
-    saveEventOff: string | null;
-    /** The item's tooltip when it can be used, when not the whole event's (a later part's). */
-    saveEventHint: string | null;
-    /** A snapshot or a save is under way: its button waits. */
+    /** What the Save menu offers, and Send a link beside it. */
+    saving: SaveOffer;
+    /** A snapshot is under way: its button waits. */
     snapshotBusy: boolean;
-    saveBusy: boolean;
     /** Snapshot can be taken: a picture is on screen. */
     canSnapshot: boolean;
     /** The clock the hold on a 30 s button is timed with. */
@@ -144,8 +128,6 @@
     onspeed: (speed: number) => void;
     /** Snapshot, with its button: the control the toast's focus goes back to (a click focuses no button in WebKit). */
     onsnapshot?: (from: HTMLElement) => void;
-    onsave: (lengthUs: number) => void;
-    onsaveevent: () => void;
     /**
      * Esc with a menu open asks the screen first (the order puts a zoom selection being dragged before the
      * menu): true when it used the key, and the menu then stays open.
@@ -190,15 +172,8 @@
     earliestUs,
     speed,
     speedInMore,
-    saveLengths,
-    saveOverStill,
-    snapshots,
-    onsavesnapshot,
-    saveEventLabel,
-    saveEventOff,
-    saveEventHint,
+    saving,
     snapshotBusy,
-    saveBusy,
     canSnapshot,
     clock,
     oncommit,
@@ -216,8 +191,6 @@
     onpickday,
     onspeed,
     onsnapshot,
-    onsave,
-    onsaveevent,
     onescape,
     phonePortrait,
     dockAtBottom,
@@ -239,16 +212,17 @@
     holding = null;
     menu = null;
     opener = null;
+    saveMenu?.cancel();
   }
 
   // Menus: one open at a time, above the control that opened it, behaving as every panel over the timelines does
-  // (timeline/popover.ts). Esc and a pick give the focus back to the control.
-  type Menu = 'back' | 'forward' | 'speed' | 'calendar' | 'save' | 'more' | 'span';
+  // (timeline/popover.ts). Esc and a pick give the focus back to the control. Save's is its own (SaveMenu.svelte).
+  type Menu = 'back' | 'forward' | 'speed' | 'calendar' | 'more' | 'span';
   let menu = $state<Menu | null>(null);
   let opener: HTMLElement | null = null;
   let dockRoot: HTMLDivElement | undefined = $state();
   let menuElement: HTMLElement | undefined = $state();
-  let saveButton: HTMLButtonElement | undefined = $state();
+  let saveMenu: ReturnType<typeof SaveMenu> | undefined = $state();
 
   /** Focuses the dock's first shown, enabled control; returns true when focus moved there. */
   export function focusFirstControl(): boolean {
@@ -273,6 +247,7 @@
     if (key === lastMenuLayoutKey) return;
     lastMenuLayoutKey = key;
     untrack(() => {
+      saveMenu?.close();
       if (menu === null) {
         if (opener && !opener.isConnected) opener = null;
         return;
@@ -289,26 +264,19 @@
    * False when no menu is open.
    */
   export function menuKey(event: KeyboardEvent): boolean {
-    if (menu === null) return false;
+    if (menu === null) return saveMenu?.menuKey(event) ?? false;
     if (menuElement) onMenuKey(event);
     return true;
   }
 
-  /** E: the Save clip menu, its first item (Save event, else the first length) focused; asked for while the button is off (the dock just came up), it
-   * opens as soon as the button is on. */
-  let saveWanted = $state(false);
+  /** E: the Save menu. */
   export function openSave(): void {
-    saveWanted = true;
+    saveMenu?.openSave();
   }
   /** The speeds, from ⋯'s entry. */
   export function openSpeed(from: HTMLElement): void {
     void openMenu('speed', from);
   }
-  $effect(() => {
-    if (!saveWanted || !gestures || saveBusy || !saveButton) return;
-    saveWanted = false;
-    void openMenu('save', saveButton);
-  });
 
   async function openMenu(kind: Menu, from: HTMLElement) {
     menu = kind;
@@ -316,9 +284,7 @@
     await tick();
     if (!menuElement) return;
     fitPanel(menuElement);
-    // Save's own entries come before the snapshots over them: E and Return save the event, as before.
-    const first = kind === 'save' ? menuElement.querySelector<HTMLElement>('[data-save-event]:not(:disabled), [data-save-length]:not(:disabled)') : null;
-    if (!first || !tryFocus(first)) focusPanel(menuElement);
+    focusPanel(menuElement);
   }
 
   function toggleMenu(kind: Menu, event: MouseEvent) {
@@ -726,7 +692,7 @@
       {/if}
     {/if}
   </div>
-  <!-- Actions: Snapshot of the picture on screen, Save clip around the playhead, with Save event first in its menu. -->
+  <!-- Actions: Snapshot of the picture on screen, Save with its menu, and Send a link. -->
   <div class="actions" data-dock-actions>
     {#if onsnapshot}
       <button type="button" class="btn ghost action" data-snapshot aria-label="Snapshot" title="Snapshot of the picture on screen (S)"
@@ -734,33 +700,18 @@
         <svg class="ic" viewBox="0 0 20 20" aria-hidden="true"><path d={ICONS.snapshot} /></svg><span class="label">Snapshot</span>
       </button>
     {/if}
-    <span class="anchor">
-      <button type="button" class="btn ghost action save" bind:this={saveButton} data-save aria-label="Save" title="Save a clip or the event (E)"
-        aria-haspopup="menu" aria-expanded={menu === 'save'} disabled={!gestures || saveBusy} aria-busy={saveBusy} onclick={(e) => toggleMenu('save', e)}>
-        <svg class="ic" viewBox="0 0 20 20" aria-hidden="true"><path d={ICONS.save} /></svg><span class="label">Save</span>
+    <SaveMenu bind:this={saveMenu} {saving} off={!gestures} within={dockRoot} {onescape}>
+      {#snippet button(attributes)}
+        <button type="button" class="btn ghost action save" {...attributes}>
+          <svg class="ic" viewBox="0 0 20 20" aria-hidden="true"><path d={ICONS.save} /></svg><span class="label">Save</span>
+        </button>
+      {/snippet}
+    </SaveMenu>
+    {#if saving.onsendlink}
+      <button type="button" class="btn ghost action link" data-send-clip aria-label={SEND_TITLE} title={SEND_TITLE} use:passFocus={['[data-save]']} onclick={saving.onsendlink}>
+        <svg class="ic" viewBox="0 0 20 20" aria-hidden="true"><path d={ICONS.link} /></svg>
       </button>
-      {#if menu === 'save'}
-        <div class="popover saves" role="menu" aria-label={saveOverStill ? 'Save the recorded video around this time' : `Save a clip around ${status.time}`}
-          tabindex="-1" bind:this={menuElement} onkeydown={onMenuKey} data-dock-menu="save">
-          {#each snapshots as item (item.label)}
-            <button type="button" class="btn" role="menuitem" data-save-snapshot={item.whole ? 'whole' : item.enhanced ? 'enhanced' : item.boxes === null ? 'own' : 'other'} disabled={!canSnapshot || snapshotBusy}
-              onclick={() => { const from = opener; chose(); onsavesnapshot(from ?? undefined, item.boxes ?? undefined, item.whole); }}>{item.label}</button>
-          {/each}
-          {#if snapshots.length}<hr class="menu-line" />{/if}
-          {#if saveEventLabel !== null}
-            <button type="button" class="btn" role="menuitem" data-save-event disabled={saveEventOff !== null}
-              title={saveEventOff ?? saveEventHint ?? 'The event with 3 seconds either side'}
-              onclick={() => { chose(); onsaveevent(); }}>{saveEventLabel}</button>
-          {/if}
-          <span class="menu-head" data-save-head>{saveOverStill ? 'Save the recorded video around this time' : saveHeading(status.time)}</span>
-          {#each saveLengths as length (length.us)}
-            <button type="button" class="btn" role="menuitem" data-save-length={length.us} disabled={length.off !== null}
-              title={length.off ?? undefined}
-              onclick={() => { chose(); onsave(length.us); }}>{length.label}</button>
-          {/each}
-        </div>
-      {/if}
-    </span>
+    {/if}
     {#if arrangement !== 'narrow' || phonePortrait}{@render more()}{/if}
   </div>
 
@@ -1073,7 +1024,6 @@
     transform: translateX(-50%);
   }
 
-  .saves,
   .mores {
     right: 0;
   }
@@ -1083,12 +1033,6 @@
     left: auto;
     right: 0;
     transform: none;
-  }
-
-  /* As wide as its words, not as the button it hangs from. */
-  .saves {
-    width: max-content;
-    max-width: min(340px, calc(100vw - 16px));
   }
 
   .mores {
@@ -1142,14 +1086,6 @@
     margin: 0;
     border: 0;
     background: var(--sw-hairline);
-  }
-
-  .menu-head {
-    align-self: center;
-    padding: 0 6px;
-    font-size: var(--sw-size-caption);
-    color: var(--sw-text-2);
-    white-space: nowrap;
   }
 
   .calendar {
@@ -1292,6 +1228,31 @@
 
   @container dock (max-width: 499px) {
     .action .label {
+      display: none;
+    }
+  }
+
+  /* Send a link is the first to go, while everything else still has its words: it is in the Save menu as well. */
+  @container dock (max-width: 899px) {
+    .tl-wide .link {
+      display: none;
+    }
+  }
+
+  @container dock (max-width: 999px) {
+    .steps.tl-wide .link {
+      display: none;
+    }
+  }
+
+  @container dock (max-width: 699px) {
+    .tl-overlay .link {
+      display: none;
+    }
+  }
+
+  @container dock (max-width: 599px) {
+    .tl-narrow .link {
       display: none;
     }
   }

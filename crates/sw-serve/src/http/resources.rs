@@ -182,7 +182,8 @@ pub(super) fn dispatch(s: &Shared, a: &mut Authorized<'_>, i: &Input) -> Result<
         return Ok(Some(match method {
             "GET" => tagged(a.backup_settings()?),
             "PUT" => {
-                let item = a.put_backup_settings(precondition(&i.headers)?, i.json()?)?;
+                let settings = a.sent_backup_settings(i.json()?)?;
+                let item = a.put_backup_settings(precondition(&i.headers)?, settings)?;
                 (
                     [("x-resource-version", u64::from(item.version).to_string())],
                     Json(item),
@@ -574,6 +575,7 @@ mod tests {
                                 role: ApiRole::Viewer,
                                 grants: grants.clone(),
                                 can_switch_mode: None,
+                                may_send_links: None,
                             },
                         )?;
                         let receipt = Receipt {

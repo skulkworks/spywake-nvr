@@ -5,6 +5,7 @@
 mod auth;
 mod backup;
 mod camera;
+mod clip_links;
 mod down_watch;
 mod events;
 mod import;
@@ -28,6 +29,7 @@ mod viewing;
 pub use auth::*;
 pub use backup::*;
 pub use camera::*;
+pub use clip_links::*;
 pub use down_watch::*;
 pub use events::*;
 pub use import::*;
@@ -106,6 +108,12 @@ pub mod capabilities {
     pub const SERVER_OWN_NAME_V1: &str = "server.own_name.v1";
     /// An email from our service when this server is down: /down-watch (administrators).
     pub const SERVER_DOWN_WATCH_V1: &str = "server.down_watch.v1";
+    /// A clip sent with a link: /clip-links, and `may_send_links` in a user and in GET /session. Listed only while our
+    /// service offers it to this server and the server has Spywake+.
+    pub const SERVER_CLIP_LINKS_V1: &str = "server.clip_links.v1";
+    /// The clips sent can be listed and ended: GET and DELETE of /clip-links. Listed with server.clip_links.v1, and
+    /// without it for as long as links are out, as they work on after Spywake+ has ended.
+    pub const SERVER_CLIP_LINKS_LIST_V1: &str = "server.clip_links.list.v1";
     /// POST /sign-in/browser-ticket: an admin's app opens the web client in a browser already signed in.
     pub const SIGN_IN_BROWSER_TICKET: &str = "sign_in.browser_ticket.v1";
     /// POST /retention-previews and POST /retention-previews/{id}/apply: what a change that may shorten retention
@@ -162,6 +170,10 @@ pub mod capabilities {
     /// Hearing a camera live: `sound` on a camera (live unless its own write turns it off), in grants, in the catalog and in
     /// each stream's health, `sound` on a live media lane, and media records of kind 4.
     pub const MEDIA_SOUND: &str = "media.sound";
+    /// A camera's sound recorded with its pictures: `recorded` as a camera's `sound`, `sound` on a recorded media lane, in
+    /// an export, a clip link and the backup settings, GET /cameras/{id}/sound/coverage and POST
+    /// /cameras/{id}/sound/delete.
+    pub const MEDIA_SOUND_RECORDED: &str = "media.sound.recorded";
     /// GET and PUT /cameras/{id}/sound-levels: a camera's own microphone volume, noise reduction and speaker volume.
     pub const CAMERAS_SOUND_LEVELS: &str = "cameras.sound_levels";
     /// One instance may spread its live cameras over several media connections: `connection` on the upgrade.

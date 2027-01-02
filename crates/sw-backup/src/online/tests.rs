@@ -229,6 +229,33 @@ fn trying_a_store_out_tells_what_a_thief_with_the_key_could_do() {
 }
 
 #[test]
+fn a_page_the_bucket_holds_on_to_gets_the_new_one_beside_it() {
+    let store = FakeStore::open(Shelf {
+        held: true,
+        ..Default::default()
+    })
+    .unwrap();
+    Process::start(&store).check().unwrap();
+    store.shelf().files.get_mut(PAGE_NAME).unwrap()[0].body = b"the old page".to_vec();
+    for _ in 0..2 {
+        Process::start(&store).check().unwrap();
+        let shelf = store.shelf();
+        assert_eq!(shelf.files[PAGE_NAME][0].body, b"the old page");
+        assert_eq!(shelf.files["Open a backup 2.html"][0].body, PAGE.as_bytes());
+        let pages = shelf.files.keys().filter(|name| name.starts_with("Open"));
+        assert_eq!(pages.count(), 2);
+    }
+    // Once the lock is over, a newer one still goes where the highest number is.
+    store.shelf().held = false;
+    let second = "Open a backup 2.html";
+    store.shelf().files.get_mut(second).unwrap()[0].body = b"old by now".to_vec();
+    Process::start(&store).check().unwrap();
+    let shelf = store.shelf();
+    assert_eq!(shelf.files[PAGE_NAME][0].body, b"the old page");
+    assert_eq!(shelf.files[second].last().unwrap().body, PAGE.as_bytes());
+}
+
+#[test]
 fn what_goes_to_the_company_names_neither_the_program_nor_the_owner() {
     for text in [PAGE, READ_ME, PAGE_NAME, READ_ME_NAME, TEST] {
         assert!(!text.to_lowercase().contains("spywake"));

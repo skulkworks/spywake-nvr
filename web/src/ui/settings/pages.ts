@@ -15,6 +15,7 @@ import DetectionPage from './DetectionPage.svelte';
 import DevicePage from './DevicePage.svelte';
 import { backupAttentionFor } from './event-backup-data';
 import { notificationsAttentionFor } from './notification-data';
+import LinksPage from './LinksPage.svelte';
 import NotificationsPage from './NotificationsPage.svelte';
 import PeoplePage from './PeoplePage.svelte';
 import { plusAccess, plusAttention } from './plus';
@@ -45,6 +46,7 @@ export const PAGES: Readonly<Record<SectionId, SectionPage>> = {
   storage: { page: StoragePage },
   backup: { page: BackupPage },
   people: { page: PeoplePage, subpages: true },
+  links: { page: LinksPage },
   server: { page: ServerPage },
   plus: { page: PlusPage },
   device: { page: DevicePage },

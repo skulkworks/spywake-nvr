@@ -66,7 +66,12 @@ pub fn open(path: &Path) -> Result<Connection> {
         tx.pragma_update(None, "user_version", 10)?;
         tx.commit()?;
     }
+    db.execute_batch(include_str!("sound.sql"))?;
     Ok(db)
+}
+/// Whether the index has the tables of recorded sound: one that only an older server has written has none.
+pub(crate) fn has_sounds(db: &Connection) -> Result<bool> {
+    Ok(db.table_exists(None, "sounds")?)
 }
 pub(super) fn intern_format(db: &Connection, init: &[u8]) -> Result<i64> {
     db.prepare_cached("INSERT INTO formats(init) VALUES(?) ON CONFLICT(init) DO NOTHING")?
@@ -241,6 +246,8 @@ pub fn seed_floor(db: &Connection, name: &str) -> Result<()> {
 #[derive(Default)]
 pub struct StreamCheck {
     pub paths: Vec<PathBuf>,
+    /// Files of sound the index doesn't know as they are, and those it knows that aren't there.
+    pub sounds: Vec<PathBuf>,
     pub days: usize,
 }
 pub fn stream_check(
@@ -281,6 +288,22 @@ pub fn stream_check(
     }
     drop(rows);
     drop(stmt);
+    let mut sounds = std::collections::HashMap::new();
+    // The `+` keeps the second half off the stream's index, where it would go through all of its past.
+    let mut stmt = db.prepare(
+        "SELECT path,bytes,clean FROM sounds WHERE stream=?1 AND wall>=?2
+         UNION ALL SELECT path,bytes,clean FROM sounds WHERE clean=0 AND +stream=?1 AND +wall<?2",
+    )?;
+    let mut rows = stmt.query(params![stream, since.unwrap_or(i64::MIN)])?;
+    while let Some(row) = rows.next()? {
+        check()?;
+        sounds.insert(
+            root.join(row.get::<_, String>(0)?),
+            (row.get::<_, i64>(1)?, row.get::<_, bool>(2)?),
+        );
+    }
+    drop(rows);
+    drop(stmt);
     let mut result = StreamCheck::default();
     let dir = root.join(stream);
     if dir.try_exists()? {
@@ -300,15 +323,18 @@ pub fn stream_check(
                 check()?;
                 let file = file?;
                 let path = file.path();
-                if path.extension().is_none_or(|x| x != "mp4") {
-                    continue;
-                }
+                let extension = path.extension().and_then(|x| x.to_str());
+                let (indexed, found) = match extension {
+                    Some("mp4") => (&mut indexed, &mut result.paths),
+                    Some("m4a") => (&mut sounds, &mut result.sounds),
+                    _ => continue,
+                };
                 let old = indexed.remove(&path);
                 match file.metadata() {
                     Ok(m) if !m.is_file() || old != Some((i64::try_from(m.len())?, true)) => {
-                        result.paths.push(path)
+                        found.push(path)
                     }
-                    Err(_) => result.paths.push(path),
+                    Err(_) => found.push(path),
                     _ => {}
                 }
             }
@@ -316,6 +342,8 @@ pub fn stream_check(
     }
     result.paths.extend(indexed.into_keys());
     result.paths.sort_unstable();
+    result.sounds.extend(sounds.into_keys());
+    result.sounds.sort_unstable();
     Ok(result)
 }
 
@@ -329,6 +357,88 @@ pub fn segment_state(db: &Connection, relative: &str) -> Result<Option<SegmentSt
             |r| Ok((r.get(0)?, r.get::<_, i64>(1)? as u64, r.get(2)?)),
         )
         .optional()?)
+}
+/// The files of sound whose segment the index doesn't have, as an older server leaves them when it deletes old video.
+pub fn lone_sounds(db: &Connection) -> Result<Vec<String>> {
+    let mut q = db.prepare(
+        "SELECT path FROM sounds WHERE NOT EXISTS(SELECT 1 FROM segments WHERE segments.path=sounds.video)",
+    )?;
+    let rows = q.query_map([], |r| r.get(0))?;
+    Ok(rows.collect::<rusqlite::Result<_>>()?)
+}
+/// A file of sound, read back.
+pub struct ScannedSound {
+    pub header: Vec<u8>,
+    pub wall: i64,
+    pub end: i64,
+    /// Its longest break.
+    pub gap: i64,
+    /// The bytes up to the end of its last whole fragment.
+    pub valid: u64,
+    /// Start, end, place of the first block and packed blocks of each fragment.
+    pub fragments: Vec<(i64, i64, u64, Vec<u8>)>,
+}
+/// Reads a file of sound back. None when there isn't one whole fragment of sound of ours in it.
+pub fn scan_sound(
+    config: &crate::Config,
+    relative: &Path,
+    stop: &std::sync::atomic::AtomicBool,
+) -> Result<Option<ScannedSound>> {
+    use crate::sound_mp4::{Block, format, micros, pack};
+    let mut file = config.open_segment(relative, false)?;
+    let mut blocks: Vec<(u64, Block)> = vec![];
+    let mut timed = true;
+    let stopped = || stop.load(std::sync::atomic::Ordering::Relaxed);
+    let scanned = crate::mp4::scan_timed_until(
+        &mut file,
+        |off, _, sample, wall| {
+            timed &= wall.is_some();
+            let block = Block {
+                wall: wall.unwrap_or_default(),
+                length: sample.duration,
+                size: sample.size,
+            };
+            blocks.push((off, block));
+        },
+        stopped,
+    );
+    ensure!(!stopped(), "archive repair interrupted");
+    let valid = match scanned {
+        Ok(n) => n,
+        Err(crate::mp4::MuxError::Io(e)) if e.kind() != std::io::ErrorKind::UnexpectedEof => {
+            return Err(e.into());
+        }
+        Err(_) => return Ok(None),
+    };
+    let ordered = blocks.is_sorted_by(|a, b| a.1.wall < b.1.wall);
+    let (Some((_, first)), true, true) = (blocks.first(), timed, ordered) else {
+        return Ok(None);
+    };
+    let first = first.wall;
+    let header = crate::mp4::read_init(&mut file)?;
+    let Some(format) = format(&header) else {
+        return Ok(None);
+    };
+    let ends = |b: &Block| b.wall.saturating_add(micros(b.length, format.rate).into());
+    let (mut end, mut gap, mut fragments) = (first, 0, vec![]);
+    // The blocks of a fragment follow each other in the file, and between two fragments there are their headers.
+    for run in blocks.chunk_by(|a, b| a.0 + u64::from(a.1.size) == b.0) {
+        let of: Vec<Block> = run.iter().map(|(_, b)| *b).collect();
+        let (Some(head), Some(tail)) = (of.first(), of.last()) else {
+            continue;
+        };
+        gap = gap.max(head.wall - end);
+        end = ends(tail);
+        fragments.push((head.wall, end, run[0].0, pack(&of, format.rate)));
+    }
+    Ok(Some(ScannedSound {
+        header,
+        wall: first,
+        end,
+        gap,
+        valid,
+        fragments,
+    }))
 }
 pub struct Scanned {
     init: Vec<u8>,

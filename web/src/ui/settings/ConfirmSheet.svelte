@@ -11,10 +11,12 @@
   import SettingsDialog from '../SettingsDialog.svelte';
   import SheetOffline from './SheetOffline.svelte';
 
-  let { title, confirm, danger = false, busy = false, wide = false, onconfirm, oncancel, children, name = 'confirm' }: {
+  let { title, confirm, cancel = 'Cancel', danger = false, busy = false, wide = false, onconfirm, oncancel, children, name = 'confirm' }: {
     title: string;
     /** The main button's words. */
     confirm: string;
+    /** The other button's, where "Cancel" would say too little. */
+    cancel?: string;
     /** Red, for a change that deletes footage. */
     danger?: boolean;
     /** The main action is under way. */
@@ -42,7 +44,7 @@
   {#if $connection.down}<SheetOffline />{/if}
   <div class="text">{@render children()}</div>
   <div class="buttons" data-sheet-buttons>
-    <button type="button" class="btn" data-autofocus data-dialog-cancel onclick={oncancel}>Cancel</button>
+    <button type="button" class="btn" data-autofocus data-dialog-cancel onclick={oncancel}>{cancel}</button>
     <button type="button" class="btn main" class:danger disabled={busy || !writable} aria-busy={busy} data-confirm onclick={confirmNow}>{confirm}</button>
   </div>
 </SettingsDialog>

@@ -7,6 +7,7 @@ import { liveView } from '../src/ui/camera-dock';
 import { transportKey } from '../src/ui/camera-transport';
 import CameraDock from '../src/ui/CameraDock.svelte';
 import { prepareCoverageHistory } from '../src/ui/timeline/coverage';
+import { saving } from './save-offer';
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
 const { row } = JSON.parse(read('../../shared-fixtures/transport.json')) as { row: { label: string; help?: string; key?: string }[] };
@@ -18,7 +19,7 @@ function transport(props: { live?: boolean; speedInMore?: boolean; onstep?: (dir
   const { body } = render(CameraDock, { props: {
     arrangement: 'wide', view, settled: view, live: false, nowUs, coverage: prepareCoverageHistory({ items: [], footage: null, nowUs, loadedDays: new Set(), timeZone: 'UTC' }), gestures: true, pointer: 'mouse',
     timeZone: 'UTC', edgeChip: null, note: null, oncommit: nothing, onlive: nothing, ongolive: nothing, onzoom: nothing, onnote: nothing,
-    onplay: nothing, onstep: nothing, speed: 4, ...props,
+    onplay: nothing, onstep: nothing, speed: 4, saving: saving(), ...props,
   } as Partial<ComponentProps<typeof CameraDock>> as ComponentProps<typeof CameraDock> });
   return body.slice(body.indexOf('data-dock-transport'), body.indexOf('data-dock-actions'));
 }

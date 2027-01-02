@@ -451,8 +451,10 @@ impl<'a> Keeper<'a> {
         Ok(Goal::Online(Box::new(online::Goal {
             copying: place.enabled,
             keep_days: settings.keep_days.unwrap_or(1),
+            // With the page that lies beside the copies: another one is put there when the store is tried out again.
             tried: format!(
-                "{target:?} {} {}",
+                "{target:?} {} {} {}",
+                sw_backup::online::PAGE.len(),
                 settings.access_key_id.as_deref().unwrap_or_default(),
                 reference.map_or("", String::as_str)
             ),
@@ -772,6 +774,7 @@ mod tests {
             motion: true,
             left_objects: true,
             cameras: vec![],
+            sound: true,
         };
         assert!(copied(&motion, "motion", &[]) && copied(&motion, "object_removed", &[]));
         assert!(!copied(&motion, "object", &[(1, 1)]));
