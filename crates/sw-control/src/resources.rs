@@ -932,7 +932,7 @@ impl Authorized<'_> {
                     super::camera_events::check_unique_endpoints(&backup, &modes)?;
                     let sound = requested_sound.unwrap_or_else(|| match &previous_item {
                         Some(item) => super::sound::stored(&item.value).unwrap_or_default(),
-                        None => sw_api::SoundMode::Recorded,
+                        None => sw_api::SoundMode::Off,
                     });
                     super::sound::set(&mut value, sound);
                     let speaker = requested_speaker.unwrap_or_else(|| {

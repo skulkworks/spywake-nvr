@@ -10293,7 +10293,7 @@
                 "type": "null"
               }
             ],
-            "description": "What to take of the camera's sound (capability `media.sound`): `off`, `live` or, with capability `media.sound.recorded`, `recorded`. Optional on camera writes; omitting it keeps the camera's stored value (recorded for a new camera, live without that capability). Refused in every configuration backup."
+            "description": "What to take of the camera's sound (capability `media.sound`): `off`, `live` or, with capability `media.sound.recorded`, `recorded`. Optional on camera writes; omitting it keeps the camera's stored value (off for a new camera; a server older than that capability says live). Refused in every configuration backup."
           },
           "speaker": {
             "anyOf": [
@@ -14045,7 +14045,7 @@
             "type": "string"
           },
           {
-            "description": "Heard live and recorded with the pictures (capability `media.sound.recorded`). A camera added now starts with it.",
+            "description": "Heard live and recorded with the pictures (capability `media.sound.recorded`).",
             "enum": [
               "recorded"
             ],

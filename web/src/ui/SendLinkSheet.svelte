@@ -13,7 +13,7 @@
   } from './clip-links';
   import { NOT_RECORDED, hearingAllowed } from './camera-sound';
   import { pageVisible } from './page-visible';
-  import { RECORDED_SOUND_CAPABILITY, SEND_SOUND_NOTE, sendSound, someIn, soundsOf, WITH_SOUND } from './recorded-sound';
+  import { RECORDED_SOUND_CAPABILITY, SEND_SOUND_NOTE, sendSound, sendStarts, someIn, soundsOf, WITH_SOUND } from './recorded-sound';
   import { useSession } from './session-context';
   import { isForbidden } from './settings/engine';
   import Segmented from './settings/Segmented.svelte';
@@ -24,7 +24,7 @@
   let { source, onclose }: { source: ClipSource; onclose: () => void } = $props();
 
   const session = useSession();
-  const { connection, access, recorder } = session;
+  const { connection, access, recorder, catalog } = session;
   const zone = $derived($recorder?.info.timezone ?? 'UTC');
   const ability = $derived<ExportAbility | null>($recorder
     ? { skipGaps: $recorder.info.capabilities.includes('export.skip_gaps'), limits: $recorder.info.limits } : null);
@@ -35,14 +35,14 @@
   let chosen = $state(untrack(() => firstChoice(choices)));
   let days = $state('7');
   const choice = $derived(stillChoice(choices, chosen));
-  // With its sound: off at every opening, and there only where somebody who may hear it has some to send.
+  // With its sound: at every opening as the camera's microphone is set, and there only where somebody who may hear it has some to send.
   const mayHear = $derived(($recorder?.info.capabilities.includes(RECORDED_SOUND_CAPABILITY) ?? false)
     && hearingAllowed($recorder?.session ?? null, source.cameraId, true, 'playback'));
   const sounds = untrack(() => soundsOf(session, source.cameraId, 'main'));
   const heard = sounds.version;
   const ranges = $derived(choices.flatMap(({ range }) => (range ? [range] : [])));
   $effect(() => { if (mayHear) for (const range of ranges) sounds.want(range); });
-  let soundOn = $state(false);
+  let soundOn = $state(untrack(() => sendStarts($catalog?.find((camera) => camera.id === source.cameraId)?.sound)));
   const sound = $derived.by(() => {
     void $heard;
     return sendSound({ may: mayHear, someInAny: someIn(sounds, ranges).some, someInChosen: choice.range !== null && someIn(sounds, [choice.range]).some, on: soundOn });

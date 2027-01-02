@@ -326,7 +326,7 @@ fn a_recording_is_heard_by_who_may_and_its_sound_can_be_deleted() {
     let (port, asked) = camera();
     let mut s = Service::new();
     let (_, owner) = s.owner();
-    let body = json!({"name":"Gate","enabled":true,"endpoints":{"main":format!("rtsp://127.0.0.1:{port}/main"),"sub":null},
+    let body = json!({"name":"Gate","enabled":true,"sound":"recorded","endpoints":{"main":format!("rtsp://127.0.0.1:{port}/main"),"sub":null},
         "settings":{"main":[{"key":"mode","value":"continuous"}],"sub":[]}});
     let created = s.request(
         "PUT",

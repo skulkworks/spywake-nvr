@@ -14,7 +14,7 @@ import { linkWords } from '../src/ui/clip-links';
 import { DEVICE_DEFAULTS } from '../src/ui/device-settings';
 import {
   addingLine, ADDING_SOUND, anySound, asksToDelete, BACKUP_SOUND_HELP, BACKUP_SOUND_TITLE, DELETE_SOUND, deleteSound, LINK_HAS_SOUND, NEAR_US, NO_SOUND_IN_CLIP, nothingToSave,
-  RecordedSound, saveSound, SEND_SOUND_NOTE, sendSound, soundsOf, WITH_SOUND, WITHOUT_SOUND, type SoundHere,
+  RecordedSound, saveSound, SEND_SOUND_NOTE, sendSound, sendStarts, soundsOf, WITH_SOUND, WITHOUT_SOUND, type SoundHere,
 } from '../src/ui/recorded-sound';
 import { cameraPut } from '../src/ui/settings/camera-writes';
 import { copiesSound } from '../src/ui/settings/event-backup';
@@ -220,6 +220,8 @@ describe('a clip with sound', () => {
   });
 
   it('is sent only when that was chosen for a clip that has some', () => {
+    for (const { setting, on } of shared.send.starts) expect(sendStarts(setting), setting).toBe(on);
+    expect(sendStarts(undefined)).toBe(false);
     for (const { recorded, allowed, someInAny, someInChosen, on, shown, works, sends } of shared.send.cases) {
       expect(sendSound({ may: recorded && allowed, someInAny, someInChosen, on })).toEqual({ shown, works, sends: sends === true });
     }

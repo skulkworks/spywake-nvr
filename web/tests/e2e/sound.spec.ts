@@ -124,7 +124,7 @@ async function picture(page: Page, seconds: number) {
 
 const speaker = (page: Page) => page.getByRole('button', { name: 'Sound', exact: true });
 
-test('a camera with a microphone has a speaker without anybody turning it on, one without has none, and it opens silent every time', async () => {
+test('a camera whose microphone is on has a speaker, one without a microphone has none, and it opens silent every time', async () => {
   const page = await context.newPage();
   await open(page, 'silent');
   await expect(page.locator('[data-sound-button], [data-sound-room]')).toHaveCount(0);
@@ -163,7 +163,6 @@ test('an admin turns the sound on and off on the camera’s page, what else is s
   await expect(settings.locator('[data-sound-warning]')).toHaveCount(0);
   await settings.goto(`${fixture.origin}/settings/cameras/${ids.aac}`);
   const choice = settings.locator('[data-camera-sound]');
-  // A camera added now records its sound too.
   await expect(choice).toHaveAttribute('data-camera-sound', 'recorded');
   await expect(settings.locator('[data-sound-warning]')).toBeVisible();
   await choice.getByRole('radio', { name: 'Off' }).click();

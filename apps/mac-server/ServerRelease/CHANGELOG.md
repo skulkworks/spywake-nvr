@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.9.7 (2027-01-02, build 9)
+
+### New
+- A camera's sound can be recorded with its video, and heard when you play a recording. Cameras you add from now on do it from the start. Cameras you already have stay as they are: choose "Live and recorded" under Microphone on the camera's page. Recording what people say is illegal in some places, so check the rules where you live
+- Saved clips and copies of events have the sound too. "With sound" and "Include sound" switch it off
+- "Delete Sound" removes a camera's recorded sound and leaves the video
+- Snapshot and Save are there without the timeline: move the pointer over the picture, live or recorded, or tap it
+
+### Better
+- E opens Save where you are, without bringing up the timeline
+
+### Fixed
+- Live sound no longer has short gaps with cameras that send it unevenly
+
 ## 0.9.6 (2027-01-01, build 8)
 
 ### New

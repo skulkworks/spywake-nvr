@@ -101,7 +101,7 @@ pub enum SoundMode {
     /// Heard live by those who may, and never stored (default).
     #[default]
     Live,
-    /// Heard live and recorded with the pictures (capability `media.sound.recorded`). A camera added now starts with it.
+    /// Heard live and recorded with the pictures (capability `media.sound.recorded`).
     Recorded,
 }
 
@@ -1369,7 +1369,7 @@ pub struct PutCamera {
     pub camera_events: Option<CameraEventsMode>,
     /// What to take of the camera's sound (capability `media.sound`): `off`, `live` or, with capability
     /// `media.sound.recorded`, `recorded`. Optional on camera writes; omitting it keeps the camera's stored value
-    /// (recorded for a new camera, live without that capability). Refused in every configuration backup.
+    /// (off for a new camera; a server older than that capability says live). Refused in every configuration backup.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sound: Option<SoundMode>,
     /// Whether the camera may be talked through where it has a speaker (capability `camera.talk`): `on` or `off`. Optional

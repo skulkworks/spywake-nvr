@@ -72,7 +72,7 @@ fn a_new_camera_is_active_and_its_catalog_carries_the_state() {
     assert_eq!(camera(&mut c, &id).value["state"], "active");
     assert_eq!(
         catalog(&mut c, &id),
-        json!({"name":"Gate","enabled":true,"retired":false,"state":"active","sound":"recorded","text_overlays":sw_api::default_text_overlays()})
+        json!({"name":"Gate","enabled":true,"retired":false,"state":"active","sound":"off","talk":false,"text_overlays":sw_api::default_text_overlays()})
     );
 }
 

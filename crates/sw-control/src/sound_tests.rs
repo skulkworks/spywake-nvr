@@ -101,18 +101,19 @@ fn a_camera_keeps_its_sound_until_its_own_write_and_nothing_else_changes_it() {
     let dir = tempfile::tempdir().unwrap();
     let mut c = Control::open(dir.path()).unwrap();
     let (front, back) = (id().unwrap(), id().unwrap());
-    // A camera that is added is recorded with its sound, unless whoever adds it says otherwise.
+    // The microphone of a camera that is added is off, unless whoever adds it says otherwise.
     let created = put(&mut c, &front, None, body("Front", None)).unwrap();
-    assert_eq!(sound_of(&mut c, &front), RECORDED());
+    assert_eq!(sound_of(&mut c, &front), OFF());
     assert_eq!(said(&c), 1);
     let quiet = id().unwrap();
     put(&mut c, &quiet, None, {
-        let mut quiet = body("Quiet", Some("live"));
+        let mut quiet = body("Quiet", Some("recorded"));
         quiet["endpoints"] = json!({ "main": "rtsp://127.0.0.1/quiet" });
         quiet
     })
     .unwrap();
-    assert_eq!(said(&c), 1);
+    assert_eq!(sound_of(&mut c, &quiet), RECORDED());
+    assert_eq!(said(&c), 2);
     // One nobody has said anything about, as every camera from before this existed, is heard live only, and stays so when
     // it is written by a client that says nothing of it.
     c.db.execute("DELETE FROM control_camera_sound", [])

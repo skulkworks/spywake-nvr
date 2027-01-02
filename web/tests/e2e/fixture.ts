@@ -468,7 +468,8 @@ export class RecorderFixture {
     subMode: 'continuous' | 'off' = mode) {
     const id = randomUUID();
     const settings = (value: 'continuous' | 'off') => [{ key: 'location_id', value: this.storageId }, { key: 'mode', value }] as const;
-    const config: PutCamera = { name, enabled: true, endpoints, settings: { main: [...settings(mode)], sub: [...settings(subMode)] } };
+    // A camera's microphone is off unless whoever adds it says otherwise, and the specs about sound want it.
+    const config: PutCamera = { name, enabled: true, sound: 'recorded', endpoints, settings: { main: [...settings(mode)], sub: [...settings(subMode)] } };
     await this.api('PUT', '/cameras/' + id, config, { 'If-None-Match': '*' });
     const camera = { id, name, config };
     this.cameras.push(camera);

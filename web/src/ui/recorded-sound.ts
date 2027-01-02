@@ -14,7 +14,7 @@ export const NO_SOUND_IN_CLIP = 'No sound was recorded here.';
 export const WITHOUT_SOUND = ' · without sound';
 export const SEND_SOUND_NOTE = 'Recording what people say, and passing it on, is illegal in some places.';
 export const LINK_HAS_SOUND = 'With sound.';
-export const ADDING_SOUND = 'If it has a microphone, its sound is recorded too. You can change that on the camera’s page.';
+export const ADDING_SOUND = 'If it has a microphone, it starts off. You can turn it on on the camera’s page.';
 export const BACKUP_SOUND_TITLE = 'Include sound';
 export const BACKUP_SOUND_HELP = 'Only cameras that record sound have any.';
 export const DELETE_SOUND = {
@@ -148,6 +148,9 @@ export function saveSound({ may, known, some, chosen }: { may: boolean; known: b
 /** What the Save menu says in its place: the camera records its sound, and what can be saved has none. */
 export const nothingToSave = ({ setting, may, known, some }: { setting: string | null | undefined; may: boolean; known: boolean; some: boolean }): string | null =>
   (setting === 'recorded' && may && known && !some ? NO_SOUND_IN_CLIP : null);
+
+/** Where "With sound" starts when a clip is sent: as the camera's microphone is set now, whatever sound the clip has. */
+export const sendStarts = (setting: string | null | undefined): boolean => setting === 'recorded';
 
 /** "With sound" where a clip is sent: shown, and working for the clip that is chosen. */
 export function sendSound({ may, someInAny, someInChosen, on }: { may: boolean; someInAny: boolean; someInChosen: boolean; on: boolean }): { readonly shown: boolean; readonly works: boolean; readonly sends: boolean } {
